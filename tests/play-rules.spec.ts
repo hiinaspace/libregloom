@@ -155,10 +155,10 @@ test('selection closes when the last unready character is exhausted by a correct
 });
 
 test('modifier labels read as value, rolling, conditions, elements and manual effects', () => {
-  expect(parseModifier('Rolling Pierce 3')).toEqual({ rolling: true, value: '+0', conditions: [], infuse: [], manual: 'Pierce 3' });
-  expect(parseModifier('+1 Fire Ice')).toEqual({ rolling: false, value: '+1', conditions: [], infuse: ['fire', 'ice'], manual: '' });
+  expect(parseModifier('Rolling Pierce 3')).toEqual({ rolling: true, value: '+0', conditions: [], infuse: [], manual: 'Pierce 3', bless: false, curse: false });
+  expect(parseModifier('+1 Fire Ice')).toEqual({ rolling: false, value: '+1', conditions: [], infuse: ['fire', 'ice'], manual: '', bless: false, curse: false });
   expect(parseModifier('+2 Muddle')).toMatchObject({ value: '+2', conditions: ['muddle'] });
-  expect(parseModifier('x2 Bless')).toMatchObject({ value: 'x2', manual: 'Bless' });
+  expect(parseModifier('x2 Bless')).toMatchObject({ value: 'x2', bless: true, manual: '' });
   expect(parseModifier('null')).toMatchObject({ value: 'null', rolling: false });
   expect(parseModifier('Rolling Add target')).toMatchObject({ rolling: true, manual: 'Add target' });
 });

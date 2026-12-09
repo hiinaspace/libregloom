@@ -3,6 +3,7 @@
 // here from the data and the class's stats at the scenario level.
 import type { ImportedCard, ImportedMonsterClass } from '../import/digital';
 import type { MonsterAbility, MonsterCard } from './content';
+import { evalFormula } from '../import/ghs';
 
 export type Stats = {
   health: number; move: number; attack: number; range: number; target: number;
@@ -14,9 +15,12 @@ const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'object' &
 
 /** A monster class's stats at a level, resolving player-count based values. */
 export function monsterStats(monster: ImportedMonsterClass | undefined, level: number, players: number): Stats {
-  const raw = (monster?.levels[level] ?? {}) as Record<string, unknown>;
-  const notes: string[] = [];
+  const raw = (monster?.levels[Math.max(0, Math.min(7, level))] ?? {}) as Record<string, unknown>;
+  const notes: string[] = Array.isArray(raw.Notes) ? raw.Notes.map(String) : [];
+  // Secretariat stats such as "7xC" (7 per character) or "C+2".
+  const formulas = (raw.Formulas ?? {}) as Record<string, string>;
   const value = (key: string) => {
+    if (formulas[key]) return evalFormula(formulas[key], players, level);
     let v = num(raw[key]);
     const rule = (raw.StatIsBasedOnX as Record<string, { BasedOn?: string; Multiplier?: number; AddTo?: boolean }> | undefined)?.[key];
     if (rule) {
@@ -49,7 +53,7 @@ export function statLine(s: Stats) {
 }
 
 const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-const skip = new Set(['Filter', 'AnimOverload', 'TargetIsBase', 'RangeIsBase', 'Text', 'TextOnly', 'MultiPassAttack', 'ShowRange',
+const skip = new Set(['MoveIsBase', 'AttackIsBase', 'Filter', 'AnimOverload', 'TargetIsBase', 'RangeIsBase', 'Text', 'TextOnly', 'MultiPassAttack', 'ShowRange',
   'SkipAnim', 'ShowPlusX', 'IgnoreMonsterColumnLayout', 'IgnoreMCLAdjustY', 'ShowArea', 'ShowTarget', 'StrengthIsBase', '', 'ActiveBonusDuration']);
 
 /** One line per ability; numbers are shown as the card's change and the result for normal / elite. */
@@ -61,8 +65,11 @@ function abilityLine(name: string, a: MonsterAbility, normal: Stats, elite: Stat
   };
   for (const [key, v] of Object.entries(a)) {
     if (skip.has(key)) continue;
-    if (key === 'Move' && typeof v === 'number') rel('Move', 'move', v);
-    else if (key === 'Attack' && typeof v === 'number') rel('Attack', 'attack', v);
+    if (key === 'Move' && typeof v === 'number') { if (a.MoveIsBase) parts.push(`Move ${v}`); else rel('Move', 'move', v); }
+    else if (key === 'Attack' && typeof v === 'number') { if (a.AttackIsBase) parts.push(`Attack ${v}`); else rel('Attack', 'attack', v); }
+    else if (key === 'Heal' && typeof v === 'number') parts.push(`Heal ${v}`);
+    else if (key === 'Jump' && v === true) parts.push('Jump');
+    else if ((key === 'Shield' || key === 'Retaliate') && typeof v === 'number') parts.push(`${key} ${v}${a.Filter && a.Filter !== 'Self' ? ' (allies)' : ''}`);
     else if (key === 'Range' && typeof v === 'number') parts.push(a.RangeIsBase ? `Range ${v}` : `Range ${sign(v)} = ${both(s => Math.max(1, s.range + v))}`);
     else if (key === 'Target' && typeof v === 'number') parts.push(v < 0 ? 'Target all' : `Target ${v}`);
     else if (key === 'AreaEffect') parts.push(`Area attack (${String(v).split('|').length} hexes, see card)`);
@@ -92,8 +99,8 @@ export function monsterCardDeltas(card: MonsterCard | undefined) {
   let move: number | null = null; let attack: number | null = null; let range: number | null = null;
   let shield = 0; let retaliate = 0;
   for (const a of Object.values(card?.data?.Abilities ?? {})) {
-    if (typeof a.Move === 'number' && move === null) move = a.Move;
-    if (typeof a.Attack === 'number' && attack === null) { attack = a.Attack; if (typeof a.Range === 'number') range = a.Range; }
+    if (typeof a.Move === 'number' && move === null && !a.MoveIsBase) move = a.Move;
+    if (typeof a.Attack === 'number' && attack === null && !a.AttackIsBase) { attack = a.Attack; if (typeof a.Range === 'number' && !a.RangeIsBase) range = a.Range; }
     if (typeof a.Shield === 'number' && a.Filter === 'Self') shield += a.Shield;
     if (typeof a.Retaliate === 'number' && a.Filter === 'Self') retaliate += a.Retaliate;
   }

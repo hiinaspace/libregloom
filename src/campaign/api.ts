@@ -20,6 +20,8 @@ export interface PartyLoadoutMember {
   /** Attack modifier card IDs after perks (see modifiers.json for labels). */
   modifierDeck: string[];
   modifierLabels: string[];
+  /** Enhancement stickers on this character's cards. */
+  enhancements: import('./outpost').Enhancement[];
   ignoreScenarioEffects: boolean; ignoreItemEffects: boolean;
   items: ImportedItem[];
   /** Rule problems the table may want to show (hand size, locked perks). */
@@ -40,6 +42,7 @@ export function partyLoadout(state: CampaignState, rules: CampaignRules, revisio
         id: m.id, name: m.name, classId: m.classId, className: rules.className(m.classId), level: m.level, xp: m.xp, gold: m.gold,
         maxHp: cls ? maxHp(cls, m.level) : 0, handSize: cls?.handSize ?? 0, hand,
         modifierDeck: deck.cards, modifierLabels: deck.cards.map(id => rules.modifiers.get(id)?.label ?? id),
+        enhancements: m.enhancements ?? [],
         ignoreScenarioEffects: deck.ignoreScenarioEffects, ignoreItemEffects: deck.ignoreItemEffects,
         items: m.equipped.map(id => rules.items.get(id)).filter((i): i is ImportedItem => !!i),
         problems,

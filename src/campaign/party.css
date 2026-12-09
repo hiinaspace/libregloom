@@ -928,3 +928,13 @@ dialog fieldset { border: 0; padding: 0; margin-top: 10px; }
   .cards { grid-template-columns: 1fr; }
   .perks-mod-split, .perk-pick { grid-template-columns: 1fr; }
 }
+
+/* Campaign sheet and the quest/retirement section of a character sheet. */
+.progress-sheet ul, #progress-panel ul { list-style: none; padding-left: 0; }
+.progress-sheet h4 { margin: 0.8em 0 0.3em; }
+.progress-sheet .mastery { display: block; margin: 0.2em 0; }
+#progress-panel .tracks { display: flex; flex-wrap: wrap; gap: 0.4em 1em; align-items: center; }
+#progress-panel .class-list { columns: 3 14em; }
+
+/* Checkbox rows in the record dialog sit inline with their text. */
+dialog form label.inline-check { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

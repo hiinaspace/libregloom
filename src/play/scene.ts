@@ -263,8 +263,10 @@ export class PlayScene {
       let entry = this.figures.get(f.id);
       if (entry && entry.key !== look) { entry.group.removeFromParent(); this.figures.delete(f.id); entry = undefined; }
       if (!entry) {
-        const plate = f.kind === 'monster' ? ring[f.elite ? 'elite' : 'normal'] : ring.hero;
-        const recipe = f.kind === 'monster' ? monsterRecipe(f.classId) : heroRecipe(f.classId, f.controller ?? 0);
+        // Objective tokens stand on the monsters' side unless they are escorts.
+        const foe = f.kind === 'monster' || (f.kind === 'objective' && !f.ally);
+        const plate = foe ? ring[f.elite ? 'elite' : 'normal'] : ring.hero;
+        const recipe = foe ? monsterRecipe(f.classId) : heroRecipe(f.classId, f.controller ?? 0);
         const { figure, loaded } = standFigure(f.hex, plate, recipe, f.kind === 'monster' ? 1.25 : 1.35);
         figure.name = f.id;
         const label = unitPlate(f, selected);

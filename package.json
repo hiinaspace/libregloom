@@ -10,6 +10,11 @@
     "build": "tsc --noEmit && vite build",
     "verify": "playwright test",
     "import-digital": "tsx tools/import-digital.ts",
+    "import-ghs": "tsx tools/import-ghs.ts",
+    "import-tts": "tsx tools/import-tts.ts",
+    "import-books": "tsx tools/import-books.ts",
+    "import-book-maps": "tsx tools/import-book-maps.ts",
+    "import-site": "tsx tools/import-site.ts",
     "pack-models": "tsx tools/pack-models.ts"
   },
   "dependencies": {

@@ -3,6 +3,7 @@
 // (multiplayer.ts): guests send actions with the revision they saw and get
 // the whole journal back, which they replay with the same rules.
 import { invitation } from '../multiplayer';
+import { editionKey } from '../edition';
 import { localLinks, type Connect, type Link } from '../link';
 import { remoteLinks } from '../remote-link';
 import type { CampaignRules } from './data';
@@ -18,7 +19,7 @@ export interface CampaignView { journal: CampaignJournal; history: Revision[]; s
 type Render = (view: CampaignView | null, message?: string) => void;
 
 export function loadJournal(storage: Pick<Storage, 'getItem'> = localStorage): CampaignJournal | null {
-  const raw = storage.getItem(STORAGE_KEY);
+  const raw = storage.getItem(editionKey(STORAGE_KEY));
   if (!raw) return null;
   try {
     const journal = JSON.parse(raw) as CampaignJournal;
@@ -26,7 +27,7 @@ export function loadJournal(storage: Pick<Storage, 'getItem'> = localStorage): C
   } catch { return null; }
 }
 export const saveJournal = (journal: CampaignJournal, storage: Pick<Storage, 'setItem'> = localStorage) =>
-  storage.setItem(STORAGE_KEY, JSON.stringify(journal));
+  storage.setItem(editionKey(STORAGE_KEY), JSON.stringify(journal));
 
 /** File for backup: the journal, so the log survives. */
 export function exportFile(journal: CampaignJournal) {

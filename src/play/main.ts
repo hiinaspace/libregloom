@@ -2,11 +2,14 @@
 // import, owns the journal and sends each seat a filtered view; every seat
 // (host included) renders only that view and sends commands back.
 import { hexKey, type Hex } from '../hex';
-import { browserFetch, loadCatalog, loadContent, NEEDS_IMPORTER } from './content';
+import { browserFetch, loadCatalog, loadContent, NEEDS_IMPORTER, type BookPage } from './content';
 import { hostTable, joinTable, playKey, roomOf, seatInvite, tableCode } from './net';
 import { conditionNames, createRules, elementNames, type Action, type CardFace, type Condition, type FigureView, type Journal, type PlayView, type SeatMember, type Zone } from './rules';
 import { PlayScene, type Pick } from './scene';
 import { loadParty } from '../campaign/api';
+import { savePlayResult, successXp } from '../campaign/handoff';
+import { EDITIONS, currentEdition, editionName, importBase } from '../edition';
+import type { ImportedCard, ImportedClass } from '../import/digital';
 import { ELEMENT_SVG, heroCrestSvg } from '../ui/crests';
 import { formatAbilityRow } from '../ui-tokens';
 import '../style.css';
@@ -31,7 +34,8 @@ const svgBox = (html: string, className: string) => {
   return wrap;
 };
 
-const get = browserFetch();
+const edition = currentEdition();
+let get = browserFetch(importBase(edition));
 const stage = $('#stage');
 const scene = new PlayScene(stage);
 Object.assign(window, { playScene: scene, playView: () => view });
@@ -68,12 +72,15 @@ let view: PlayView | null = null;
 let submit: (action: Action) => void = () => {};
 let isHost = false;
 let hostCode = '';
+let hostEdition = edition;
 let hostIdentity = '';
 // Local, per-seat interface state; never shared.
 const ui = {
   picked: [] as number[], lead: null as number | null,
   actor: undefined as string | undefined, inspect: undefined as string | undefined, prop: undefined as string | undefined,
-  zones: {} as Record<string, Zone>, attack: { value: '', pierce: '0', mode: '', conditions: new Set<Condition>() }, attackFor: '',
+  zones: {} as Record<string, Zone>, attack: { value: '', pierce: '0', mode: '', conditions: new Set<Condition>(), curse: false }, attackFor: '',
+  /** Spend elements a played half can consume (off: keep them for later). */
+  consume: true,
 };
 
 // ---- boot ---------------------------------------------------------------------
@@ -93,28 +100,42 @@ async function lobby() {
     const loadout = await loadParty().catch(() => null);
     const party = loadout?.members.length
       ? { campaign: loadout.campaign, members: loadout.members.map((m): SeatMember => ({
-        classId: m.classId, name: m.name, level: m.level, xp: m.xp, gold: m.gold, ownedCards: [], perks: [],
-        handCards: m.hand.map(c => c.id), items: m.items.map(i => i.id), maxHp: m.maxHp, modifiers: m.modifierLabels })) }
+        campaignId: m.id, classId: m.classId, name: m.name, level: m.level, xp: m.xp, gold: m.gold, ownedCards: [], perks: [],
+        handCards: m.hand.map(c => c.id), items: m.items.map(i => i.id), maxHp: m.maxHp, modifiers: m.modifierLabels, enhancements: m.enhancements })) }
       : imported ? { campaign: imported.campaign, members: imported.members as SeatMember[] } : null;
     const old = (manifest.importer ?? 1) < NEEDS_IMPORTER;
     const select = h('select', { id: 'scenario-choice' }, ...index.map(s => new Option(s.title, s.id)));
     const wanted = new URLSearchParams(location.search).get('scenario');
     select.value = wanted && index.some(s => s.id === wanted) ? wanted : index.find(s => /Hidden Tumor/.test(s.title))?.id ?? index[0].id;
+    const editionPicker = h('select', { id: 'edition-choice', onchange: () => { const u = new URL(location.href); u.searchParams.set('edition', editionPicker.value); u.searchParams.delete('scenario'); location.href = u.href; } },
+      ...EDITIONS.map(e => new Option(e.name, e.id)));
+    editionPicker.value = edition;
     const members = (party?.members ?? []).map((m, i) => h('label', { className: 'check' },
       h('input', { type: 'checkbox', checked: true, value: String(i) }), ` ${m.name} · ${m.classId.replace(/ID$/, '')} ${m.level}`));
+    // Without a campaign party, pick up to four classes for a quick level-1 party.
+    const [classes, cards] = party ? [[], []] : await Promise.all([get<ImportedClass[]>('classes.json'), get<ImportedCard[]>('cards.json')]);
+    const quick = classes.map(c => h('label', { className: 'check' }, h('input', { type: 'checkbox', value: c.id }), ` ${c.name}`));
+    const quickMember = (c: ImportedClass): SeatMember => {
+      const own = cards.filter(x => x.classId === c.id && (x.level === 1 || x.level === 'X' || x.level === '1'));
+      return { classId: c.id, name: c.name, level: 1, xp: 0, gold: 0, ownedCards: own.map(x => x.id), handCards: own.slice(0, c.handSize).map(x => x.id), perks: [], items: [], maxHp: c.health[0] };
+    };
     const online = h('input', { type: 'checkbox', id: 'online' });
     panel.replaceChildren(
       h('div', { className: 'insp-eyebrow', textContent: 'Tactical Embark' }),
       h('h2', { textContent: 'Host a scenario' }),
-      h('p', { className: 'help', textContent: `Private import · build ${manifest.buildId}${old ? ' · this import is older than the table: run npm run import-digital again' : ''}` }),
+      h('p', { className: 'help', textContent: `Private import · ${editionName(edition)} · build ${manifest.buildId}${old ? ' · this import is older than the table: run the importer again' : ''}${manifest.layout === 'generated' ? ' · maps are generated placeholders until real layouts are imported' : ''}` }),
+      h('label', {}, 'Game', editionPicker),
       h('label', {}, 'Scenario', select),
-      h('fieldset', {}, h('legend', { textContent: party ? `Party · ${party.campaign}` : 'No campaign save imported' }), ...members),
+      party ? h('fieldset', {}, h('legend', { textContent: `Party · ${party.campaign}` }), ...members)
+        : h('fieldset', { className: 'quick-party' }, h('legend', { textContent: 'Quick party (level 1, first cards of the class as the hand)' }), ...quick),
       h('label', { className: 'check' }, online, ' Online (friends on other networks)'),
       button('Host this scenario', () => {
-        const chosen = members.map((l, i) => (l.querySelector('input')!.checked ? party!.members[i] : null)).filter(Boolean) as SeatMember[];
+        const chosen = party
+          ? members.map((l, i) => (l.querySelector('input')!.checked ? party.members[i] : null)).filter(Boolean) as SeatMember[]
+          : quick.filter(l => l.querySelector('input')!.checked).map(l => quickMember(classes.find(c => c.id === l.querySelector('input')!.value)!));
         if (!chosen.length) { $('#message').textContent = 'Choose at least one character.'; return; }
         const code = tableCode(online.checked);
-        const journal: Journal = { seed: crypto.getRandomValues(new Uint32Array(1))[0], setup: { scenario: select.value, members: chosen.slice(0, 4) }, commands: [] };
+        const journal: Journal = { seed: crypto.getRandomValues(new Uint32Array(1))[0], setup: { scenario: select.value, members: chosen.slice(0, 4), edition }, commands: [] };
         localStorage.setItem(playKey(roomOf(code)), JSON.stringify(journal));
         location.hash = `host=${code}`;
         location.reload();
@@ -122,7 +143,10 @@ async function lobby() {
     );
   } catch (error) {
     console.error(error);
-    panel.replaceChildren(h('p', { textContent: 'No private import found. Run "npm run import-digital" on a machine with Gloomhaven installed, then reload.' }));
+    const picker = h('select', { onchange: () => { const u = new URL(location.href); u.searchParams.set('edition', picker.value); location.href = u.href; } }, ...EDITIONS.map(e => new Option(e.name, e.id)));
+    picker.value = edition;
+    panel.replaceChildren(h('label', {}, 'Game', picker),
+      h('p', { textContent: `No private import of ${editionName(edition)} found. Run "npm run import-ghs" (Gloomhaven Secretariat data) or "npm run import-digital" (an owned Gloomhaven Digital install), then reload.` }));
     stage.dataset.ready = 'missing';
   }
 }
@@ -133,6 +157,9 @@ async function bootHost(code: string) {
   const raw = localStorage.getItem(playKey(roomOf(code)));
   if (!raw) { $('#message').textContent = 'This table is not stored in this browser.'; return; }
   const journal = JSON.parse(raw) as Journal;
+  // The table keeps the edition it was set up with, whatever the lobby shows now.
+  if (journal.setup.edition) get = browserFetch(importBase(journal.setup.edition));
+  hostEdition = journal.setup.edition ?? edition;
   const content = await loadContent(get, journal.setup.scenario);
   const rules = createRules(content);
   const history = rules.replay(journal);
@@ -163,7 +190,7 @@ function render(next: PlayView | null, message?: string) {
 
 const me = (v: PlayView) => v.heroes.find(x => x.seat === v.seat);
 const figureById = (v: PlayView, id?: string) => v.figures.find(f => f.id === id);
-const sideOf = (f: FigureView) => (f.kind === 'monster' ? 'monster' : 'party');
+const sideOf = (f: FigureView) => (f.kind === 'monster' || (f.kind === 'objective' && !f.ally) ? 'monster' : 'party');
 const myTurn = (v: PlayView) => v.current?.kind === 'hero' && v.heroes.find(x => x.id === (v.current as { id: string }).id)?.seat === v.seat;
 function canControl(v: PlayView, f: FigureView) {
   return v.seat === 0 || f.kind === 'monster' || f.controller === v.seat;
@@ -185,6 +212,9 @@ function defaultAttack(v: PlayView, actor: FigureView) {
     const card = v.monsterClasses.find(c => c.classId === actor.classId)?.card;
     return Math.max(0, actor.base.attack + (onTurn(v, actor) ? card?.deltas.attack ?? 0 : 0));
   }
+  const pending = v.pendingAttack && (v.pendingAttack.hero === actor.id || v.pendingAttack.hero === actor.owner) ? v.pendingAttack : null;
+  if (pending) return pending.value;
+  if (actor.kind === 'summon' && actor.base) return actor.base.attack;
   const faces = usedFaces(v);
   return [...faces].reverse().find(f => f?.attack !== undefined)?.attack ?? 2;
 }
@@ -311,7 +341,7 @@ function showSeats(v: PlayView) {
       const online = hostCode.split('.').length > 4;
       const invite = seatInvite(hostCode, i, online ? hostIdentity : undefined);
       const ready = !online || hostIdentity;
-      const href = `${location.pathname}#seat=${invite}`;
+      const href = `${location.pathname}?edition=${currentEdition()}#seat=${invite}`;
       return ready ? h('a', { href, target: '_blank', textContent: `Open seat ${i + 1}` }) : h('span', { textContent: `Seat ${i + 1}: waiting…` });
     });
     parts.push(h('div', { className: 'invites' }, 'Seats: ', ...links));
@@ -469,7 +499,17 @@ function showTurn(v: PlayView) {
       h('div', { className: 'row' },
         button('Scenario won', () => submit({ type: 'result', result: 'won', reason: 'Declared by the table.' })),
         button('Scenario lost', () => submit({ type: 'result', result: 'lost', reason: 'Declared by the table.' })))));
-  } else if (isHost && v.result) parts.push(button('Reopen scenario', () => submit({ type: 'result', result: null })));
+  } else if (isHost && v.result) {
+    parts.push(button('Reopen scenario', () => submit({ type: 'result', result: null })));
+    // Hand the outcome to the campaign: XP (with the success bonus), gold, resources and treasures per character.
+    if (v.heroes.some(x => x.campaignId)) parts.push(button('Send results to the campaign', () => {
+      savePlayResult({
+        edition: hostEdition, scenario: v.scenarioId, title: v.title, success: v.result === 'won', level: v.level, at: new Date().toISOString(),
+        heroes: v.heroes.map(x => ({ campaignId: x.campaignId, name: x.name, classId: x.classId, xp: x.xp + (v.result === 'won' ? successXp(v.level) : 0), gold: x.coins, ...(x.resources ? { resources: x.resources } : {}), treasures: x.treasures })),
+      });
+      window.open(`./party.html?edition=${encodeURIComponent(hostEdition)}#result`, '_blank');
+    }, { className: 'primary' }));
+  }
   panel.replaceChildren(...parts.filter(Boolean) as Node[]);
 }
 
@@ -499,32 +539,36 @@ function showInspect(v: PlayView) {
   const actor = figureById(v, ui.actor);
   const eyebrow = f.kind === 'monster'
     ? `${f.elite ? 'Elite' : 'Normal'} Monster · Lv ${v.level}`
-    : f.kind === 'hero' ? 'Hero' : 'Summon';
+    : f.kind === 'hero' ? 'Hero' : f.kind === 'objective' ? (f.ally ? 'Escort' : 'Objective') : 'Summon';
 
   const attackForm = () => {
     if (!actor || actor.id === f.id || sideOf(actor) === sideOf(f) || !canControl(v, actor)) return null;
     const key = `${actor.id}>${f.id}@${v.revision}`;
     if (ui.attackFor !== key.split('@')[0]) {
       ui.attackFor = key.split('@')[0];
-      ui.attack = { value: String(defaultAttack(v, actor)), pierce: String(actor.base?.pierce ?? 0), mode: '',
-        conditions: new Set((actor.base?.conditions ?? []).filter((c): c is Condition => conditionNames.includes(c as Condition))) };
+      const pending = v.pendingAttack?.hero === actor.id ? v.pendingAttack : null;
+      ui.attack = { value: String(defaultAttack(v, actor)), pierce: String(pending?.pierce ?? actor.base?.pierce ?? 0), mode: '',
+        conditions: new Set([...(actor.base?.conditions ?? []), ...(pending?.conditions ?? [])].filter((c): c is Condition => conditionNames.includes(c as Condition))),
+        curse: pending?.curse ?? false };
     }
     const value = h('input', { type: 'number', min: '0', value: ui.attack.value, aria: { label: 'Attack value' }, oninput: () => { ui.attack.value = value.value; } } as Partial<HTMLInputElement>);
     const pierce = h('input', { type: 'number', min: '0', value: ui.attack.pierce, aria: { label: 'Pierce' }, oninput: () => { ui.attack.pierce = pierce.value; } } as Partial<HTMLInputElement>);
     const mode = h('select', { aria: { label: 'Advantage' }, onchange: () => { ui.attack.mode = mode.value; } } as Partial<HTMLSelectElement>,
       new Option('normal', ''), new Option('advantage', 'advantage'), new Option('disadvantage', 'disadvantage'));
     mode.value = ui.attack.mode;
+    const curse = h('input', { type: 'checkbox', checked: ui.attack.curse, aria: { label: 'Add curse' }, onchange: () => { ui.attack.curse = curse.checked; } } as Partial<HTMLInputElement>);
     return h('form', { className: 'attack', onsubmit: (e: Event) => {
       e.preventDefault();
       submit({ type: 'attack', attacker: actor.id, target: f.id, value: Number(value.value) || 0, pierce: Number(pierce.value) || 0,
-        conditions: [...ui.attack.conditions], ...(mode.value ? { mode: mode.value as 'advantage' | 'disadvantage' } : {}) });
+        conditions: [...ui.attack.conditions], ...(mode.value ? { mode: mode.value as 'advantage' | 'disadvantage' } : {}), ...(curse.checked ? { curse: true } : {}) });
     } } as Partial<HTMLFormElement>,
       h('h3', { textContent: `Attack Resolver · ${actor.label}` }),
       h('div', { className: 'row' }, h('label', {}, 'Atk', value), h('label', {}, 'Pierce', pierce), mode),
       h('div', { className: 'attack-conds' }, ...conditionNames.map(c => h('label', { className: 'check' },
         h('input', { type: 'checkbox', checked: ui.attack.conditions.has(c), aria: { label: `Add ${c}` }, onchange: (e: Event) => {
           if ((e.target as HTMLInputElement).checked) ui.attack.conditions.add(c); else ui.attack.conditions.delete(c);
-        } } as Partial<HTMLInputElement>), c))),
+        } } as Partial<HTMLInputElement>), c)),
+        h('label', { className: 'check' }, curse, 'curse')),
       h('button', { type: 'submit', className: 'primary', textContent: `Attack ${f.label}` }));
   };
 
@@ -559,19 +603,106 @@ function showInspect(v: PlayView) {
       h('div', { className: 'section-micro-label', textContent: 'Conditions' }),
       h('div', { className: 'conds' }, ...conditionNames.map(c => button(c.slice(0, 6), () => submit({ type: 'condition', figure: f.id, condition: c, on: !f.conditions.includes(c), reason: 'set by hand' }), {
         className: `cond-toggle ${c}`, title: c, aria: { pressed: String(f.conditions.includes(c)), label: `${c} on ${f.label}` } }))),
+      h('div', { className: 'conds' },
+        button('Bless', () => submit({ type: 'modifier-card', figure: f.id, card: 'bless' }), { className: 'cond-toggle bless', aria: { label: `Bless ${f.label}` } }),
+        button('Curse', () => submit({ type: 'modifier-card', figure: f.id, card: 'curse' }), { className: 'cond-toggle curse', aria: { label: `Curse ${f.label}` } })),
     ),
+    summonButtons(v, f),
+    itemList(v, f),
+    f.notes?.length ? h('p', { className: 'help', textContent: f.notes.join(' · ') }) : null,
     attackForm(),
   ));
 }
 
+/** A character's items: use one (counting use circles), or set it back to ready. */
+function itemList(v: PlayView, f: FigureView) {
+  const hero = f.kind === 'hero' ? v.heroes.find(x => x.id === f.id) : undefined;
+  if (!hero?.items.length) return null;
+  const mine = canControl(v, f);
+  return h('div', {},
+    h('div', { className: 'section-micro-label', textContent: 'Items' }),
+    h('ul', { className: 'card-lines' }, ...hero.items.map(i => h('li', { title: i.rows.join(' ') },
+      `${i.name} · ${i.slot} · ${i.state}${i.uses ? ` ${i.used}/${i.uses}` : ''} `,
+      mine && (i.state === 'ready' || i.state === 'active') ? button('Use', () => submit({ type: 'item', hero: hero.id, index: i.index, to: 'use' }), { className: 'cond-toggle' }) : null,
+      mine && i.state !== 'ready' ? button('Ready', () => submit({ type: 'item', hero: hero.id, index: i.index, to: 'ready', reason: 'refreshed' }), { className: 'cond-toggle' }) : null))));
+}
+
+/** A character's summons, placed in the first free revealed hex next to it (move it from there). */
+function summonButtons(v: PlayView, f: FigureView) {
+  const hero = f.kind === 'hero' ? v.heroes.find(x => x.id === f.id) : undefined;
+  if (!hero?.summons.length || !canControl(v, f)) return null;
+  const floor = new Set(v.board.rooms.filter(r => r.revealed).flatMap(r => r.tiles.map(hexKey)));
+  const taken = new Set(v.figures.filter(x => x.alive).map(x => hexKey(x.hex)));
+  const around = (c: Hex) => [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([q, r]) => ({ q: c.q + q, r: c.r + r }));
+  const spot = () => {
+    let ring = [f.hex]; const seen = new Set([hexKey(f.hex)]);
+    for (let d = 0; d < 6; d++) {
+      const nextRing: Hex[] = [];
+      for (const hx of ring) for (const n of around(hx)) {
+        const k = hexKey(n);
+        if (seen.has(k)) continue; seen.add(k);
+        if (!floor.has(k)) continue;
+        if (!taken.has(k)) return n;
+        nextRing.push(n);
+      }
+      ring = nextRing;
+    }
+    return null;
+  };
+  return h('div', {},
+    h('div', { className: 'section-micro-label', textContent: 'Summons' }),
+    h('div', { className: 'conds' }, ...hero.summons.map(x => button(x.name, () => {
+      const hex = spot();
+      if (!hex) { $('#message').textContent = 'No free hex near this character.'; return; }
+      submit({ type: 'summon', owner: hero.id, summon: x.id, hex });
+    }, { className: 'cond-toggle', title: x.cardId ? `Card ${x.cardId}` : '' }))));
+}
+
+/** The scenario-book page and the text of every section read so far; the newest section opens. */
+function storyBlocks(v: PlayView) {
+  if (!v.story) return [];
+  // A whole printed page shows only the box for this part: scaled so the box fills the width.
+  const pageImage = (p: BookPage, alt: string) => {
+    const img = h('img', { className: 'story-page', src: p.src, alt, loading: 'lazy' });
+    if (!p.crop) return img;
+    const c = p.crop;
+    img.className = 'story-page cropped';
+    Object.assign(img.style, { width: `${(c.pw / c.w) * 100}%`, left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.w) * 100}cqw` });
+    const box = h('div', { className: 'story-crop' }, img);
+    box.style.aspectRatio = `${c.w} / ${c.h}`;
+    return box;
+  };
+  const block = (title: string, text: string, images: BookPage[], open: boolean) => h('details', { className: 'story', open } as Partial<HTMLDetailsElement>,
+    h('summary', { textContent: title }),
+    text ? h('p', { className: 'story-text', textContent: text }) : null,
+    ...images.map(p => pageImage(p, title)));
+  return [
+    ...(v.story.scenario || v.story.scenarioImages.length ? [block('Scenario book', v.story.scenario ?? '', v.story.scenarioImages, false)] : []),
+    ...v.story.sections.map((s, i) => block(`Section ${s.id}`, s.text || (s.image ? '' : '(no text for this section)'), s.image ? [s.image] : [], i === v.story!.sections.length - 1 && !v.story!.conclusions.length)),
+    ...v.story.conclusions.map((p, i) => block(v.story!.conclusions.length > 1 ? `Conclusion (${i + 1} of ${v.story!.conclusions.length}: read the one the book points to)` : 'Conclusion', '', [p], true)),
+  ];
+}
+
+/** Reads a section the scenario book points to (a door, a trigger): reveals its rooms and its rules. */
+function sectionPicker(v: PlayView) {
+  const pick = h('select', { aria: { label: 'Section' } }, ...v.sectionChoices.map(id => new Option(`Section ${id}`, id)));
+  return h('div', { className: 'row' }, pick, button('Read section', () => submit({ type: 'section', section: pick.value }), { className: 'cond-toggle' }));
+}
+
 function showMonsters(v: PlayView) {
-  $('#monsters').replaceChildren(
+  $('#monsters').replaceChildren(...nodes(
     ...v.monsterClasses.map(m => h('div', { className: 'monster-class' },
       h('h3', {}, m.name, m.card ? h('span', { className: 'init', textContent: ` · ${m.card.initiative}` }) : null),
       h('p', { className: 'help', textContent: `${m.hasNormal ? `Normal: ${m.normal}` : ''}${m.hasElite ? `${m.hasNormal ? ' | ' : ''}Elite: ${m.elite}` : ''}` }),
       m.card ? h('ul', { className: 'card-lines' }, ...m.card.lines.map(l => h('li', {}, formatAbilityRow(l)))) : h('p', { className: 'help', textContent: `Deck ${m.draw} cards · discard ${m.discard}` }))),
-    h('p', { className: 'help', textContent: `${v.figures.filter(f => f.kind === 'monster').length} monsters on the board${v.hiddenMonsters ? `, ${v.hiddenMonsters} behind closed doors` : ''} · monster level ${v.level} · monster modifiers ${v.monsterModifiers.draw} left` }),
-  );
+    h('p', { className: 'help', textContent: `${v.figures.filter(f => f.kind === 'monster').length} monsters on the board${v.hiddenMonsters ? `, ${v.hiddenMonsters} behind closed doors` : ''} · monster level ${v.level} · monster modifiers ${v.monsterModifiers.draw} left${v.monsterModifiers.bless ? ` (${v.monsterModifiers.bless} bless)` : ''}${v.monsterModifiers.curse ? ` (${v.monsterModifiers.curse} curse)` : ''}${v.lootDeck ? ` · loot deck ${v.lootDeck.draw} left` : ''}` }),
+    ...v.notes.map(n => h('p', { className: 'help scenario-note', textContent: n })),
+    ...storyBlocks(v),
+    ...v.specialRules.map(n => h('p', { className: 'help scenario-note', textContent: `Rule: ${n}` })),
+    v.sections.length ? h('p', { className: 'help', textContent: `Sections read: ${v.sections.join(', ')}` }) : null,
+    v.sectionChoices.length ? sectionPicker(v) : null,
+    v.generatedLayout ? h('p', { className: 'help', textContent: 'This map is a generated placeholder: rooms, doors and positions are not the printed layout. Set up from the scenario book and move figures as needed.' }) : null,
+   ));
 }
 
 function showParty(v: PlayView) {
@@ -580,7 +711,7 @@ function showParty(v: PlayView) {
     return h('div', { className: 'party-row' },
       h('strong', { textContent: `${x.name}` }), ` ${x.className} ${x.level} · seat ${x.seat === null ? '—' : x.seat + 1}${x.exhausted ? ' · exhausted' : ''}`,
       f ? h('div', { className: 'row' }, hpBar(f), conditionChips(f)) : null,
-      h('div', { className: 'help', textContent: `hand ${x.counts.hand} · discard ${x.counts.discard} · lost ${x.counts.lost} · active ${x.counts.active} · ${x.xp} XP · ${x.coins} gold${v.phase === 'select' ? (x.ready ? ' · ready' : ' · choosing') : ''}` }));
+      h('div', { className: 'help', textContent: `hand ${x.counts.hand} · discard ${x.counts.discard} · lost ${x.counts.lost} · active ${x.counts.active} · ${x.xp} XP · ${x.coins} gold${x.resources && Object.keys(x.resources).length ? ` · ${Object.entries(x.resources).map(([k, n]) => `${n} ${k}`).join(', ')}` : ''}${x.modifiers.bless ? ` · ${x.modifiers.bless} bless` : ''}${x.modifiers.curse ? ` · ${x.modifiers.curse} curse` : ''}${v.phase === 'select' ? (x.ready ? ' · ready' : ' · choosing') : ''}` }));
   }));
 }
 
@@ -665,12 +796,14 @@ function showTray(v: PlayView) {
     const done = used.find(u => u.card === card.id && u.half === half);
     const blocked = used.some(u => u.half === half) || used.some(u => u.card === card.id) || used.length >= 2;
     return done ? h('div', { className: 'played', textContent: 'played' })
-      : button(`Use ${half}`, () => submit({ type: 'use', card: card.id, half }), { disabled: blocked, className: 'use', aria: { label: `Use ${half} of ${card.name}` } });
+      : button(`Use ${half}`, () => submit({ type: 'use', card: card.id, half, consume: ui.consume }), { disabled: blocked, className: 'use', aria: { label: `Use ${half} of ${card.name}` } });
   };
   const basics = mine && used.length < 2 ? h('div', { className: 'basics' },
     button('Basic Attack 2 (top)', () => submit({ type: 'use', card: 'basic', half: 'top' }), { disabled: used.some(u => u.half === 'top') }),
     button('Basic Move 2 (bottom)', () => submit({ type: 'use', card: 'basic', half: 'bottom' }), { disabled: used.some(u => u.half === 'bottom') })) : null;
-  tray.replaceChildren(h('div', { className: 'tray-bar' }, h('span', { textContent: mine ? 'Your turn.' : `Your cards (init ${plan.cards.find(c => c.id === plan.lead)?.initiative}).` }), basics),
+  const consume = h('input', { type: 'checkbox', checked: ui.consume, onchange: () => { ui.consume = consume.checked; } } as Partial<HTMLInputElement>);
+  tray.replaceChildren(h('div', { className: 'tray-bar' }, h('span', { textContent: mine ? 'Your turn.' : `Your cards (init ${plan.cards.find(c => c.id === plan.lead)?.initiative}).` }), basics,
+    mine ? h('label', { className: 'check', title: 'Spend elements the half can consume' }, consume, ' consume elements') : null),
     ...plan.cards.map(c => faceEl(c, { lead: c.id === plan.lead, halves: halfButton(c) })));
 }
 
