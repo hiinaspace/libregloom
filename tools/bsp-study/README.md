@@ -45,3 +45,14 @@ The WADs contain four indexed mip levels excluding fullbrights. The glacier
 row uses Fracture wall ice, Wind crust snow, Fracture old ice and its mask.
 The RGB mask is for later terrain use. The model viewer does not emit glow
 from it. The prior isolated glacier study is available at commit 0df9750.
+
+## Optional local campaign figures
+
+From the repository root, run `node tools/import-standees.mjs /path/to/Standee-Pack.zip`
+with a trusted copy of the 16-figure pack. This replaces the local standee
+cache in `~/.cache/libregloom/standees/pack.json` (or under LIBREGLOOM_CACHE).
+Reload the local campaign viewer or play table. Each browser reads from its
+own server. No figure data is sent to peers or included in the public build.
+Move the cache file aside and reload to restore the bundled figures.
+Unknown roles and classes retain their normal recipes. Wildfury uses the
+display name because two editions share the same internal class key.

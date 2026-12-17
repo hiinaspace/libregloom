@@ -18,6 +18,12 @@ function privateImport(): Plugin {
       if (!m || m[1] === 'src') { res.statusCode = 404; res.end(); return; }
       const root = m[1] === 'digital' ? digital : join(caches, m[1]);
       const path = normalize(join(root, m[2]));
+      if (url === "/standees/pack.json" && !existsSync(path)) {
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", "no-store");
+        res.end("{}");
+        return;
+      }
       if (!path.startsWith(root + sep) || !path.endsWith('.json') || !existsSync(path) || !statSync(path).isFile()) {
         res.statusCode = 404; res.end(); return;
       }

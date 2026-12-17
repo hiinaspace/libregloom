@@ -6,12 +6,14 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { standee, standeeKey } from './standees';
 
 type Base = 'barbarian' | 'knight' | 'mage' | 'rogue' | 'rogue-hooded'
   | 'skeleton-mage' | 'skeleton-minion' | 'skeleton-rogue' | 'skeleton-warrior'
   | 'kenney-character-orc' | 'kenney-character-human';
 type Creature = 'ooze' | 'snake' | 'hound' | 'bear' | 'drake' | 'golem' | 'tentacles' | 'swarm' | 'crab' | 'cannon' | 'tumor' | 'rat';
 export interface Recipe {
+  standee?: string;
   base?: Base; creature?: Creature;
   /** Built-in optional meshes to show (weapons, shields, hats, capes). Others are hidden. */
   gear?: string[];
@@ -103,9 +105,9 @@ const heroRecipes: Record<string, Recipe> = {
 };
 
 export const monsterRecipe = (classId: string): Recipe =>
-  monsterRecipes.find(([re]) => re.test(classId))?.[1] ?? { base: 'kenney-character-orc' };
+  ({ ...(monsterRecipes.find(([re]) => re.test(classId))?.[1] ?? { base: 'kenney-character-orc' }), standee: standeeKey(classId, false) });
 export const heroRecipe = (classId: string, seat = 0): Recipe =>
-  heroRecipes[classId] ?? { base: seat % 2 ? 'mage' : 'knight', gear: seat % 2 ? ['2H_Staff'] : ['1H_Sword', 'Round_Shield'] };
+  ({ ...(heroRecipes[classId] ?? { base: seat % 2 ? 'mage' : 'knight', gear: seat % 2 ? ['2H_Staff'] : ['1H_Sword', 'Round_Shield'] }), standee: standeeKey(classId, true) });
 
 // ---- loading ---------------------------------------------------------------
 
@@ -123,6 +125,10 @@ const coreParts = /(Arm(Left|Right)|Body|Head(_Hooded)?|Leg(Left|Right)|Eyes|Jaw
 /** A figure standing on the origin, `height` tall before the recipe's scale. */
 export interface Figure { object: T.Group; mixer?: T.AnimationMixer; light?: T.PointLight }
 export async function buildFigure(recipe: Recipe, height: number): Promise<Figure> {
+  if (recipe.standee) {
+    const object = await standee(recipe.standee);
+    if (object) return { object };
+  }
   const holder = new T.Group();
   const scale = recipe.scale ?? 1;
   let mixer: T.AnimationMixer | undefined;

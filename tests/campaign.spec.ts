@@ -42,3 +42,20 @@ test('per-party-size placement matches a three-player spawn recorded by Digital'
   await expect(page.locator('#stage')).toHaveAttribute('data-ready', 'ready', { timeout: 30_000 });
   if (process.env.LIBREGLOOM_TUMOR_SCREENSHOT) await page.screenshot({ path: process.env.LIBREGLOOM_TUMOR_SCREENSHOT });
 });
+
+test('private standees follow Digital and Secretariat IDs and leave other classes alone', async ({ page }) => {
+  const path = join(process.env.LIBREGLOOM_CACHE ?? join(homedir(), '.cache/libregloom'), 'standees/pack.json');
+  test.skip(!existsSync(path), 'no local standee pack');
+  await page.goto('/campaign.html?scenario=Scenario_Campaign_001');
+  await expect(page.locator('#stage')).toHaveAttribute('data-ready', 'ready', { timeout: 30_000 });
+  const models = await page.evaluate(async () => {
+    const kit = '/src/art/kit.ts';
+    const { buildFigure, heroRecipe, monsterRecipe } = await import(kit);
+    const examples = [heroRecipe('HatchetID'), heroRecipe('gh2e:silent-knife'),
+      monsterRecipe('BanditGuardEliteID'), monsterRecipe('bandit-guard:elite'),
+      heroRecipe('two-mini'), heroRecipe('BruteID')];
+    return Promise.all(examples.map(async recipe => (await buildFigure(recipe, 1.25)).object.name));
+  });
+  expect(models).toEqual(['standee-hero-hatchet', 'standee-hero-silentknife',
+    'standee-monster-banditguard', 'standee-monster-banditguard', '', '']);
+});

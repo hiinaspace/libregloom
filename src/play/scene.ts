@@ -239,7 +239,7 @@ export class PlayScene {
       this.pickables = [...picks, ...this.pickables.filter(p => p.kind === 'figure')];
       if (!this.framed) { frameBoard(this.board, this.camera, this.orbit.target, this.moon); this.orbit.update(); this.framed = true; }
     }
-    loads.push(...this.placeFigures(view.figures, marks.target ?? marks.actor));
+    loads.push(...this.placeFigures(view.figures, view.heroes, marks.target ?? marks.actor));
     this.mark(this.actor, view.figures.find(f => f.id === marks.actor));
     this.mark(this.target, view.figures.find(f => f.id === marks.target));
     this.hints.clear();
@@ -273,7 +273,7 @@ export class PlayScene {
     if (f) { const { x, z } = hexToWorld(f.hex); mesh.position.x = x; mesh.position.z = z; }
   }
 
-  private placeFigures(list: Figures, selectedId?: string) {
+  private placeFigures(list: Figures, heroes: PlayView['heroes'], selectedId?: string) {
     const loads: Promise<unknown>[] = [];
     const seen = new Set<string>();
     for (const f of list) {
@@ -287,7 +287,10 @@ export class PlayScene {
         // Objective tokens stand on the monsters' side unless they are escorts.
         const foe = f.kind === 'monster' || (f.kind === 'objective' && !f.ally);
         const plate = foe ? ring[f.elite ? 'elite' : 'normal'] : ring.hero;
-        const recipe = foe ? monsterRecipe(f.classId) : heroRecipe(f.classId, f.controller ?? 0);
+        // The two-mini ID belongs to different heroes across editions.
+        const hero = heroes.find(h => h.id === f.id);
+        const recipe = foe ? monsterRecipe(f.classId) : heroRecipe(hero?.className === 'Wildfury' ? 'Wildfury' : f.classId, f.controller ?? 0);
+        if (!hero && f.kind !== 'monster') delete recipe.standee;
         const { figure, loaded } = standFigure(f.hex, plate, recipe, f.kind === 'monster' ? 1.25 : 1.35);
         figure.name = f.id;
         const label = unitPlate(f, selected);
