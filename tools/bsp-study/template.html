@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>North Landing · Material study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;color:#e0e8ed;background:#0d161f;font:14px system-ui}
+header,footer,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{padding:18px 3vw;justify-content:space-between}
+header{border-bottom:1px solid #2b3842}
+h1{margin:0;font:500 24px Georgia,serif}
+small{display:block;color:#9ab4c3;font:11px monospace;letter-spacing:1.7px;margin-bottom:5px}
+button{cursor:pointer;color:#bdccda;background:#162430;border:1px solid #304452;border-radius:5px;font:inherit;padding:9px 13px}
+button:hover{border-color:#a3c5d8}
+button[aria-pressed=true]{background:#d2e6e9;color:#15242c}
+button i{font:12px monospace;opacity:.65;margin-right:8px}
+main{flex:1;min-height:0;position:relative;background:radial-gradient(ellipse,#31424f,#101923 72%)}
+canvas{position:absolute;inset:0}
+footer{border-top:1px solid #2b3842;color:#98aebf;font-size:13px}
+@media(max-width:760px){button{font-size:12px;padding:7px}i,footer span{display:none}header,footer{padding:10px}nav,section{gap:4px}}
+</style>
+<header><div><small>01 &nbsp; / &nbsp; GLACIER STUDY</small><h1>North Landing</h1></div>
+<nav aria-label="Material">
+<button id=control data-key=1><i>1</i>UTW</button>
+<button id=drift data-key=2><i>2</i>Wind crust</button>
+<button id=shale data-key=3><i>3</i>Fracture</button>
+<button id=wad data-key=4><i>4</i>Wind crust · WAD</button>
+</nav></header>
+<main></main>
+<footer><section>
+<button id=table data-key=t><i>T</i>Table</button>
+<button id=walk data-key=e><i>E</i>Eye level</button>
+<button id=wall data-key=w><i>W</i>Ice wall</button></section>
+<span>Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Right-drag to pan</span>
+<section><button id=grid data-key=g><i>G</i>Hexes</button><button id=light data-key=l><i>L</i>Bake</button></section></footer>
+<script type=application/json id=room>ROOM_DATA</script>
+<script>VIEWER_JS</script></html>
