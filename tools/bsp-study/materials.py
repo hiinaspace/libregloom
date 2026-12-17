@@ -59,7 +59,9 @@ sets = {
     "tomb": {
         "ashlar": stone,
         "carving": gold,
-        "dust": ramp(f + 0.08 * cloud, [(48, 40, 40), (139, 123, 101), (196, 181, 147)]),
+        "dust": ramp(
+            f + 0.08 * cloud, [(48, 40, 40), (139, 123, 101), (196, 181, 147)]
+        ),
         "dark": basalt // 2,
     },
     "cave": {
@@ -71,9 +73,14 @@ sets = {
     },
     "woods": {
         "loam": loam,
+        "fern": ramp(
+            leaf, [(21, 39, 29), (39, 82, 42), (109, 142, 56), (167, 180, 69)]
+        ),
         "moss": moss,
         "bark": bark,
-        "heart": ramp(f + 0.16 * rings, [(62, 38, 20), (163, 104, 49), (221, 183, 110)]),
+        "heart": ramp(
+            f + 0.16 * rings, [(62, 38, 20), (163, 104, 49), (221, 183, 110)]
+        ),
         "red": ramp(f, [(66, 17, 12), (177, 42, 16), (255, 151, 52)]),
     },
     "deck": {
@@ -89,6 +96,7 @@ sets = {
         ),
     },
 }
+sets["crossing"] = {**sets["tomb"], **sets["landing"], **sets["cave"], **sets["deck"]}
 for room, tiles in sets.items():
     path = root / room
     path.mkdir(parents=True, exist_ok=True)

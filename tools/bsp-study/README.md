@@ -1,8 +1,8 @@
 # Passages
 
-Five standalone Valve 220 brush rooms at one texel per unit, with a removable
-29-cell grid at 48 units between centers. Drag to orbit, right-drag to pan
-and scroll to zoom. 1–5 change room without moving the camera. T/E/W reset
+A three-room crossing and five standalone Valve 220 brush rooms at one texel per unit, with a removable
+hex grid at 48 units between centers. Drag to orbit, right-drag to pan
+and scroll to zoom. 0 returns to the crossing. 1–5 change room without moving the camera. T/E/W reset
 to table, eye or detail. G toggles the grid and L toggles the lightmaps.
 RGB uses the source tiles for each biome. WAD uses the palette-indexed BSP
 textures. Browser mipmaps are rebuilt from mip zero in both modes.
@@ -26,7 +26,8 @@ uv run python landing.py > "$out/landing/landing.map"
 for r in tomb cave woods deck; do
   uv run python rooms.py "$r" > "$out/$r/$r.map"
 done
-for r in landing tomb cave woods deck; do
+uv run python crossing.py "$out/crossing/cells.json" > "$out/crossing/crossing.map"
+for r in landing tomb cave woods deck crossing; do
   (cd "$out/$r" && qbsp -bsp2 -threads 2 -nofill "$r.map" && light -threads 2 -extra -lit "$r.bsp")
   uv run --with numpy --with pillow python pack.py "$out/$r" "$PALETTE"
 done
@@ -46,13 +47,24 @@ row uses Fracture wall ice, Wind crust snow, Fracture old ice and its mask.
 The RGB mask is for later terrain use. The model viewer does not emit glow
 from it. The prior isolated glacier study is available at commit 0df9750.
 
-## Optional local campaign figures
+## Crossing
 
-From the repository root, run `node tools/import-standees.mjs /path/to/Standee-Pack.zip`
-with a trusted copy of the 16-figure pack. This replaces the local standee
-cache in `~/.cache/libregloom/standees/pack.json` (or under LIBREGLOOM_CACHE).
-Reload the local campaign viewer or play table. Each browser reads from its
-own server. No figure data is sent to peers or included in the public build.
-Move the cache file aside and reload to restore the bundled figures.
-Unknown roles and classes retain their normal recipes. Wildfury uses the
-display name because two editions share the same internal class key.
+In the connected study, orbit to see nearby walls recede, or press C to
+compare the full enclosure. Click the highlighted timber doors or press O
+to reveal the next room. R restores the initial state. Amber dashes identify
+difficult terrain. Hover a cell to distinguish clear ground, slower movement
+and solid obstacles. The route is an authored visual test. No game state
+or movement rules run here.
+
+The doubled coordinates in crossing.py keep one hex width at 48 units.
+Every brush stays inside a cell so pack.py can assign BSP faces by center.
+Low wall sills remain while upper courses compress or disappear in front of
+revealed cells. The bake is fixed across those changes. Hidden groups remain
+in the local file. The cutaway is a presentation feature, not access control.
+
+After loading a standee ZIP, compare bare feet with a contact shadow,
+floor-textured brass bases with faction-colored edging, and plain discs.
+These controls affect this study only.
+
+Run `node verify.mjs "$out/index.html"` with Playwright Chromium installed.
+Append the local pack path to include the three base comparisons.

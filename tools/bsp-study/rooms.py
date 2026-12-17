@@ -14,9 +14,12 @@ def light(x, y, z, power, color):
     lights.append((x, y, z, power, color))
 
 
-def pillar(x, y, r, z, t, mat, cap=None, taper=1, n=8, offset=(0, 0)):
+def pillar(x, y, r, z, t, mat, cap=None, taper=1, n=8, offset=(0, 0), phase=0):
     prism(
-        [(x + r * cos(i * tau / n), y + r * sin(i * tau / n)) for i in range(n)],
+        [
+            (x + r * cos(i * tau / n + phase), y + r * sin(i * tau / n + phase))
+            for i in range(n)
+        ],
         z,
         t,
         mat,
@@ -99,20 +102,47 @@ def cave():
         for i in range(7):
             x = s * (44 + 25 * i)
             y = 166 - i * i * 3.55
-            h = rng.randrange(76, 130)
+            h = rng.randrange(62, 135)
+            # Broken shelves lean in different directions rather than forming a colonnade.
+            x += (i * 17 + s * 13) % 11 - 5
+            y += (i * 3 + s * 7) % 15 - 5
             pillar(
                 x,
                 y,
-                34,
+                34 + (i * 7 + s) % 11 - 4,
                 -10,
                 h,
                 "basalt",
                 "moss",
                 rng.uniform(0.58, 0.98),
-                6,
-                (s * 6, 5),
+                5 + i % 3,
+                (s * (i * 5 % 20 - 8), 9 - i * 2),
             )
-            pillar(x, y - 17, 23, 0, 38, "basalt", "moss", 0.63, 5)
+            pillar(
+                x,
+                y - 14,
+                23,
+                0,
+                18 + (i * 29 + s * 17) % 43,
+                "basalt",
+                "moss",
+                0.76,
+                5,
+                (-s * 6, 4),
+            )
+            if i in (1, 4, 5):
+                pillar(
+                    x + s * 12,
+                    y - 18,
+                    11,
+                    0,
+                    h * 0.73,
+                    "shale",
+                    "basalt",
+                    0.25,
+                    5,
+                    (s * 17, 6),
+                )
         for i in range(7):
             x, y = s * (185 - i * 6), -27 - i * 14
             pillar(x, y, 14, -20, 7 + i % 3 * 4, "basalt", "moss", 0.68, 6)
@@ -182,10 +212,29 @@ def woods():
             )
             for k in range(2):
                 xx = x + j * (25 + k * 11)
+                crown = (x + j * 19 + k * 31) % 23
                 yy = y + 8 - k * 17
-                z = h - 13 * k
-                pillar(xx, yy, 30, z - 14, z + 4, "moss", taper=1.22, n=7)
-                pillar(xx, yy, 37, z + 4, z + 25, "moss", taper=0.47, n=7)
+                z = h - 15 * k + crown - 10
+                radius = 26 + crown * 0.65
+                foliage = "fern" if (x + j + k) % 3 == 0 else "moss"
+                pillar(
+                    xx, yy, radius * 0.73, z - 18, z + 4, foliage, taper=1 / 0.73, n=7
+                )
+                pillar(
+                    xx,
+                    yy,
+                    radius,
+                    z + 4,
+                    z + 19 + crown,
+                    foliage,
+                    taper=0.41,
+                    n=7,
+                    offset=(6 * j, 3),
+                )
+                if k:
+                    pillar(
+                        xx + 6 * j, yy - 14, 18, z - 26, z + 1, "fern", "moss", 0.69, 6
+                    )
     for s in [-1, 1]:
         for i in range(11):
             x, y = s * (188 - i * 5), -21 - i * 10

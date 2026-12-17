@@ -37,6 +37,12 @@ indices = edges[abs(se), (se < 0).astype(int)]
 tex = lump(2)
 palette = np.frombuffer(Path(sys.argv[2]).read_bytes(), "u1").reshape(256, 3)
 groups, textures = {}, {}
+cells = (
+    json.loads((root / "cells.json").read_text())
+    if (root / "cells.json").exists()
+    else []
+)
+centers = np.array([[c["x"], c["z"]] for c in cells])
 atlas = np.zeros((512, 512, 3), "u1")
 x = y = row = 0
 for plane, side, start, count, info, styles, offset in struct.iter_unpack(
@@ -74,17 +80,23 @@ for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     row = max(row, height + 2)
     # Convert Z-up Quake coordinates to Three's Y-up frame.
     verts = np.column_stack((xyz[:, 0], xyz[:, 2], -xyz[:, 1], uv / 64, lm))
+    if cells:
+        center = verts[:, [0, 2]].mean(axis=0)
+        cell = int(np.argmin(np.sum((centers - center) ** 2, axis=1)))
+        raised = int(cells[cell]["kind"] == "wall" and xyz[:, 2].max() > 4.01)
+        key = f"{key}:{cell}:{raised}"
     for i in range(1, count - 1):
         groups.setdefault(key, []).extend(verts[[0, i, i + 1]])
-print("Triangles by material", {k: len(v) // 3 for k, v in groups.items()})
+print("Triangles", sum(len(v) // 3 for v in groups.values()))
 sets = {
     "rgb": {
         k: rgba(np.asarray(Image.open(root / f"{k}.png")))
-        for k in groups
+        for k in textures
         if (root / f"{k}.png").exists()
     }
 }
 result = {
+    "cells": cells,
     "mesh": {k: encode(np.array(v, "<f4").tobytes()) for k, v in groups.items()},
     "baked": rgba(atlas),
     "wad": textures,

@@ -1,3 +1,4 @@
+import { miniature, passage } from "./study.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -37,7 +38,11 @@ function makeRoom(room) {
       maps[set][key] = texture(data);
   }
   const uniforms = {};
-  for (const [key, data] of Object.entries(room.mesh)) {
+  const route = room.cells.length ? passage(room.cells, maps.wad) : null;
+  if (route) group.add(route.group);
+  const materials = {};
+  for (const [id, data] of Object.entries(room.mesh)) {
+    const [key, index, top] = id.split(":");
     const geo = new T.BufferGeometry();
     const buffer = new T.InterleavedBuffer(
       new Float32Array(bytes(data).buffer),
@@ -49,13 +54,13 @@ function makeRoom(room) {
       ["bakeUV", 2, 5],
     ])
       geo.setAttribute(name, new T.InterleavedBufferAttribute(buffer, n, i));
-    uniforms[key] = {
+    uniforms[key] ??= {
       tile: { value: maps.wad[key] },
       atlas: { value: baked },
       lit: { value: true },
       lamp: { value: key === "lamp" },
     };
-    const mat = new T.ShaderMaterial({
+    const mat = (materials[key] ??= new T.ShaderMaterial({
       uniforms: uniforms[key],
       side: T.DoubleSide,
       vertexShader: `
@@ -71,13 +76,15 @@ function makeRoom(room) {
       uniform bool lit,lamp;
       void main(){
         vec3 rgb=texture2D(tile,st).rgb;
-        vec3 l=pow(texture2D(atlas,lm).rgb*2.25,vec3(.69));
+        vec3 l=pow(max(vec3(.044),texture2D(atlas,lm).rgb*2.25),vec3(.69));
         gl_FragColor=vec4(rgb*(lamp?vec3(1.25):lit?l:vec3(.85)),1.);
       }`,
-    });
-    group.add(new T.Mesh(geo, mat));
+    }));
+    const mesh = new T.Mesh(geo, mat);
+    if (route) route.mount(mesh, Number(index), Number(top));
+    else group.add(mesh);
   }
-  return { group, maps, uniforms };
+  return { group, maps, uniforms, route };
 }
 let current;
 const lines = [];
@@ -108,13 +115,27 @@ const grid = new T.LineSegments(
   }),
 );
 scene.add(grid);
+let level = 0,
+  cut = true,
+  showGrid = true,
+  style = "bare",
+  busy = false;
+const hint = document.querySelector("output");
 function draw() {
+  if (current?.route) {
+    stage.dataset.lowered = current.route.update(
+      camera.position,
+      level,
+      cut,
+      showGrid,
+    );
+  }
   renderer.render(scene, camera);
 }
 controls.addEventListener("change", draw);
 let view = "table",
   variant = "rgb",
-  locationId = "tomb",
+  locationId = "crossing",
   light = true;
 function pose() {
   const fit = Math.max(1, 1.29 / camera.aspect);
@@ -130,6 +151,21 @@ function pose() {
             [62, 39, 30],
             [162, 38, -91],
           ];
+  if (current?.route) {
+    const [cx, cz, dist] = [
+      [-20, 0, 576],
+      [115, -92, 1020],
+      [115, -96, 1060],
+    ][level];
+    aim.splice(0, 3, cx, 10, cz);
+    const offset =
+      view === "table"
+        ? [-0.22, 0.8, 0.59]
+        : view === "walk"
+          ? [-0.38, 0.15, 0.22]
+          : [0.19, 0.35, 0.17];
+    eye.splice(0, 3, ...aim.map((a, i) => a + offset[i] * dist * fit));
+  }
   camera.position.set(...eye);
   controls.target.set(...aim);
   controls.update();
@@ -148,6 +184,53 @@ function sync() {
   current = loaded.get(locationId);
   scene.add(current.group);
   const { maps, uniforms } = current;
+  canvas.style.cursor = "grab";
+  grid.visible = showGrid && !current.route;
+  document.querySelector("#routeTools").hidden = !current.route;
+  document.querySelector("#reset").disabled = busy;
+  document.querySelector("#advance").disabled = level === 2 || busy;
+  document.querySelector("#advance").textContent = [
+    "Open door 1",
+    "Open door 2",
+    "All rooms open",
+  ][level];
+  stage.dataset.rooms = level + 1;
+  hint.textContent = current.route
+    ? "Hover a hex · Click a door"
+    : "Drag to orbit · Scroll to zoom";
+  const walkable = rooms.crossing.cells.filter((c) => c.kind === "floor");
+  const spots = [0, 1, 2].flatMap((room, i) => {
+    const list = walkable.filter(
+      (c) => c.room === room && !(room === 0 && c.x === -48 && c.z < 0),
+    );
+    const count = [6, 6, 4][i];
+    return Array.from(
+      { length: count },
+      (_, j) => list[Math.floor(((j + 0.5) * list.length) / count)],
+    );
+  });
+  party.children.forEach((stand, i) => {
+    const row = Math.floor(i / 4);
+    const c = current.route
+      ? spots[i]
+      : {
+          room: 0,
+          x: ((i % 4) - 1.5) * 48 + (row % 2 ? 24 : 0),
+          z: (1 - row) * 24 * Math.sqrt(3),
+        };
+    stand.position.set(c.x, 0, c.z);
+    stand.visible = c.room <= level;
+    const tile = current.route
+      ? ["dust", "shale", "snow"][c.room]
+      : {
+          tomb: "dust",
+          cave: "shale",
+          landing: "snow",
+          woods: "loam",
+          deck: "deck",
+        }[locationId];
+    stand.userData.style(style, maps[variant][tile] ?? maps.wad[tile]);
+  });
   for (const [key, u] of Object.entries(uniforms)) {
     u.tile.value = maps[variant][key] ?? maps.wad[key];
     u.lit.value = light;
@@ -160,31 +243,113 @@ function sync() {
         id === locationId ||
         id === variant ||
         id === view ||
-        (id === "grid" && grid.visible) ||
+        (id === "cut" && cut) ||
+        id === style ||
+        (id === "grid" && showGrid) ||
         (id === "light" && light),
     );
   }
   draw();
 }
+function openDoor() {
+  if (busy || level >= 2 || !current.route) return;
+  const startLevel = level;
+  const gate = current.route.gates[level];
+  const start = performance.now();
+  busy = true;
+  sync();
+  const initial = controls.target.clone(),
+    offset = camera.position.clone().sub(initial);
+  const target = new T.Vector3(115, 10, level === 0 ? -92 : -96);
+  const distance =
+    (level === 0 ? 1020 : 1060) * Math.max(1, 1.29 / camera.aspect);
+  controls.enabled = false;
+  function frame(now) {
+    const t = T.MathUtils.clamp((now - start) / 820, 0, 1);
+    gate.userData.open(T.MathUtils.smoothstep(t, 0, 0.54));
+    if (t > 0.25 && level === startLevel) {
+      level++;
+      sync();
+    }
+    const a = T.MathUtils.smoothstep(t, 0.2, 1);
+    controls.target.lerpVectors(initial, target, a);
+    camera.position
+      .copy(offset)
+      .setLength(T.MathUtils.lerp(offset.length(), distance, a))
+      .add(controls.target);
+    controls.update();
+    draw();
+    if (t < 1) requestAnimationFrame(frame);
+    else {
+      busy = false;
+      controls.enabled = true;
+      sync();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+const canvas = renderer.domElement;
+let down;
+canvas.addEventListener("pointerdown", (e) => {
+  down = [e.clientX, e.clientY];
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!current.route || busy) return;
+  const hit = current.route.pick(e, canvas, camera, level);
+  hint.textContent = hit.text ?? "Hover a hex · Click a door";
+  canvas.style.cursor = hit.open ? "pointer" : "grab";
+});
+canvas.addEventListener("click", (e) => {
+  if (
+    current.route &&
+    down &&
+    Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5 &&
+    current.route.pick(e, canvas, camera, level).open
+  )
+    openDoor();
+});
 for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
     const id = b.id;
-    if (rooms[id]) locationId = id;
+    if (busy) return;
+    if (rooms[id]) {
+      const change = !!current.route !== (id === "crossing");
+      locationId = id;
+      sync();
+      if (change) {
+        view = "table";
+        pose();
+      }
+    } else if (id === "advance") return openDoor();
+    else if (id === "reset") {
+      level = 0;
+      current.route.gates.forEach((g) => g.userData.open(0));
+      view = "table";
+      pose();
+    } else if (id === "cut") cut = !cut;
+    else if (["bare", "brass", "plain"].includes(id)) style = id;
     else if (id === "cast") {
       party.visible = !party.visible;
     } else if (id === "rgb" || id === "wad") variant = id;
-    else if (id === "grid") grid.visible = !grid.visible;
+    else if (id === "grid") showGrid = !showGrid;
     else if (id === "light") light = !light;
     else {
       view = id;
-      grid.visible = view === "table";
+      showGrid = view === "table";
       pose();
     }
     sync();
   };
 }
 window.onkeydown = (e) => {
-  if (!e.repeat && e.key.length === 1 && /^[a-z1-5]$/i.test(e.key))
+  if (
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.repeat &&
+    e.key.length === 1 &&
+    /^[a-z0-5]$/i.test(e.key)
+  )
     document
       .querySelector('button[data-key="' + e.key.toLowerCase() + '"]')
       ?.click();
@@ -230,34 +395,18 @@ upload.onchange = async () => {
           throw Error("External files");
         const model = (await loader.parseAsync(buf.slice().buffer, "")).scene;
         model.scale.setScalar(17.2);
-        model.position.y = 2.8;
-        const stand = new T.Group();
-        const foot = new T.Mesh(
-          new T.CylinderGeometry(15, 16, 2.8, 24),
-          new T.MeshStandardMaterial({
-            color:
-              /Bruiser|Wildfury|Hatchet|Tinkerer|Spellweaver|Cragheart|Silent-Knife/.test(
-                name,
-              )
-                ? 0x246763
-                : 0x4d4140,
-          }),
-        );
-        foot.position.y = 1.45;
-        stand.add(foot, model);
-        return stand;
+        return miniature(model, name);
       }),
     );
     party.clear();
-    figures.forEach((stand, i) => {
-      const row = Math.floor(i / 4);
-      stand.position.set(
-        ((i % 4) - 1.5) * 48 + (row % 2 ? 24 : 0),
-        0,
-        (1 - row) * 24 * Math.sqrt(3),
-      );
-      party.add(stand);
-    });
+    // Spread the two sides across the revealed rooms, even with a partial roster.
+    const heroes = figures.filter((s) => s.userData.hero);
+    const enemies = figures.filter((s) => !s.userData.hero);
+    while (heroes.length || enemies.length) {
+      if (heroes.length) party.add(heroes.shift());
+      if (enemies.length) party.add(enemies.shift());
+    }
+    document.querySelector("#bases").hidden = false;
     label.hidden = true;
     toggle.hidden = false;
     toggle.textContent = figures.length + " figures";
@@ -270,5 +419,5 @@ upload.onchange = async () => {
   upload.value = "";
 };
 window.onresize = resize;
-resize();
 sync();
+resize();

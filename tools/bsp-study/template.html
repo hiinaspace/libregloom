@@ -17,9 +17,16 @@ main{flex:1;min-height:0;position:relative;background:radial-gradient(ellipse,#3
 canvas{position:absolute;inset:0}
 footer{border-top:1px solid #2b3842;color:#98aebf;font-size:13px}
 @media(max-width:760px){button{font-size:12px;padding:7px}i,footer span{display:none}header,footer{padding:10px}nav,section{gap:4px}}
+[hidden]{display:none!important}
+aside{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 3vw;background:#121f2a;gap:8px}
+output{font-size:13px;color:#f0cf95}
+button:disabled{opacity:.6}
+#advance{color:#ffe1ac;border-color:#9b7540}
+@media(max-width:760px){output{display:none}aside{padding:5px}}
 </style>
 <header><div><small>LIBREGLOOM &nbsp; / &nbsp; ROOM STUDIES</small><h1>Passages</h1></div>
 <nav aria-label="Environment">
+<button id=crossing data-key=0><i>0</i>Crossing</button>
 <button id=tomb data-key=1><i>1</i>Tomb</button>
 <button id=cave data-key=2><i>2</i>Wet cave</button>
 <button id=woods data-key=3><i>3</i>Woods</button>
@@ -27,6 +34,11 @@ footer{border-top:1px solid #2b3842;color:#98aebf;font-size:13px}
 <button id=landing data-key=5><i>5</i>Glacier</button>
 </nav>
 <section><label>Load standee ZIP<input type=file accept=".zip" hidden></label><button id=cast hidden>Figures</button></section></header>
+<aside>
+<section id=routeTools><button id=advance data-key=o>Open door 1</button><button id=reset data-key=r>Reset</button><button id=cut data-key=c>Cutaway</button></section>
+<output></output>
+<section id=bases hidden>Bases <button id=bare>Bare</button><button id=brass>Brass</button><button id=plain>Plain</button></section>
+</aside>
 <main></main>
 <footer><section>
 <button id=table data-key=t><i>T</i>Table</button>

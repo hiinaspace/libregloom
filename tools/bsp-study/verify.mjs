@@ -1,0 +1,74 @@
+// Run against the built offline HTML. A local ZIP argument exercises the base controls.
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1250, height: 900 },
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => {
+    if (/^https?:/.test(r.url())) errors.push(r.url());
+  });
+  await page.goto(pathToFileURL(process.argv[2]).href);
+  const board = page.locator("main");
+  const status = page.locator("output");
+  const level = () => board.getAttribute("data-rooms");
+  await page.locator("canvas").waitFor();
+  if (process.argv[3]) {
+    await page.setInputFiles("input", process.argv[3]);
+    await page.locator("#cast").waitFor({ timeout: 5000 });
+    const variants = new Set();
+    for (const mode of ["plain", "brass", "bare"]) {
+      await page.locator("#" + mode).click();
+      variants.add((await board.screenshot()).toString("base64"));
+    }
+    assert.equal(variants.size, 3);
+  }
+  for (const [x, y, pattern] of [
+    [500, 435, /Blocked/],
+    [620, 560, /Difficult/],
+    [890, 353, /Open door/],
+  ]) {
+    await page.mouse.move(x, y);
+    assert.match(await status.textContent(), pattern);
+  }
+  for (const [x, y, n] of [
+    [890, 353, 2],
+    [641, 338, 3],
+  ]) {
+    await page.mouse.move(x, y);
+    assert.equal(await status.textContent(), "Open door");
+    await page.mouse.click(x, y);
+    await page.waitForFunction(
+      (n) =>
+        document.querySelector("main").dataset.rooms === String(n) &&
+        document.querySelector("#reset").disabled === false,
+      n,
+      { timeout: 6000 },
+    );
+  }
+  assert.ok(await page.locator("#advance").isDisabled());
+  await page.locator("#reset").click();
+  assert.equal(await level(), "1");
+  await page.mouse.move(540, 490);
+  await page.mouse.down();
+  await page.mouse.move(925, 495, { steps: 8 });
+  await page.mouse.up();
+  assert.equal(await level(), "1");
+  assert.ok(Number(await board.getAttribute("data-lowered")) > 0);
+  const clear = await board.screenshot();
+  await page.locator("#cut").click();
+  assert.equal(await board.getAttribute("data-lowered"), "0");
+  assert.ok(!clear.equals(await board.screenshot()));
+  for (let i = 1; i <= 5; i++) await page.keyboard.press(String(i));
+  assert.deepEqual(errors, []);
+  console.log("Passages smoke test passed");
+} finally {
+  await browser.close();
+}
