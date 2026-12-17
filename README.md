@@ -1,104 +1,111 @@
 # Libregloom
 
-Round 0 is a local WebGL tabletop with original content.
+A browser tabletop for gloom-likes. One rules engine (`src/play/rules.ts`)
+runs every table: imported scenarios, the rules zoo fixtures and the original
+Salt Vault encounter. It imports in Node without a DOM, so agents and tests run
+rules cases headlessly.
 
 With Node 24, run `npm ci` once, then `npm run dev` and open the URL it prints.
-Drag the board to orbit and scroll to zoom. Select a miniature by clicking its
-hex or its name, then click an empty hex to move it. Reset restores the opening
-positions and camera.
+The home page links the Salt Vault, the play table and the rules zoo.
 
-Run `npx playwright install chromium` once for browser verification, then
-`npm run build` and `npm run verify`.
+## Checks
 
-On NixOS, use its Chromium build by setting `CHROMIUM_PATH` to the path
-returned by `command -v chromium` inside `nix shell nixpkgs#chromium`.
+- `npm test`: the headless engine suite (`tests/engine/*.test.ts`, Node's
+  test runner through tsx; well under a second). It loads every zoo fixture,
+  runs each fixture's rule preview, GM edits and rollback, plays the Salt Vault
+  to victory, runs the sim CLI, and replays scripted journals for every private
+  import present against hashes recorded before the engines merged.
+- `npm run build && npm run verify`: the Playwright browser suite. Run
+  `npx playwright install chromium` once; on NixOS set `CHROMIUM_PATH` to the
+  path from `command -v chromium` inside `nix shell nixpkgs#chromium`.
 
-## Local multiplayer
+## Running rules without a browser
 
-Start Vite and choose **Host a local table**. Open seat 2 and seat 3 in
-separate tabs in the same browser profile. Commit one card in each tab,
-then use the host's target-choice button. Close seat 2 and open it again
-from the host's link to resume the choice. After resolving it, use the
-host's rewind button to restore the same draw.
+    npm run sim -- push-into-trap tests/engine/scripts/push-into-trap.json
+    npm run sim -- zoo/elements --json --preview
+    npm run sim -- my-fixture.json commands.json --seed 7
+    npm run sim -- --import ~/.cache/libregloom/gh2e --scenario 1 commands.json
+    npm run sim -- zoo/difficult-and-hazardous --plan hound-1 --rules fh --action '{"move":3,"attack":2}'
 
-BroadcastChannel exchanges connection descriptions within the browser
-profile. Ordered WebRTC data channels carry commands and seat-specific
-snapshots. Keep the host URL to resume its journal in that browser.
-Clearing this origin's site data clears the journal. The host and guests
-share an origin in this local setup, so browser storage is accessible
-from developer tools in that profile.
+The first argument is a bundled fixture (`<id>`, `zoo/<id>`, `salt-vault`) or
+a fixture file; the second is a JSON list of engine actions, each bare (played
+by seat 0, the host) or `{ "seat": 1, "action": { ... } }`. It prints the board,
+the initiative order and the game log; `--json` prints the state summary, the
+log and the journal; `--preview` adds the fixture's focus preview. A refused
+command stops the run with its message and exit code 1. Content loads through
+an injected reader (`tools/lib/node-fetch.ts` in Node, `browserFetch` in pages).
+See [rules zoo and fixture format](docs/rules-zoo.md) for actions and fixtures.
 
-The current transport needs all tabs on the same browser profile and
-origin. A Trystero transport can implement the same link interface for
-remote play. Remote signaling and cross-network connectivity still
-need their own integration test.
+## Tables and seats
+
+The host's browser owns the journal (localStorage `libregloom-play:<room>`)
+and sends each seat its own filtered view; guests keep no state. **Host this
+table** (or **Host this scenario**) creates the table; **Open seat N** links
+are the seat invitations. Locally, tabs in one browser profile connect over
+BroadcastChannel and WebRTC. **Online** uses Trystero's Nostr relays for
+discovery and WebRTC for commands; invitations pin the host's identity and
+are private seat credentials. Keep the host tab open; reopening the host URL in
+the same profile resumes the journal. Networks that need a TURN relay may fail.
+The browser suite uses a controlled relay; try public relays with
+`LIBREGLOOM_PUBLIC_RELAYS=1 npm run verify -- tests/salt-vault.spec.ts`.
+
+Monsters play their own turns (elites first, ties left to the table; see
+[Monster turns](docs/rules-zoo.md#monster-turns)); a table option steps through them one figure at a time.
+Their ability cards run too: area attacks, push and pull, ally heals and conditions, summons, element
+consumes and infuses. `npm run ai-coverage` prints, per imported edition, how much of the cards the
+engine runs and what is left by hand.
+Character cards run an action at a time on new tables (`?heroes=off` keeps the manual flow): play a
+half and the table offers the legal hexes for a move, jump or fly (with the path), the targets in range
+and sight for an attack, an area to place and turn, push and pull ends, heal, shield and condition
+targets, and a hex for a summon; consumes name the element they spend and infusion waits for the end of
+the turn. Anything the reader cannot structure is a "resolve by hand" action, and any action can be
+skipped with a reason, logged as a ruling. `npm run hero-coverage` prints how much of the level-1 cards
+the engine runs, per edition and class; the zoo's "Character turns" tables show each mechanic.
+Every command is a log entry. The host can restore any earlier revision (later
+entries stay in the log as an undone branch); other seats propose one.
+
+## Playing a whole table alone
+
+A seat controls a set of characters. With nobody else joined, the host runs every character from one tab:
+**Play all heroes myself** (one click, any time) hands every character to the host, each with its own hand under a
+tab, and the action panel follows whoever is acting. The host can reassign any character to any seat at any time
+(logged as a ruling), and a guest can pick up an extra character with **Also play X**. Seats see the hands of every
+character they control. Journals from before this replay unchanged.
+
+## State bench and flights
+
+Open [bench.html](./bench.html) to jump straight into an awkward moment instead of playing up to it. Each state is
+built on the real engine and opens the real table (`play.html#bench=<id>`): table states (choosing cards for three
+heroes, a half-played move, area placement, a push choice, a monster turn on a tie or mid-turn, an exhausted hero,
+a long rest, a door reveal, victory and defeat, a "resolve by hand" step) and session states (hosting with an invite,
+a guest joining, a wrong or expired invite, the host dropping or going quiet, a seat reopened elsewhere, loading a
+saved table, an older or unreplayable save, a missing private import). Session states run the real host and guest
+code over a fake transport; the **Bench** button on the toolbar switches it live between normal, slow, drop,
+refuse and vanish, and shows what reached the wire. Bundled states use only zoo content.
+
+**Save this moment as a bench state** (Log drawer, or the Bench popover) turns any live table into a state in the same
+JSON format: download it, or load a file back on the bench page; it is also kept in this browser. States over a
+private import stay local; do not commit them.
+
+A flight is a JSON manifest of bench states, each with a question (`flights/first-flight.json`, about 12 states and
+10 to 15 minutes). Run it from `bench.html#flight=first-flight`. After each state you vote good, meh or bad, may add a
+tag (confusing, slow, ugly, great) and a note, and can bookmark a moment at any time. The run is kept in this browser
+until the end, when one results JSON downloads (vote, tag, note, time spent, bookmarks, state id and engine version
+per state). Merge result files into a short Markdown summary per state with
+`npm run flight-summary -- results-a.json results-b.json`.
+
+Seats send a heartbeat: a guest that hears nothing from the host for a few seconds shows "Lost the host —
+reconnecting…" and recovers by itself when the host returns, and the host marks a silent seat as away. This is
+transport only; journals are untouched.
 
 ## The Salt Vault
 
-Choose **Play The Salt Vault** to host the original three-seat encounter,
-then open both guest seats. Commit two distinct cards. The strike card sets
-initiative, and the stride card sets your movement allowance. Your hero can
-move and strike in either order. Strikes reach three hexes and draw a seeded
-modifier. End the turn to discard the cards. Rest trades the oldest discarded
-card for the rest of that pile and two health.
-
-Overkill opens a table ruling. Assign the excess damage to the other guardian
-or waive it. The host can rewind that ruling immediately, preserving the
-attack and its draw. Defeat both guardians to secure the vault.
-
-The hand shows each card's Strike and Stride halves. Click one half on each
-of two different cards, then commit. Reusing a card for the other half clears
-its previous assignment. Committed cards stay visible during the turn.
-
-The original card catalog lives in `src/content/salt-vault.json`. The loader
-validates schema version, unique IDs, and numeric fields before use. Keep the
-existing order within this pack because saved turns currently use card indices.
-
-## Online tables
-
-Serve the same build at a trusted HTTPS address that all players can
-reach. Choose **Host an online table** and send each player their own seat
-invite. Keep the host tab open during play. The host can reopen its URL in
-the same browser profile to restart the table with the existing journal
-and host identity. Treat links as private seat credentials. The host URL
-contains credentials for both guest seats.
-
-Online mode uses Trystero's Nostr relays for discovery. Game commands and
-seat-filtered snapshots go to the host or the named guest over WebRTC.
-Guest invitations pin the host's Trystero identity. The local table uses
-BroadcastChannel for discovery and works without any public relay.
-
-The localhost preview is useful for testing. An invite copied there
-still points at localhost. For a real game, create the table from the
-HTTPS address your party will use. Networks that require a TURN relay
-may fail to connect with the current configuration.
-
-The standard browser suite uses a controlled relay for reproducibility.
-To try the online check against public relays, run
-`LIBREGLOOM_PUBLIC_RELAYS=1 npm run verify -- tests/online.spec.ts`.
-
-The encounter marks legal destinations in mint and valid strike targets in
-coral. Open **Game log** to follow moves, attacks, rulings and restores.
-The host can restore the state after a logged action. Later actions stay
-in the log as a rewound branch. Restoring an unresolved attack preserves
-its draw. The log records that a player committed a plan without exposing
-the other seats' card choices.
-
-The Salt Vault also loads its original salt-seal prop as a glTF mesh with
-an embedded PNG and a base-color material. The standalone board still
-runs if the optional prop fails to load.
-
-During your turn click a committed card half, then choose a destination or strike target. A movement preview
-shows a legal shortest route, and a strike preview shows the target, its
-health, and its distance from the active hero. Confirm to commit the action,
-or press Escape to discard the preview. Previewing consumes neither a move
-nor a modifier draw.
-
-The authored content pack now includes the objective, axial room tiles,
-starting positions, and readable rules for both card halves. The viewer
-and encounter use the same validated room data. Each card's prose is
-displayed as text. Numeric fields still define the prototype's supported
-Strike and Stride actions.
+[Play The Salt Vault](./play.html?fixture=salt-vault) hosts the original
+three-seat encounter on the play table: the room, opening positions and six
+Strike/Stride cards from `src/content/salt-vault.json` (Strike is the top half,
+attack with range 3; Stride the bottom, a move), and two guardians that act at
+initiative 55. The guardians are run by the table like any monster group, as
+on imported scenarios. Defeat both to win.
 
 ## Asset audition and campaign archives
 
@@ -111,14 +118,16 @@ to preview it. See [campaign format and scale targets](docs/campaign-packs.md).
 
 ## Rules zoo and GM mode
 
-Open [Rules zoo](./zoo.html) from the table header. Each fixture isolates one
+Open [Rules zoo](./zoo.html) from the home page. Each fixture isolates one
 mechanic (forced movement, jump and flying, AoE, range and line of sight,
 every condition, shield and retaliate, elements, summons, doors, loot,
 persistent and lost cards, long rest, exhaustion, initiative ties, elites and
-a dense board) and opens a sandbox table with a preview ready. GM mode lets
-the table change anything, and every change is a game log entry the host can
-roll back. Load any fixture with `?fixture=zoo/<id>`; save the current table
-as a fixture from the sidebar. See [rules zoo and fixture format](docs/rules-zoo.md).
+a dense board) and opens on the play table with its rule preview ready. GM
+edits (HP, place or remove figures, elite, terrain, doors, coins, card uses,
+counters, the round) are journal commands logged as rulings the host can roll
+back. Load any fixture with `play.html?fixture=zoo/<id>` (or `?fixture=<id>`); save the current
+table as a fixture from the fixture panel. See
+[rules zoo and fixture format](docs/rules-zoo.md).
 
 ## Playing from your own Gloomhaven Digital install
 
@@ -156,9 +165,12 @@ archives, run `npm run pack-models -- DIR`.
 `npm run import-ghs` imports Gloomhaven Secretariat's open game data
 (github.com/Lurkars/gloomhavensecretariat) into the same private-cache format:
 
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/Lurkars/gloomhavensecretariat ~/.cache/libregloom/src/ghs
-    git -C ~/.cache/libregloom/src/ghs sparse-checkout set data
     npm run import-ghs -- --edition gh2e --edition fh --edition gh --edition jotl
+
+The first run fetches Secretariat's data folder into
+`~/.cache/libregloom/src/ghs` (a shallow, sparse clone; run `git pull` there
+to update it). Pass `--data DIR` to use another checkout, or `--no-fetch` to
+fail instead of fetching.
 
 Each edition lands in `~/.cache/libregloom/<edition>` and the dev server
 serves it at `/private/<edition>/`. Pick the game with `?edition=gh2e` (or

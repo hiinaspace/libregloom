@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-086",
+ "title": "Monster Mover scenario 86",
+ "category": "Monster AI",
+ "look": "The mirrored image of an AoE pattern can be used. The players choose which group of characters the monster attacks. If attacking the second group, the monster uses the mirrored version of its AoE pattern.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c4-10", "name": "Character 4,10", "kind": "hero", "at": [4, 10], "hp": 10},
+  {"id": "c4-8", "name": "Character 4,8", "kind": "hero", "at": [4, 8], "hp": 10},
+  {"id": "c4-9", "name": "Character 4,9", "kind": "hero", "at": [4, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "c7-6", "name": "Character 7,6", "kind": "hero", "at": [7, 6], "hp": 10},
+  {"id": "c7-7", "name": "Character 7,7", "kind": "hero", "at": [7, 7], "hp": 10},
+  {"id": "c8-7", "name": "Character 8,7", "kind": "hero", "at": [8, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "aoe": {"hexes": [{"q": -1, "r": 3}, {"q": 0, "r": 1}, {"q": 0, "r": 2}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 7], "attacks": ["c4-10", "c4-8", "c4-9"]}, {"move": [6, 5], "attacks": ["c7-6", "c7-7", "c8-7"]}],
+   "gh": [{"move": [3, 7], "attacks": ["c4-10", "c4-8", "c4-9"]}, {"move": [6, 5], "attacks": ["c7-6", "c7-7", "c8-7"]}],
+   "jotl": [{"move": [3, 7], "attacks": ["c4-10", "c4-8", "c4-9"]}, {"move": [6, 5], "attacks": ["c7-6", "c7-7", "c8-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 86 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

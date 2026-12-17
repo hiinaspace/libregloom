@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-070",
+ "title": "Monster Mover scenario 70",
+ "category": "Monster AI",
+ "look": "The monster prioritizes additional targets based on their rank as a focus. Here C30 is preferred because it is in closer proximity. In Frosthaven, secondary targets are not ranked.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-9", "name": "Character 2,9", "kind": "hero", "at": [2, 9], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c7-9", "name": "Character 7,9", "kind": "hero", "at": [7, 9], "hp": 10, "initiative": 30},
+  {"id": "c6-5", "name": "Character 6,5", "kind": "hero", "at": [6, 5], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "range": 4,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 9], "attacks": ["c2-9", "c7-9"]}, {"move": [4, 9], "attacks": ["c2-9", "c6-5"]}],
+   "gh": [{"move": [4, 9], "attacks": ["c2-9", "c7-9"]}],
+   "jotl": [{"move": [4, 9], "attacks": ["c2-9", "c6-5"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 70 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-008",
+ "title": "Monster Mover scenario 8",
+ "category": "Monster AI",
+ "look": "Given equal path distance and proximity, lowest initiative breaks the focus tie.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-9", "name": "Character 2,9", "kind": "hero", "at": [2, 9], "hp": 10, "initiative": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10, "initiative": 20},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": ["c2-9"]}],
+   "gh": [{"move": [3, 9], "attacks": ["c2-9"]}],
+   "jotl": [{"move": [3, 9], "attacks": ["c2-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 8 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

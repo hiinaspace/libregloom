@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-122",
+ "title": "Monster Mover scenario 122",
+ "category": "Monster AI",
+ "look": "A monster with an AoE attack and a target count of zero will move as if it had a melee attack and not attack.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "c8-6", "name": "Character 8,6", "kind": "hero", "at": [8, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [7, 6], "attacks": []}],
+   "gh": [{"move": [7, 6], "attacks": []}],
+   "jotl": [{"move": [7, 6], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 122 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

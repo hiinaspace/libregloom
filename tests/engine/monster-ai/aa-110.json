@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-110",
+ "title": "Monster Mover scenario 110",
+ "category": "Monster AI",
+ "look": "A monster without an attack will move as if it had a melee attack.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 10], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 8], "attacks": []}],
+   "gh": [{"move": [3, 8], "attacks": []}],
+   "jotl": [{"move": [3, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 110 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

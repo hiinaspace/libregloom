@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-150",
+ "title": "Monster Mover scenario 150",
+ "category": "Monster AI",
+ "look": "Line-of-sight test that is very close to fully blocked.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . = . . . -",
+  "- - . . . . . . . = . . . . . .",
+  ". . . . . . . = . . . . . . - -",
+  "- . . . . . . . . = . . . - - -",
+  "- . . . . = . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-8", "name": "Character 5,8", "kind": "hero", "at": [5, 8], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [12, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "attack": 1,
+   "range": 9
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [12, 6], "attacks": ["c5-8"]}],
+   "gh": [{"move": [12, 6], "attacks": []}],
+   "jotl": [{"move": [12, 6], "attacks": ["c5-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 150 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

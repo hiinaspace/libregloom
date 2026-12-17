@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-181",
+ "title": "Monster Mover scenario 181",
+ "category": "Monster AI",
+ "look": "In Frosthaven, if a monster with AoE cannot make an attack this turn, it moves towards the closest hex that allows it to attack its focus. In Gloomhaven, the monster moves towards the hex that maximizes its attack.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . = . . . . . . - - - - -",
+  "- - . . = . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 12], "hp": 10},
+  {"id": "c4-8", "name": "Character 4,8", "kind": "hero", "at": [4, 8], "hp": 10, "initiative": 1},
+  {"id": "c4-7", "name": "Character 4,7", "kind": "hero", "at": [4, 7], "hp": 10, "initiative": 2}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1,
+   "aoe": {"hexes": [{"q": -1, "r": 0}, {"q": 0, "r": -1}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 11], "attacks": []}],
+   "gh": [{"move": [4, 11], "attacks": []}],
+   "jotl": [{"move": [4, 11], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 181 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

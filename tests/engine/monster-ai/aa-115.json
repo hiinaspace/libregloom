@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-115",
+ "title": "Monster Mover scenario 115",
+ "category": "Monster AI",
+ "look": "With no other option, the monster will move onto the trap to attack the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - ^ ^ . . . . . . . . . . . .",
+  ". ^ . ^ . . . . . . . . . . - -",
+  "- . ^ ^ . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 10], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 8], "attacks": ["c2-7"]}],
+   "gh": [{"move": [3, 8], "attacks": ["c2-7"]}],
+   "jotl": [{"move": [3, 8], "attacks": ["c2-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 115 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

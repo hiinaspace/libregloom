@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-161",
+ "title": "Monster Mover scenario 161",
+ "category": "Monster AI",
+ "look": "Monsters teleport through walls.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . = . . . . . . . . . . - -",
+  "- . . . = . . . . . . . . - - -",
+  "- . . . = . . . . . . - - - - -",
+  "- - . . . = . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "c5-8", "name": "Character 5,8", "kind": "hero", "at": [5, 8], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "mode": "teleport",
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": ["c5-8"]}, {"move": [5, 9], "attacks": ["c5-8"]}],
+   "gh": [{"move": [4, 7], "attacks": ["c5-8"]}, {"move": [5, 9], "attacks": ["c5-8"]}],
+   "jotl": [{"move": [4, 7], "attacks": ["c5-8"]}, {"move": [5, 9], "attacks": ["c5-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 161 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-024",
+ "title": "Monster Mover scenario 24",
+ "category": "Monster AI",
+ "look": "The monster will focus on a character that does not require it to move through a trap or hazardous terrain, if possible.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . ~ ~ ~ . . . -",
+  "- - - . . . . ~ ~ . . ~ . . . -",
+  "- - . . . . ~ ~ . . . ~ . . . .",
+  ". . . . ~ ~ . . . ~ ~ . . . - -",
+  "- . . . ~ . . . ~ ~ . . . - - -",
+  "- . . ~ . . ~ ~ . . . - - - - -",
+  "- - . . ~ ~ ~ . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-8", "name": "Character 2,8", "kind": "hero", "at": [2, 8], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c10-5", "name": "Character 10,5", "kind": "hero", "at": [10, 5], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 8], "attacks": []}],
+   "gh": [{"move": [6, 8], "attacks": []}],
+   "jotl": [{"move": [6, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 24 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

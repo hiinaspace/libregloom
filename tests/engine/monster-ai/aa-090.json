@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-090",
+ "title": "Monster Mover scenario 90",
+ "category": "Monster AI",
+ "look": "Traps do not block proximity. With both characters at equal pathing distance, the monster focuses on the character in closer proximity, C20.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . ^ . . . . . . . . . . - -",
+  "- . . . ^ . . . . . . . . - - -",
+  "- . . . ^ . . . . . . - - - - -",
+  "- - . . . ^ . . . . - - - - - -",
+  "- - . . . ^ . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10, "initiative": 20},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 8], "hp": 10},
+  {"id": "c11-8", "name": "Character 11,8", "kind": "hero", "at": [11, 8], "hp": 10, "initiative": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": []}],
+   "gh": [{"move": [4, 7], "attacks": []}],
+   "jotl": [{"move": [6, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 90 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

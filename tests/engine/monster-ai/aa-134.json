@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-134",
+ "title": "Monster Mover scenario 134",
+ "category": "Monster AI",
+ "look": "Have clarification. Must measure range around thin wall. This answer is wrong. Waiting for clarification. See https://boardgamegeek.com/thread/2020826/question-about-measuring-range-aoe-attacks and https://boardgamegeek.com/thread/2020622/ranged-aoe-and-wall-hexes",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . = . . . . . -",
+  "- - . . . . . . = . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . = . . . . . . . - - -",
+  "- . . = . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "c7-9", "name": "Character 7,9", "kind": "hero", "at": [7, 9], "hp": 10}
+ ],
+ "walls": [
+  {"at": [4, 8], "edge": 5},
+  {"at": [5, 7], "edge": 5},
+  {"at": [7, 6], "edge": 5},
+  {"at": [8, 5], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "attack": 1,
+   "range": 2,
+   "aoe": {"hexes": [{"q": 0, "r": 0}, {"q": 0, "r": 1}, {"q": 1, "r": -1}]}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 6], "attacks": []}],
+   "gh": [{"move": [5, 6], "attacks": []}],
+   "jotl": [{"move": [5, 6], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 134 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-032",
+ "title": "Monster Mover scenario 32",
+ "category": "Monster AI",
+ "look": "The monster will not move if in range and line of sight of its focu",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 10], "hp": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 10], "attacks": ["c4-6"]}],
+   "gh": [{"move": [5, 10], "attacks": ["c4-6"]}],
+   "jotl": [{"move": [5, 10], "attacks": ["c4-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 32 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

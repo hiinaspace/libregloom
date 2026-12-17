@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-149",
+ "title": "Monster Mover scenario 149",
+ "category": "Monster AI",
+ "look": "Test Frosthaven hex-to-hex los algorithm for walls that are parallel to the sightline.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-11", "name": "Character 3,11", "kind": "hero", "at": [3, 11], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [8, 8], "hp": 10}
+ ],
+ "walls": [
+  {"at": [5, 9], "edge": 4},
+  {"at": [6, 10], "edge": 2},
+  {"at": [6, 10], "edge": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "attack": 1,
+   "range": 6
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [8, 8], "attacks": []}],
+   "gh": [{"move": [8, 8], "attacks": []}],
+   "jotl": [{"move": [8, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 149 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

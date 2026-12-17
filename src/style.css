@@ -273,3 +273,8 @@ dialog::backdrop { background: rgba(6, 8, 12, 0.78); backdrop-filter: blur(4px);
 .kw-light { background: rgba(176, 142, 42, 0.28); border-color: rgba(224, 184, 60, 0.55); color: #f7e6a3; }
 .kw-dark { background: rgba(98, 68, 156, 0.32); border-color: rgba(147, 112, 219, 0.55); color: #d8c8f7; }
 .kw-loss { background: rgba(217, 79, 99, 0.22); border-color: rgba(217, 79, 99, 0.55); color: #f3a6b2; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.82em; }
+
+/* Home page: the same side margins as the header. */
+main.home { display: block; padding: 24px clamp(16px, 3vw, 40px); }
+main.home h1 { margin: 0 0 12px; }
+main.home .home-links { padding-left: 1.2em; line-height: 1.8; }

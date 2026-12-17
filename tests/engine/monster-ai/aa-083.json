@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-083",
+ "title": "Monster Mover scenario 83",
+ "category": "Monster AI",
+ "look": "The monster moves to a position where it can attack all the characters, using both its AoE and its extra attack.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10},
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 10], "hp": 10},
+  {"id": "c3-7", "name": "Character 3,7", "kind": "hero", "at": [3, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "targets": 2,
+   "aoe": {"hexes": [{"q": 1, "r": -1}, {"q": 2, "r": -2}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [2, 9], "attacks": ["c3-7", "c3-8", "c3-9"]}],
+   "gh": [{"move": [2, 9], "attacks": ["c3-7", "c3-8", "c3-9"]}],
+   "jotl": [{"move": [2, 9], "attacks": ["c3-7", "c3-8", "c3-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 83 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

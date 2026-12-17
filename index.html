@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Libregloom · The Salt Vault</title>
+  <title>Libregloom</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -15,35 +15,18 @@
     <nav class="header-note">Play: <a href="./play.html?edition=gh2e">Gloomhaven 2E</a> · <a href="./play.html?edition=fh">Frosthaven</a> · <a href="./play.html?edition=gh">Gloomhaven</a> · <a href="./play.html?edition=jotl">Jaws of the Lion</a>
       — Party: <a href="./party.html?edition=gh2e">2E</a> · <a href="./party.html?edition=fh">FH</a> · <a href="./party.html?edition=gh">GH</a> · <a href="./party.html?edition=jotl">JotL</a></nav>
   </header>
-  <main>
-    <section class="table" aria-label="The Salt Vault tabletop">
-      <div class="title"><p>Original encounter</p><h1>The Salt Vault</h1></div>
-      <div id="stage"></div>
-      <section id="action-preview" aria-label="Action preview" hidden>
-        <p id="preview-summary" aria-live="polite"></p>
-        <p id="preview-rules" class="preview-rules" hidden></p>
-        <div><button id="preview-cancel">Cancel</button> <button id="preview-confirm" disabled>Confirm</button></div>
-      </section>
-      <section id="hand" aria-label="Your hand"></section>
-      <div class="controls" aria-label="Camera controls">
-        <button id="left" aria-label="Orbit left" title="Orbit left">↶</button>
-        <button id="right" aria-label="Orbit right" title="Orbit right">↷</button>
-        <button id="out" aria-label="Zoom out" title="Zoom out">−</button>
-        <button id="in" aria-label="Zoom in" title="Zoom in">+</button>
-        <button id="reset">Reset table</button>
-      </div>
+  <main class="home">
+    <section aria-label="Start">
+      <h1>Libregloom</h1>
+      <ul class="home-links">
+        <li><a href="./play.html?fixture=salt-vault">Play The Salt Vault</a> — the original three-seat encounter, on the play table.</li>
+        <li><a href="./play.html">Play an imported scenario</a> — from your own private import.</li>
+        <li><a href="./zoo.html">Rules zoo</a> — one fixture per mechanic, with GM edits.</li>
+        <li><a href="./party.html">Party</a></li>
+      </ul>
     </section>
-    <aside>
-      <h2>Figures</h2>
-      <div id="figures"></div>
-      <h2>Selected hex</h2>
-      <p id="selection" aria-live="polite">Choose a hex on the table.</p>
-      <details id="history-panel" hidden><summary>Game log</summary><ol id="game-log" aria-label="Game log"></ol></details>
-      <p class="help">Choose a figure, then an empty hex to move it. Drag to orbit. Scroll to zoom.</p>
-      <section id="multiplayer" aria-label="Multiplayer"></section>
-    </aside>
   </main>
-  <dialog id="restore-dialog"><form method="dialog"><h2>Restore this point?</h2><p id="restore-message"></p><button value="cancel" autofocus>Cancel</button> <button value="restore">Restore table</button></form></dialog>
+  <link rel="stylesheet" href="/src/style.css">
   <script type="module" src="/src/boot.ts"></script>
 </body>
 </html>

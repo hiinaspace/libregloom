@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-056",
+ "title": "Monster Mover scenario 56",
+ "category": "Monster AI",
+ "look": "Range is measured by pathing around walls. The character is not within range of the monster's initial position. The monster steps forward.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . = . . . . . . . . . - -",
+  "- . . = . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-6", "name": "Character 5,6", "kind": "hero", "at": [5, 6], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 9], "hp": 10}
+ ],
+ "walls": [
+  {"at": [3, 7], "edge": 5},
+  {"at": [5, 6], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1,
+   "range": 3
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 8], "attacks": ["c5-6"]}, {"move": [7, 8], "attacks": ["c5-6"]}],
+   "gh": [{"move": [6, 8], "attacks": ["c5-6"]}, {"move": [7, 8], "attacks": ["c5-6"]}],
+   "jotl": [{"move": [6, 8], "attacks": ["c5-6"]}, {"move": [7, 8], "attacks": ["c5-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 56 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

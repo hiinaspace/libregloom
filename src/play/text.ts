@@ -57,7 +57,7 @@ const skip = new Set(['MoveIsBase', 'AttackIsBase', 'Filter', 'AnimOverload', 'T
   'SkipAnim', 'ShowPlusX', 'IgnoreMonsterColumnLayout', 'IgnoreMCLAdjustY', 'ShowArea', 'ShowTarget', 'StrengthIsBase', '', 'ActiveBonusDuration']);
 
 /** One line per ability; numbers are shown as the card's change and the result for normal / elite. */
-function abilityLine(name: string, a: MonsterAbility, normal: Stats, elite: Stats | null): string {
+export function abilityLine(name: string, a: MonsterAbility, normal: Stats, elite: Stats | null): string {
   const both = (f: (s: Stats) => number) => (elite ? `${f(normal)} / ${f(elite)}` : `${f(normal)}`);
   const parts: string[] = [];
   const rel = (label: string, key: 'move' | 'attack' | 'range', delta: number) => {

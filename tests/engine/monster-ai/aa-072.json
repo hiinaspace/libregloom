@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-072",
+ "title": "Monster Mover scenario 72",
+ "category": "Monster AI",
+ "look": "The monster prioritizes additional targets based on their rank as a focus. Here C30 is preferred because the path to attacking it is shorter.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . # . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c7-4", "name": "Character 7,4", "kind": "hero", "at": [7, 4], "hp": 10, "initiative": 30},
+  {"id": "c9-9", "name": "Character 9,9", "kind": "hero", "at": [9, 9], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "range": 3,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c3-9", "c7-4"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c3-9", "c7-4"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c3-9", "c7-4"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 72 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

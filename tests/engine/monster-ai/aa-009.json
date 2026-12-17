@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-009",
+ "title": "Monster Mover scenario 9",
+ "category": "Monster AI",
+ "look": "Given equal path distance, proximity, and initiative; players choose the focu",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-9", "name": "Character 2,9", "kind": "hero", "at": [2, 9], "hp": 10, "initiative": 99},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10, "initiative": 99},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": ["c2-9"]}, {"move": [4, 7], "attacks": ["c4-6"]}],
+   "gh": [{"move": [3, 9], "attacks": ["c2-9"]}, {"move": [4, 7], "attacks": ["c4-6"]}],
+   "jotl": [{"move": [3, 9], "attacks": ["c2-9"]}, {"move": [4, 7], "attacks": ["c4-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 9 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

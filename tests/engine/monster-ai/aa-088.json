@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-088",
+ "title": "Monster Mover scenario 88",
+ "category": "Monster AI",
+ "look": "Traps do not block ranged attacks. The monster stands still and attacks the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . ^ . . . . . . . . . . - -",
+  "- . . . ^ . . . . . . . . - - -",
+  "- . . . ^ . . . . . . - - - - -",
+  "- - . . . ^ . . . . - - - - - -",
+  "- - . . . ^ . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-10", "name": "Character 3,10", "kind": "hero", "at": [3, 10], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 8], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "range": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 8], "attacks": ["c3-10"]}],
+   "gh": [{"move": [6, 8], "attacks": ["c3-10"]}],
+   "jotl": [{"move": [6, 8], "attacks": ["c3-10"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 88 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

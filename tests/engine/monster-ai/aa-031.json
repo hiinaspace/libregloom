@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-031",
+ "title": "Monster Mover scenario 31",
+ "category": "Monster AI",
+ "look": "The monster will not move if it can attack without disadvantage from its position.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 7], "hp": 10},
+  {"id": "c5-6", "name": "Character 5,6", "kind": "hero", "at": [5, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": ["c5-6"]}],
+   "gh": [{"move": [4, 7], "attacks": ["c5-6"]}],
+   "jotl": [{"move": [4, 7], "attacks": ["c5-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 31 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

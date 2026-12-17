@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-013",
+ "title": "Monster Mover scenario 13",
+ "category": "Monster AI",
+ "look": "The players choose between the equally close destinations, even thought the monster can make less progress towards one of the two destinations. See this thread (https://boardgamegeek.com/article/28429917#28429917).",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . # . . . . . . . . . - -",
+  "- . . . . # . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m4-9", "name": "Monster 4,9", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 10], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 10], "attacks": []}, {"move": [5, 9], "attacks": []}, {"move": [6, 8], "attacks": []}],
+   "gh": [{"move": [5, 10], "attacks": []}, {"move": [5, 9], "attacks": []}, {"move": [6, 8], "attacks": []}],
+   "jotl": [{"move": [5, 10], "attacks": []}, {"move": [5, 9], "attacks": []}, {"move": [6, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 13 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -3,13 +3,14 @@
 //   npm run import-ghs                       # gh2e and fh from ~/.cache/libregloom/src/ghs/data
 //   npm run import-ghs -- --data DIR --edition gh2e --edition fh --edition gh --edition jotl
 //
-// Fetch the data once with
+// The first run fetches the data itself (pass --no-fetch to skip); by hand that is
 //   git clone --depth 1 --filter=blob:none --sparse https://github.com/Lurkars/gloomhavensecretariat ~/.cache/libregloom/src/ghs
 //   git -C ~/.cache/libregloom/src/ghs sparse-checkout set data
 //
 // Each edition goes to its own private, CACHEDIR-tagged cache
 // (~/.cache/libregloom/<edition>) in the Digital importer's format, so the dev
 // server serves it at /private/<edition>/. Never commit or share it.
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -35,6 +36,17 @@ const opt = (name: string) => argv.flatMap((a, i) => (a === `--${name}` ? [argv[
 const data = resolve(opt('data')[0] ?? join(homedir(), '.cache/libregloom/src/ghs/data'));
 const editions = opt('edition').length ? opt('edition') : ['gh2e', 'fh'];
 const outRoot = resolve(opt('out')[0] ?? join(homedir(), '.cache/libregloom'));
+const defaultData = join(homedir(), '.cache/libregloom/src/ghs/data');
+if (!existsSync(data) && data === defaultData && !argv.includes('--no-fetch')) {
+  // First run: a sparse, shallow clone of Secretariat's data folder (about 100 MB), tagged so backups skip it.
+  const repo = dirname(data);
+  console.log(`Fetching Gloomhaven Secretariat data into ${repo} ...`);
+  mkdirSync(dirname(repo), { recursive: true });
+  const tag = join(dirname(repo), 'CACHEDIR.TAG');
+  if (!existsSync(tag)) writeFileSync(tag, 'Signature: 8a477f597d28d172789f06886806bc55\n# Libregloom: Gloomhaven Secretariat sources, refetched by npm run import-ghs.\n');
+  execFileSync('git', ['clone', '--depth', '1', '--filter=blob:none', '--sparse', 'https://github.com/Lurkars/gloomhavensecretariat', repo], { stdio: 'inherit' });
+  execFileSync('git', ['-C', repo, 'sparse-checkout', 'set', 'data'], { stdio: 'inherit' });
+}
 if (!existsSync(data)) throw Error(`No Secretariat data at ${data}. See the comment at the top of tools/import-ghs.ts.`);
 
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Json;

@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-015",
+ "title": "Monster Mover scenario 15",
+ "category": "Monster AI",
+ "look": "The monster moves towards the character to which it has the stortest path, C20.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . # . . . . . . . - - -",
+  "- . . . # . . . . . . - - - - -",
+  "- - . . # . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10},
+  {"id": "c7-6", "name": "Character 7,6", "kind": "hero", "at": [7, 6], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 7], "attacks": ["c7-6"]}],
+   "gh": [{"move": [6, 7], "attacks": ["c7-6"]}],
+   "jotl": [{"move": [6, 7], "attacks": ["c7-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 15 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

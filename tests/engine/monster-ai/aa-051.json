@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-051",
+ "title": "Monster Mover scenario 51",
+ "category": "Monster AI",
+ "look": "Doorway line of sight. Use '-l' to draw visible hexes",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - = . . . . . . . . . . . -",
+  "- - . . = . . . . . . . . . . .",
+  ". . . . = . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . = . . . . . - - - - -",
+  "- - . . . . = . . . - - - - - -",
+  "- - . . . . = . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 5], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 6,
+   "attack": 1,
+   "range": 7
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c3-9"]}, {"move": [6, 6], "attacks": ["c3-9"]}, {"move": [6, 5], "attacks": ["c3-9"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c3-9"]}, {"move": [6, 6], "attacks": ["c3-9"]}, {"move": [6, 5], "attacks": ["c3-9"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c3-9"]}, {"move": [6, 6], "attacks": ["c3-9"]}, {"move": [6, 5], "attacks": ["c3-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 51 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

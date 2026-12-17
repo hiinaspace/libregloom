@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-084",
+ "title": "Monster Mover scenario 84",
+ "category": "Monster AI",
+ "look": "The path to melee range of C10 is shorter than the path to C20. However, the monster can attack C20 over the obstacle with its melee AoE. Thus, the path to an attack position on C20 is shorter. The monster focuses on C20.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . # # . . . . . . . . - - -",
+  "- . # . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10, "initiative": 20},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 11], "hp": 10},
+  {"id": "c7-6", "name": "Character 7,6", "kind": "hero", "at": [7, 6], "hp": 10, "initiative": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "aoe": {"hexes": [{"q": 1, "r": -1}, {"q": 2, "r": -2}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": ["c2-7"]}],
+   "gh": [{"move": [3, 9], "attacks": ["c2-7"]}],
+   "jotl": [{"move": [3, 9], "attacks": ["c2-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 84 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

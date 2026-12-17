@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-102",
+ "title": "Monster Mover scenario 102",
+ "category": "Monster AI",
+ "look": "Flying monsters ignore the effects of difficult terrain. The monster moves a full four steps towards the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . = . . . . . . . . . . .",
+  ". . . . = . . . . . . . . . - -",
+  "- . . . : : . . . . . . . - - -",
+  "- . . . : = . . . . . - - - - -",
+  "- - . . . . = . . . - - - - - -",
+  "- - . . . . = . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 10], "hp": 10},
+  {"id": "c7-7", "name": "Character 7,7", "kind": "hero", "at": [7, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "mode": "fly",
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": []}, {"move": [6, 8], "attacks": []}],
+   "gh": [{"move": [5, 7], "attacks": []}, {"move": [6, 8], "attacks": []}],
+   "jotl": [{"move": [5, 7], "attacks": []}, {"move": [6, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 102 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

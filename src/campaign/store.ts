@@ -2,7 +2,7 @@
 // The host validates every command, as the table session does
 // (multiplayer.ts): guests send actions with the revision they saw and get
 // the whole journal back, which they replay with the same rules.
-import { invitation } from '../multiplayer';
+import { invitation } from '../invite';
 import { editionKey } from '../edition';
 import { localLinks, type Connect, type Link } from '../link';
 import { remoteLinks } from '../remote-link';

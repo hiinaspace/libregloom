@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-055",
+ "title": "Monster Mover scenario 55",
+ "category": "Monster AI",
+ "look": "The monster cannot trace line of sight from the vertex coincident with the tip of the thin wall. The monster must step out to attack. (https://boardgamegeek.com/image/3932321/codenamegreyfox)",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - = . = . . . . . - -",
+  "- - - - - . . = . = . . . . . -",
+  "- - - = . . . . . = . . . . . -",
+  "- - . . = . . . . . = . . . . .",
+  ". . = . . . . . . . = . . . - -",
+  "- . . = . . . . . . . = . - - -",
+  "- . . = . . . . . . . - - - - -",
+  "- - . . = . . . . . - - - - - -",
+  "- - . . = . . . - - - - - - - -",
+  "- - - . . = . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 4], "hp": 10},
+  {"id": "c8-5", "name": "Character 8,5", "kind": "hero", "at": [8, 5], "hp": 10}
+ ],
+ "walls": [
+  {"at": [3, 6], "edge": 5},
+  {"at": [4, 5], "edge": 5},
+  {"at": [6, 4], "edge": 5},
+  {"at": [7, 3], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 3
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 5], "attacks": ["c8-5"]}],
+   "gh": [{"move": [5, 5], "attacks": ["c8-5"]}],
+   "jotl": [{"move": [5, 5], "attacks": ["c8-5"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 55 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-167",
+ "title": "Monster Mover scenario 167",
+ "category": "Monster AI",
+ "look": "Online test question #25. Frosthaven monsters do not rank secondary targets.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . # . . . . . . - - -",
+  "- . . . . # . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-11", "name": "Character 3,11", "kind": "hero", "at": [3, 11], "hp": 10, "initiative": 3},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 7], "hp": 10},
+  {"id": "c5-11", "name": "Character 5,11", "kind": "hero", "at": [5, 11], "hp": 10, "initiative": 1},
+  {"id": "c6-9", "name": "Character 6,9", "kind": "hero", "at": [6, 9], "hp": 10, "initiative": 2}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "attack": 1,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 11], "attacks": ["c3-11", "c5-11"]}, {"move": [6, 10], "attacks": ["c5-11", "c6-9"]}],
+   "gh": [{"move": [6, 10], "attacks": ["c5-11", "c6-9"]}],
+   "jotl": [{"move": [6, 10], "attacks": ["c5-11", "c6-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 167 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

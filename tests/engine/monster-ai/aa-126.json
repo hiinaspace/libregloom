@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-126",
+ "title": "Monster Mover scenario 126",
+ "category": "Monster AI",
+ "look": "If the monster has multiple attack options that target its focus plus a maximum number of additional charcters, it will favor additional targets that are closest in proximty first, then it will favor targets that have lower initiative. In this case, C20 is favored over C30 due to initiative. Note that if secondary targets were instead ranked based on their quality as a focus, C30 would have been favored. That is because only two steps are required to attack C30 individually, while three steps are required to attack C20 due to the obstacle. See this ruling (https://boardgamegeek.com/article/29431623#29431623). Still looking for full clarity (https://boardgamegeek.com/article/29455803#29455803). In Frosthaven, secondary targets are not ranked. So players may choose.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . # . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c6-10", "name": "Character 6,10", "kind": "hero", "at": [6, 10], "hp": 10, "initiative": 30},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "c6-9", "name": "Character 6,9", "kind": "hero", "at": [6, 9], "hp": 10, "initiative": 10},
+  {"id": "c7-9", "name": "Character 7,9", "kind": "hero", "at": [7, 9], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "aoe": {"hexes": [{"q": 0, "r": 1}, {"q": 0, "r": 2}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 9], "attacks": ["c6-9", "c7-9"]}, {"move": [7, 8], "attacks": ["c6-10", "c6-9"]}],
+   "gh": [{"move": [5, 9], "attacks": ["c6-9", "c7-9"]}],
+   "jotl": [{"move": [5, 9], "attacks": ["c6-9", "c7-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 126 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

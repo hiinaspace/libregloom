@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-165",
+ "title": "Monster Mover scenario 165",
+ "category": "Monster AI",
+ "look": "Online test question #23.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . = . . . . . . . - -",
+  "- . . . . ^ = = . . . . . - - -",
+  "- . . = = . . = . . . - - - - -",
+  "- - . . = . . . . . - - - - - -",
+  "- - . . = . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 6], "hp": 10},
+  {"id": "c6-10", "name": "Character 6,10", "kind": "hero", "at": [6, 10], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "mode": "jump",
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": []}],
+   "gh": [{"move": [4, 7], "attacks": []}],
+   "jotl": [{"move": [4, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 165 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

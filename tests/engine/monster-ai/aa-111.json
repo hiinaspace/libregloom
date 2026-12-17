@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-111",
+ "title": "Monster Mover scenario 111",
+ "category": "Monster AI",
+ "look": "The monster will step away to avoid disadvantage when making a range aoe attack.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 8], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 1,
+   "aoe": {"hexes": [{"q": 0, "r": 0}, {"q": 0, "r": 1}]}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [2, 9], "attacks": ["c2-7"]}, {"move": [3, 9], "attacks": ["c2-7"]}, {"move": [4, 8], "attacks": ["c2-7"]}],
+   "gh": [{"move": [2, 9], "attacks": ["c2-7"]}, {"move": [3, 9], "attacks": ["c2-7"]}, {"move": [4, 8], "attacks": ["c2-7"]}],
+   "jotl": [{"move": [2, 9], "attacks": ["c2-7"]}, {"move": [3, 9], "attacks": ["c2-7"]}, {"move": [4, 8], "attacks": ["c2-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 111 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

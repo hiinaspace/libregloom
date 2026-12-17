@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-004",
+ "title": "Monster Mover scenario 4",
+ "category": "Monster AI",
+ "look": "Online test question #6. The monster cannot attack the character from the near edge, so it begins the long trek around to the far edge.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . # . . . . . . . . . -",
+  "- - . . . # . . . . . . . . . .",
+  ". . . # . # . . . . . . . . - -",
+  "- . . . # . # . . . . . . - - -",
+  "- . . # . # . . . . . - - - - -",
+  "- - . . # . # . . . - - - - - -",
+  "- - . # . . . . - - - - - - - -",
+  "- - - . # . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m4-9", "name": "Monster 4,9", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 10], "hp": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10},
+  {"id": "m4-7", "name": "Monster 4,7", "kind": "monster", "at": [4, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 12], "attacks": []}, {"move": [6, 11], "attacks": []}],
+   "gh": [{"move": [5, 12], "attacks": []}, {"move": [6, 11], "attacks": []}],
+   "jotl": [{"move": [5, 12], "attacks": []}, {"move": [6, 11], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 4 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-068",
+ "title": "Monster Mover scenario 68",
+ "category": "Monster AI",
+ "look": "Online test question #12. In Frosthaven, secondary targets are not ranked.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10, "initiative": 40},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "c3-7", "name": "Character 3,7", "kind": "hero", "at": [3, 7], "hp": 10, "initiative": 10},
+  {"id": "c4-8", "name": "Character 4,8", "kind": "hero", "at": [4, 8], "hp": 10, "initiative": 30},
+  {"id": "c4-9", "name": "Character 4,9", "kind": "hero", "at": [4, 9], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 2,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [2, 9], "attacks": ["c2-7", "c4-9"]}, {"move": [2, 9], "attacks": ["c3-7", "c4-9"]}, {"move": [2, 9], "attacks": ["c4-8", "c4-9"]}, {"move": [3, 10], "attacks": ["c4-8", "c4-9"]}],
+   "gh": [{"move": [2, 9], "attacks": ["c4-8", "c4-9"]}, {"move": [3, 10], "attacks": ["c4-8", "c4-9"]}],
+   "jotl": [{"move": [2, 9], "attacks": ["c3-7", "c4-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 68 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

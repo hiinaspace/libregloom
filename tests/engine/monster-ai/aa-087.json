@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-087",
+ "title": "Monster Mover scenario 87",
+ "category": "Monster AI",
+ "look": "The monster rotates its ranged AoE pattern as neccessary to attack the maximum number of charcters.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10},
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10},
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 7], "hp": 10},
+  {"id": "c8-7", "name": "Character 8,7", "kind": "hero", "at": [8, 7], "hp": 10},
+  {"id": "c9-7", "name": "Character 9,7", "kind": "hero", "at": [9, 7], "hp": 10},
+  {"id": "c10-7", "name": "Character 10,7", "kind": "hero", "at": [10, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 3,
+   "aoe": {"hexes": [{"q": -1, "r": 1}, {"q": 0, "r": 0}, {"q": 1, "r": -1}]}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c2-7", "c3-8", "c3-9"]}, {"move": [5, 7], "attacks": ["c10-7", "c8-7", "c9-7"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c2-7", "c3-8", "c3-9"]}, {"move": [5, 7], "attacks": ["c10-7", "c8-7", "c9-7"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c2-7", "c3-8", "c3-9"]}, {"move": [5, 7], "attacks": ["c10-7", "c8-7", "c9-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 87 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-005",
+ "title": "Monster Mover scenario 5",
+ "category": "Monster AI",
+ "look": "When shortening the path to its destination, the monster will move the minimum amount. Players cannot choose a move that puts the monster equally close to its destination, but uses more movement.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m4-7", "name": "Monster 4,7", "kind": "monster", "at": [4, 7], "hp": 10},
+  {"id": "c4-5", "name": "Character 4,5", "kind": "hero", "at": [4, 5], "hp": 10},
+  {"id": "m5-6", "name": "Monster 5,6", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "m5-7", "name": "Monster 5,7", "kind": "monster", "at": [5, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 8], "hp": 10},
+  {"id": "m6-6", "name": "Monster 6,6", "kind": "monster", "at": [6, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 8], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "gh": [{"move": [5, 8], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "jotl": [{"move": [5, 8], "attacks": []}, {"move": [6, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 5 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

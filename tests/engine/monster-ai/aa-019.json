@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-019",
+ "title": "Monster Mover scenario 19",
+ "category": "Monster AI",
+ "look": "The monster will move through traps if that is its only option.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . ^ ^ . . . . . . - - -",
+  "- . . . ^ . ^ . . . . - - - - -",
+  "- - . . . ^ ^ . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-5", "name": "Character 3,5", "kind": "hero", "at": [3, 5], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": []}],
+   "gh": [{"move": [4, 7], "attacks": []}],
+   "jotl": [{"move": [4, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 19 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

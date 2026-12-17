@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-101",
+ "title": "Monster Mover scenario 101",
+ "category": "Monster AI",
+ "look": "The path around the difficult terrain is shorter than the path through the difficult terrain. The moster moves around it.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . = : . . . . . . . . - -",
+  "- . . . : : : . . . . . . - - -",
+  "- . . : : = . . . . . - - - - -",
+  "- - . . : . = . . . - - - - - -",
+  "- - . . . . = . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 10], "hp": 10},
+  {"id": "c7-7", "name": "Character 7,7", "kind": "hero", "at": [7, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 6], "attacks": []}],
+   "gh": [{"move": [4, 6], "attacks": []}],
+   "jotl": [{"move": [4, 6], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 101 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

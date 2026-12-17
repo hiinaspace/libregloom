@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-007",
+ "title": "Monster Mover scenario 7",
+ "category": "Monster AI",
+ "look": "When choosing focus, proximity breaks ties in path delta_length, but walls must be pathed around when testing proximity. Proximity is equal here, so initiative breaks the tie.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . = . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10, "initiative": 20},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 8], "hp": 10},
+  {"id": "c6-5", "name": "Character 6,5", "kind": "hero", "at": [6, 5], "hp": 10, "initiative": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 6], "attacks": ["c6-5"]}],
+   "gh": [{"move": [6, 6], "attacks": ["c6-5"]}],
+   "jotl": [{"move": [6, 6], "attacks": ["c6-5"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 7 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

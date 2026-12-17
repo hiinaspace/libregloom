@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-124",
+ "title": "Monster Mover scenario 124",
+ "category": "Monster AI",
+ "look": "If a monster can attack its focus this turn, it will move to do so. That is true even when there is a more optimal attack location, if it cannot reach that more optimal location this turn.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . # # . . . . . . . . . -",
+  "- - . . # . # . . . . . . . . .",
+  ". . . # . . # . . . . . . . - -",
+  "- . . # . # . # . . . . . - - -",
+  "- . . # . # . # . . . - - - - -",
+  "- - . . # . . # . . - - - - - -",
+  "- - . . # . # . - - - - - - - -",
+  "- - - . . # # - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-11", "name": "Character 5,11", "kind": "hero", "at": [5, 11], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "c6-9", "name": "Character 6,9", "kind": "hero", "at": [6, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 8], "attacks": ["c6-9"]}],
+   "gh": [{"move": [6, 8], "attacks": ["c6-9"]}],
+   "jotl": [{"move": [6, 8], "attacks": ["c6-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 124 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

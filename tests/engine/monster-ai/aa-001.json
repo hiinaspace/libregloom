@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-001",
+ "title": "Monster Mover scenario 1",
+ "category": "Monster AI",
+ "look": "Move towards the character and offer all valid options for the players to choose among.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m5-7", "name": "Monster 5,7", "kind": "monster", "at": [5, 7], "hp": 10},
+  {"id": "m6-8", "name": "Monster 6,8", "kind": "monster", "at": [6, 8], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 9], "hp": 10},
+  {"id": "c8-7", "name": "Character 8,7", "kind": "hero", "at": [8, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [7, 8], "attacks": []}, {"move": [7, 9], "attacks": []}],
+   "gh": [{"move": [7, 8], "attacks": []}, {"move": [7, 9], "attacks": []}],
+   "jotl": [{"move": [7, 8], "attacks": []}, {"move": [7, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 1 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

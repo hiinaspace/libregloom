@@ -6,6 +6,8 @@ import type {
 } from '../import/digital';
 import { importBase } from '../edition';
 import type { ImportedSummon } from '../import/ghs';
+import type { AiCase, FixtureInfo, Focus, Objective, Tile } from '../engine/fixture';
+import type { PlayState } from './rules';
 
 export interface MonsterAbility { [key: string]: unknown }
 export interface MonsterCard {
@@ -46,6 +48,8 @@ export interface Content {
   } | null;
   /** Where book page images are served (dev server). */
   edition?: string;
+  /** A fixture table: its starting state replaces the scenario setup (src/engine/table.ts). */
+  fixture?: { info: FixtureInfo; focus?: Focus; ai?: AiCase; tiles: Tile[]; counters: Objective[]; initial(seed: number): PlayState; preview?(state: PlayState): unknown };
 }
 
 /** A book page image; `crop` is the box (of a pw × ph page) holding just the part meant. */
@@ -54,6 +58,11 @@ export interface BookPage { src: string; crop?: { x: number; y: number; w: numbe
 /** The import must carry importer 3's card text (nested rows, active bonuses). */
 export const NEEDS_IMPORTER = 5;
 
+/**
+ * Reads one JSON file of an import by its path inside the import. Pages use
+ * browserFetch (the dev server); Node tools and tests pass a file-system
+ * reader (src/engine/node-fetch.ts). Content loading never touches either directly.
+ */
 export type Fetch = <V>(path: string) => Promise<V>;
 
 export async function loadCatalog(get: Fetch) {

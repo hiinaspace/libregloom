@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-137",
+ "title": "Monster Mover scenario 137",
+ "category": "Monster AI",
+ "look": "https://boardgamegeek.com/article/29498431#29498431. Frosthaven monsters do not rank secondary targets, so will pick the attach that avoids all disadvantage.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c4-9", "name": "Character 4,9", "kind": "hero", "at": [4, 9], "hp": 10, "initiative": 40},
+  {"id": "c6-11", "name": "Character 6,11", "kind": "hero", "at": [6, 11], "hp": 10, "initiative": 50},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 4], "hp": 10},
+  {"id": "c8-8", "name": "Character 8,8", "kind": "hero", "at": [8, 8], "hp": 10, "initiative": 10},
+  {"id": "c10-6", "name": "Character 10,6", "kind": "hero", "at": [10, 6], "hp": 10, "initiative": 20},
+  {"id": "c11-8", "name": "Character 11,8", "kind": "hero", "at": [11, 8], "hp": 10, "initiative": 30}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 5,
+   "attack": 1,
+   "range": 2,
+   "targets": 3
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 9], "attacks": ["c4-9", "c6-11", "c8-8"]}],
+   "gh": [{"move": [9, 7], "attacks": ["c10-6", "c11-8", "c8-8"]}],
+   "jotl": [{"move": [9, 7], "attacks": ["c10-6", "c11-8", "c8-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 137 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

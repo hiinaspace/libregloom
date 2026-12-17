@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-151",
+ "title": "Monster Mover scenario 151",
+ "category": "Monster AI",
+ "look": "Monsters slide along icy terrain.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . * . . . . - - - - - -",
+  "- - . . * . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 12], "hp": 10},
+  {"id": "c6-8", "name": "Character 6,8", "kind": "hero", "at": [6, 8], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 9], "attacks": ["c6-8"]}],
+   "gh": [{"move": [5, 9], "attacks": ["c6-8"]}],
+   "jotl": [{"move": [5, 9], "attacks": ["c6-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 151 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

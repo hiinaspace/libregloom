@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-160",
+ "title": "Monster Mover scenario 160",
+ "category": "Monster AI",
+ "look": "Sliding onto difficult terrain does not costs an extra move.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . : . . . . - - - - -",
+  "- - . . . . * . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 13], "hp": 10},
+  {"id": "c6-8", "name": "Character 6,8", "kind": "hero", "at": [6, 8], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 11], "attacks": []}, {"move": [5, 12], "attacks": []}],
+   "gh": [{"move": [4, 11], "attacks": []}, {"move": [5, 12], "attacks": []}],
+   "jotl": [{"move": [4, 11], "attacks": []}, {"move": [5, 12], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 160 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

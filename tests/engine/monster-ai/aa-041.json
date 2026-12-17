@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-041",
+ "title": "Monster Mover scenario 41",
+ "category": "Monster AI",
+ "look": "Doorway line of sight. Use '-l' to draw visible hexes",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - = . . . - - -",
+  "- - - - - - - - . . = . . . - -",
+  "- - - - - - . . . . = . . . - -",
+  "- - - - - . . . . = . . . . . -",
+  "- - - . . . . = . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  "= . . . = . . . . . . . . . - -",
+  "- = . = . . . . . . . . . - - -",
+  "- = . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [2, 10], "hp": 10},
+  {"id": "c5-4", "name": "Character 5,4", "kind": "hero", "at": [5, 4], "hp": 10}
+ ],
+ "walls": [
+  {"at": [2, 8], "edge": 5},
+  {"at": [3, 7], "edge": 5},
+  {"at": [5, 6], "edge": 5},
+  {"at": [6, 5], "edge": 5},
+  {"at": [8, 4], "edge": 5},
+  {"at": [9, 3], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 6,
+   "attack": 1,
+   "range": 7
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 11], "attacks": ["c5-4"]}, {"move": [5, 9], "attacks": ["c5-4"]}, {"move": [6, 10], "attacks": ["c5-4"]}],
+   "gh": [{"move": [5, 11], "attacks": ["c5-4"]}, {"move": [5, 9], "attacks": ["c5-4"]}, {"move": [6, 10], "attacks": ["c5-4"]}],
+   "jotl": [{"move": [5, 11], "attacks": ["c5-4"]}, {"move": [5, 9], "attacks": ["c5-4"]}, {"move": [6, 10], "attacks": ["c5-4"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 41 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-146",
+ "title": "Monster Mover scenario 146",
+ "category": "Monster AI",
+ "look": "Monster values traps triggered on later turns equal to those triggered on this turn.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - = = = = . . . . . . . . -",
+  "- - . = . ^ ^ = . . . . . . . .",
+  ". . = . . = . . . . . . . . - -",
+  "- . = . = = = . . . . . . - - -",
+  "- . = . = . = . . . . - - - - -",
+  "- - . = ^ ^ . . . . - - - - - -",
+  "- - . = = . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 7], "hp": 10},
+  {"id": "c5-9", "name": "Character 5,9", "kind": "hero", "at": [5, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": []}],
+   "gh": [{"move": [3, 9], "attacks": []}],
+   "jotl": [{"move": [3, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 146 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

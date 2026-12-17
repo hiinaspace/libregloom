@@ -1,8 +1,8 @@
 // The rules zoo: small original boards, each isolating one mechanic so the
 // table's presentation of it can be checked at a glance. Names, numbers and
 // layouts are Libregloom's own. Maps use the token format in src/debug/fixture.ts.
-import type { Fixture, FixtureFigure } from '../../debug/fixture';
-import type { Zones } from '../../debug/sandbox';
+import type { Fixture, FixtureFigure, Zones } from '../../engine/fixture';
+import { heroFixtures } from './hero-fixtures';
 
 type Spot = [number, number];
 const rope = (at: Spot, extra: Partial<FixtureFigure> = {}): FixtureFigure =>
@@ -259,4 +259,48 @@ function denseBoard(): Fixture {
   };
 }
 
-export const zooFixtures: Fixture[] = [...fixtures, denseBoard()];
+/** Monster turns the engine runs: a round it plays through, and a tie it must hand to the players. */
+const monsterTurns: Fixture[] = [
+  {
+    schema: 1, id: 'monster-round', title: 'A monster round', category: 'Monster turns',
+    look: 'Two hounds close in on the party: the elite acts first, walks the route (a trap lies in the middle) and attacks with a modifier draw. Choose cards, end each hero turn, and watch the log.',
+    map: ['. . . . . . . .', '. . . . . . . .', '. . . ^ . . . .', '. . . . . . . .', '. . . . . . . .', '. . . . . . . .'],
+    figures: [rope([6, 3]), scribe([6, 1]), monk([6, 5]),
+      hound(1, [0, 2], { move: 3, attack: 2, elite: true, hp: 7, initiative: 95 }), hound(2, [1, 4], { move: 3, attack: 2, initiative: 95 })],
+    hands,
+  },
+  {
+    schema: 1, id: 'monster-tie', title: 'A monster turn that ties', category: 'Monster turns',
+    look: 'Two hexes sit between the hound and the Ropewright, so where it moves is the table’s choice. Click a gold hex or a button; any seat may choose, and the turn carries on.',
+    map: ['. . . . .', '. . . . .', '. . . . .'],
+    figures: [rope([1, 2]), scribe([4, 2]), hound(1, [1, 0], { move: 1, attack: 2, initiative: 95 })],
+    hands,
+  },
+];
+
+
+const blank = (cols: number, rows: number) => Array.from({ length: rows }, () => Array(cols).fill('.').join(' '));
+/** A monster turn on a card written in the imports' own keys; the first group listed acts first. */
+const cardTurn = (id: string, title: string, look: string, map: string[], figures: FixtureFigure[], card: NonNullable<Fixture['ai']>['card'], extra: Partial<Fixture> = {}): Fixture => ({
+  schema: 1, id, title, category: 'Monster abilities', look, map, figures, hands, ai: { figure: figures.find(f => f.kind === 'monster')!.id, action: {}, card }, ...extra,
+});
+/** Monster ability cards beyond move and attack: area attacks, push and pull, ally heals and conditions, summons, elements. */
+const monsterAbilities: Fixture[] = [
+  cardTurn('monster-area', 'A monster area attack', 'The hound steps in and strikes a wedge of three hexes: the Ropewright and the Ember Scribe both stand in it, so each takes its own attack, with its own modifier draw. End a hero turn to watch it.',
+    blank(8, 5), [rope([4, 2]), scribe([4, 3]), monk([7, 4]), hound(1, [1, 2], { move: 3, attack: 2, hp: 7, initiative: 5 })],
+    { Abilities: { Move1: { Move: 3 }, Attack1: { Attack: 2, Range: 0, AreaEffect: '0,0,G|1,1,R|2,0,R|1,-1,R' } } }),
+  cardTurn('monster-push-pull', 'A monster pushes and pulls', 'The hound shoves the Ropewright two hexes, as far as a legal path allows; where two paths are equally long the table picks where the push ends. The pull on the same card finishes after the push.',
+    blank(8, 5), [rope([3, 2]), monk([6, 0]), hound(1, [2, 2], { move: 0, attack: 1, hp: 7, initiative: 5 })],
+    { Abilities: { Attack1: { Attack: 1, Range: 0, Target: 1, Push: 2 }, Pull1: { Pull: 1, Range: 3, Target: -1, Filter: ['Enemy'] } } }),
+  cardTurn('monster-ally-help', 'A monster heals and strengthens an ally', 'The crawler heals the hound, the ally missing the most hit points, then Strengthens an ally two hexes away; the hound and the wisp are equally near, so the one that acts first (the wisp) gets it. A true tie is the table’s choice.',
+    blank(8, 4), [crawler(1, [1, 2], { hp: 4, initiative: 5 }), rope([7, 1]), hound(1, [2, 1], { hp: 2, maxHp: 5, initiative: 70 }), wisp(1, [3, 2], { hp: 2, maxHp: 3, initiative: 19 })],
+    { Abilities: { Heal1: { Heal: 3, Range: 4, Target: 1, Filter: ['Ally'] }, Buff1: { Strengthen: true, Range: 4, Target: 1, Filter: ['Ally'] }, Attack1: { Attack: 1, Range: 0, Target: 1 } } }),
+  cardTurn('monster-summon', 'A monster summons', 'The wisp calls a hound into an empty hex beside it, as close to the party as it can be. Several hexes equally near mean the table picks one. The summoned hound waits for the next round.',
+    blank(8, 5), [wisp(1, [1, 2], { hp: 4, initiative: 5 }), rope([7, 2]), hound(1, [0, 4], { hp: 5, initiative: 80 })],
+    { Abilities: { Summon1: { Summon: 'gravel-hound', Target: 1, TargetIsBase: true } } }),
+  cardTurn('monster-elements', 'A monster consumes an element', 'Fire is strong, so the hounds consume it once between them and every hound hits harder this turn; the second hound needs none of its own. Without the element the same card is a plain attack.',
+    blank(9, 3), [hound(1, [3, 1], { hp: 5, initiative: 5 }), rope([4, 1], { hp: 10 }), hound(2, [5, 1], { hp: 5, initiative: 5 })],
+    { Abilities: { Attack1: { Attack: 2, Range: 0, Target: 1 } }, Consumes: { C1: { Elements: ['fire'], Abilities: { A: { Attack: 2, Add: true } } } } }, { elements: { fire: 'strong' } }),
+];
+
+export const zooFixtures: Fixture[] = [...fixtures, ...monsterTurns, ...monsterAbilities, ...heroFixtures, denseBoard()];

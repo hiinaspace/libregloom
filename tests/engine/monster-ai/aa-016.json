@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-016",
+ "title": "Monster Mover scenario 16",
+ "category": "Monster AI",
+ "look": "The monster chooses its focus based on the shortest path to an attack position, not the shortest path to a character's position. The monster moves towards C20.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . # # # . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - # # . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-9", "name": "Character 2,9", "kind": "hero", "at": [2, 9], "hp": 10, "initiative": 10},
+  {"id": "m3-9", "name": "Monster 3,9", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10},
+  {"id": "c7-5", "name": "Character 7,5", "kind": "hero", "at": [7, 5], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 7], "attacks": []}],
+   "gh": [{"move": [6, 7], "attacks": []}],
+   "jotl": [{"move": [6, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 16 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

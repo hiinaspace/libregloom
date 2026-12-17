@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-121",
+ "title": "Monster Mover scenario 121",
+ "category": "Monster AI",
+ "look": "The monster will place its AoE to hit its focus and the most favorable set of additional targets. In Frosthaven, secondary targets are not ranked, the players can choose.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 5], "hp": 10},
+  {"id": "c7-5", "name": "Character 7,5", "kind": "hero", "at": [7, 5], "hp": 10, "initiative": 10},
+  {"id": "c8-6", "name": "Character 8,6", "kind": "hero", "at": [8, 6], "hp": 10, "initiative": 20},
+  {"id": "c8-7", "name": "Character 8,7", "kind": "hero", "at": [8, 7], "hp": 10, "initiative": 30},
+  {"id": "c8-4", "name": "Character 8,4", "kind": "hero", "at": [8, 4], "hp": 10, "initiative": 40},
+  {"id": "c8-3", "name": "Character 8,3", "kind": "hero", "at": [8, 3], "hp": 10, "initiative": 50}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 3,
+   "aoe": {"hexes": [{"q": -1, "r": 1}, {"q": 0, "r": 0}, {"q": 1, "r": -1}]}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 5], "attacks": ["c7-5", "c8-6", "c8-7"]}, {"move": [4, 5], "attacks": ["c7-5", "c8-3", "c8-4"]}],
+   "gh": [{"move": [4, 5], "attacks": ["c7-5", "c8-6", "c8-7"]}],
+   "jotl": [{"move": [4, 5], "attacks": ["c7-5", "c8-6", "c8-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 121 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

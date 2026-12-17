@@ -17,6 +17,11 @@ const actorMark = new T.MeshBasicMaterial({ color: '#c9a24d', side: T.DoubleSide
 const targetMark = new T.MeshBasicMaterial({ color: '#d94f63', side: T.DoubleSide, transparent: true, opacity: .95 });
 const hintMaterial = new T.MeshBasicMaterial({ color: '#4ec98f', transparent: true, opacity: .28, depthWrite: false });
 const hintGeometry = new T.CircleGeometry(.8, 6);
+// The engine's monster plan: its route, where it may end, and whom it may attack.
+const routeMaterial = new T.MeshBasicMaterial({ color: '#c9a24d', transparent: true, opacity: .32, depthWrite: false });
+const destinationMaterial = new T.MeshBasicMaterial({ color: '#f0cf6e', transparent: true, opacity: .62, depthWrite: false });
+export type PlanMarks = { route: Hex[]; destinations: Hex[]; targets: string[]; /** Hexes of an area being placed, and figures picked as targets. */ area?: Hex[] };
+const areaMaterial = new T.MeshBasicMaterial({ color: '#d94f63', transparent: true, opacity: .42, depthWrite: false });
 
 function plateKey(f: FigureView, selected: boolean) {
   return `${f.kind}|${f.name}|${f.standee}|${f.elite}|${f.hp}/${f.maxHp}|${f.conditions.join(',')}|${selected}`;
@@ -169,6 +174,7 @@ export class PlayScene {
   private readonly board = new T.Group();
   private readonly pieces = new T.Group();
   private readonly hints = new T.Group();
+  private readonly planMarks = new T.Group();
   private readonly torches = new Torchlight();
   private readonly mixers = new Map<string, T.AnimationMixer>();
   private readonly figures = new Map<string, { group: T.Group; label: T.Sprite; key: string; hex: string }>();
@@ -199,7 +205,7 @@ export class PlayScene {
     this.moon.castShadow = true;
     this.moon.shadow.mapSize.set(2048, 2048);
     this.moon.shadow.bias = -.0015;
-    scene.add(this.moon, this.moon.target, this.board, this.pieces, this.hints, this.torches.group);
+    scene.add(this.moon, this.moon.target, this.board, this.pieces, this.hints, this.planMarks, this.torches.group);
     for (const m of [this.actor, this.target]) { m.rotation.x = -Math.PI / 2; m.position.y = .13; m.visible = false; scene.add(m); }
     const clock = new T.Clock();
     renderer.setAnimationLoop(() => {
@@ -218,7 +224,7 @@ export class PlayScene {
   }
 
   /** Brings the 3D table in line with a seat view. Resolves when models have loaded. */
-  async show(view: PlayView, marks: { actor?: string; target?: string; reach?: Hex[] }) {
+  async show(view: PlayView, marks: { actor?: string; target?: string; reach?: Hex[]; plan?: PlanMarks }) {
     const key = JSON.stringify([view.board.rooms.map(r => r.revealed), view.board.props.map(p => [p.id, p.open]), view.board.starts]);
     const loads: Promise<unknown>[] = [];
     if (key !== this.boardKey) {
@@ -243,6 +249,21 @@ export class PlayScene {
       m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6;
       m.position.set(x, .012, z);
       this.hints.add(m);
+    }
+    this.planMarks.clear();
+    const flat = (geometry: T.BufferGeometry, material: T.Material, hex: Hex, y: number) => {
+      const m = new T.Mesh(geometry, material);
+      const { x, z } = hexToWorld(hex);
+      m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6;
+      m.position.set(x, y, z);
+      this.planMarks.add(m);
+    };
+    for (const hex of marks.plan?.route ?? []) flat(hintGeometry, routeMaterial, hex, .014);
+    for (const hex of marks.plan?.destinations ?? []) flat(hintGeometry, destinationMaterial, hex, .02);
+    for (const hex of marks.plan?.area ?? []) flat(hintGeometry, areaMaterial, hex, .024);
+    for (const id of marks.plan?.targets ?? []) {
+      const f = view.figures.find(x => x.id === id);
+      if (f) flat(markGeometry, targetMark, f.hex, .03);
     }
     await Promise.all(loads);
   }
@@ -362,7 +383,39 @@ export class PlayScene {
     this.orbit.update();
   }
 
+  /**
+   * Pans the view (never zooms or turns it) so a hex sits inside `safe`, a rectangle of viewport pixels the HUD
+   * panels leave clear. Does nothing when the hex is already inside.
+   */
+  keepClear(hex: Hex, safe: { left: number; top: number; right: number; bottom: number }) {
+    // The first frame may not have been drawn yet: bring the camera's matrices up to date before projecting.
+    if (!this.stage.clientHeight) return;
+    this.camera.aspect = this.stage.clientWidth / this.stage.clientHeight;
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+    const at = this.screenOf(hex);
+    if (![at.x, at.y].every(Number.isFinite)) return;
+    const x = Math.min(Math.max(at.x, safe.left), Math.max(safe.left, safe.right));
+    const y = Math.min(Math.max(at.y, safe.top), Math.max(safe.top, safe.bottom));
+    if (Math.abs(x - at.x) < 1 && Math.abs(y - at.y) < 1) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ground = new T.Plane(new T.Vector3(0, 1, 0), -.1);
+    const under = (sx: number, sy: number) => {
+      const ray = new T.Raycaster();
+      ray.setFromCamera(new T.Vector2((sx - rect.left) / rect.width * 2 - 1, -(sy - rect.top) / rect.height * 2 + 1), this.camera);
+      return ray.ray.intersectPlane(ground, new T.Vector3());
+    };
+    const [from, to] = [under(at.x, at.y), under(x, y)];
+    if (!from || !to) return;
+    const pan = from.sub(to).setY(0);
+    this.camera.position.add(pan);
+    this.orbit.target.add(pan);
+    this.orbit.update();
+  }
+
   /** Screen position of a hex, for tests and overlays. */
+  /** The hex a figure is drawn on right now (for tests). */
+  drawnHex(id: string): string | undefined { return this.figures.get(id)?.hex; }
   screenOf(hex: Hex) {
     const { x, z } = hexToWorld(hex);
     const v = new T.Vector3(x, .1, z).project(this.camera);

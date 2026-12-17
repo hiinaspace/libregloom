@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-063",
+ "title": "Monster Mover scenario 63",
+ "category": "Monster AI",
+ "look": "The monster will move the additional step to engage both its focus and an extra target.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10, "initiative": 20},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 10], "hp": 10},
+  {"id": "c3-7", "name": "Character 3,7", "kind": "hero", "at": [3, 7], "hp": 10, "initiative": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 8], "attacks": ["c3-7", "c3-8"]}],
+   "gh": [{"move": [4, 8], "attacks": ["c3-7", "c3-8"]}],
+   "jotl": [{"move": [4, 8], "attacks": ["c3-7", "c3-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 63 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

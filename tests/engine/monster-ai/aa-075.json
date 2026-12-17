@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-075",
+ "title": "Monster Mover scenario 75",
+ "category": "Monster AI",
+ "look": "The monster chooses extra targets based on their priority as a focus. On ties, players choose. In Frosthaven, secondary targets are not ranked.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10, "initiative": 10},
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10, "initiative": 30},
+  {"id": "c3-7", "name": "Character 3,7", "kind": "hero", "at": [3, 7], "hp": 10, "initiative": 30},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 8], "hp": 10},
+  {"id": "c4-9", "name": "Character 4,9", "kind": "hero", "at": [4, 9], "hp": 10, "initiative": 10},
+  {"id": "c4-7", "name": "Character 4,7", "kind": "hero", "at": [4, 7], "hp": 10, "initiative": 40},
+  {"id": "c5-8", "name": "Character 5,8", "kind": "hero", "at": [5, 8], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1,
+   "targets": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 8], "attacks": ["c3-7", "c3-8", "c3-9", "c4-9"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c3-9", "c4-7"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c3-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-8", "c3-9", "c4-7", "c4-9"]}, {"move": [4, 8], "attacks": ["c3-8", "c3-9", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-8", "c3-9", "c4-7", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c4-7", "c4-9"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c4-7", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-8", "c4-7", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-9", "c4-7", "c4-9"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-9", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-9", "c4-7", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-7", "c4-7", "c4-9", "c5-8"]}],
+   "gh": [{"move": [4, 8], "attacks": ["c3-8", "c3-9", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c4-9", "c5-8"]}],
+   "jotl": [{"move": [4, 8], "attacks": ["c3-8", "c3-9", "c4-9", "c5-8"]}, {"move": [4, 8], "attacks": ["c3-7", "c3-8", "c4-9", "c5-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 75 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

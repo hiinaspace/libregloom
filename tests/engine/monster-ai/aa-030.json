@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-030",
+ "title": "Monster Mover scenario 30",
+ "category": "Monster AI",
+ "look": "Range follows proximity pathing, even melee attack A melee attack cannot be performed around a doorway. The monster chooses the focus with the shorter path to an attack location.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - = . . . - - -",
+  "- - - - - - - - . . = . . . - -",
+  "- - - - - - . . . . = . . . - -",
+  "- - - - - . . . . = . . . . . -",
+  "- - - . . . . = . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  "= . . . = . . . . . . . . . - -",
+  "- = . = . . . . . . . . . - - -",
+  "- = . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 8], "hp": 10},
+  {"id": "c5-6", "name": "Character 5,6", "kind": "hero", "at": [5, 6], "hp": 10, "initiative": 10},
+  {"id": "c7-8", "name": "Character 7,8", "kind": "hero", "at": [7, 8], "hp": 10, "initiative": 20}
+ ],
+ "walls": [
+  {"at": [2, 8], "edge": 5},
+  {"at": [3, 7], "edge": 5},
+  {"at": [5, 6], "edge": 5},
+  {"at": [6, 5], "edge": 5},
+  {"at": [8, 4], "edge": 5},
+  {"at": [9, 3], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 8], "attacks": ["c7-8"]}],
+   "gh": [{"move": [6, 8], "attacks": ["c7-8"]}],
+   "jotl": [{"move": [6, 8], "attacks": ["c7-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 30 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

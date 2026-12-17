@@ -5,6 +5,8 @@ const url = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './tests',
+  // tests/engine is the headless suite (npm test).
+  testIgnore: ['engine/**'],
   workers: 1,
   use: {
     viewport: { width: 1440, height: 900 },

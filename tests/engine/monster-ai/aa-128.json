@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-128",
+ "title": "Monster Mover scenario 128",
+ "category": "Monster AI",
+ "look": "The players can choose either of the monster's two desintations, even though the monster can only make progress towards one of them. See ruling here (https://boardgamegeek.com/thread/2014493/monster-movement-question).",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . # . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m5-8", "name": "Monster 5,8", "kind": "monster", "at": [5, 8], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 7], "hp": 10},
+  {"id": "c6-9", "name": "Character 6,9", "kind": "hero", "at": [6, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "gh": [{"move": [5, 7], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "jotl": [{"move": [5, 7], "attacks": []}, {"move": [6, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 128 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

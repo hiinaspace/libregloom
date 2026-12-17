@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-047",
+ "title": "Monster Mover scenario 47",
+ "category": "Monster AI",
+ "look": "Doorway line of sight. Use '-l' to draw visible hexes",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - = . . . . . . . . . . . -",
+  "- - . . = . . . . . . . . . . .",
+  ". . . . = . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . = . . . . . - - - - -",
+  "- - . . . . = . . . - - - - - -",
+  "- - . . . . = . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-8", "name": "Character 2,8", "kind": "hero", "at": [2, 8], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 5], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 6,
+   "attack": 1,
+   "range": 7
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c2-8"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c2-8"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c2-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 47 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

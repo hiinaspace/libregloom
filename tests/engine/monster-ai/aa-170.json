@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-170",
+ "title": "Monster Mover scenario 170",
+ "category": "Monster AI",
+ "look": "Monsters do not measure proximity around obstacles.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . = = = # = = . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c4-7", "name": "Character 4,7", "kind": "hero", "at": [4, 7], "hp": 10, "initiative": 1},
+  {"id": "c7-9", "name": "Character 7,9", "kind": "hero", "at": [7, 9], "hp": 10, "initiative": 2}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "mode": "teleport",
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 7], "attacks": ["c4-7"]}, {"move": [5, 7], "attacks": ["c4-7"]}],
+   "gh": [{"move": [3, 7], "attacks": ["c4-7"]}, {"move": [5, 7], "attacks": ["c4-7"]}],
+   "jotl": [{"move": [3, 7], "attacks": ["c4-7"]}, {"move": [5, 7], "attacks": ["c4-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 170 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

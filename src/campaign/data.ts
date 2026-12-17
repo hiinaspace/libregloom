@@ -3,7 +3,7 @@ import type {
   ImportedCampaign, ImportedCard, ImportedClass, ImportedItem, ImportedModifier, ImportedModifierDeck, ImportedParty, ImportedPerk,
 } from '../import/digital';
 import { modifierDeck, type ModifierDeck } from './rules';
-import { importBase } from '../edition';
+import { editionName, editionOfBase, importBase, importCommand } from '../edition';
 import type { BuildingData, EventCard, OutpostData } from './outpost';
 import type { ProgressData, SectionData } from './progress';
 
@@ -39,7 +39,7 @@ export function buildRules(files: Pick<ImportFiles, 'classes' | 'cards' | 'items
   const classes = new Map(files.classes.map(c => [c.id, c]));
   const perks = new Map(files.perks.map(p => [p.id, p]));
   const standardDeck = files.modifiers.decks.find(d => d.id === 'Standard');
-  if (!standardDeck) throw Error('The import has no standard attack modifier deck. Re-run npm run import-digital.');
+  if (!standardDeck) throw Error('The import has no standard attack modifier deck. Re-run the import (npm run import-digital or npm run import-ghs).');
   const scenarios = new Map(files.scenarios.map(s => [s.id, s.title]));
   const classPerks = (classId: string) => files.perks.filter(p => p.classId === classId).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
   return {
@@ -65,7 +65,8 @@ export async function fetchImport(base = IMPORT_BASE): Promise<ImportFiles> {
     const response = await fetch(base + path);
     if (!response.ok) {
       if (optional) return null;
-      throw Error(`${path} is missing from the private import (${response.status}). Run npm run import-digital or npm run import-ghs.`);
+      const edition = editionOfBase(base);
+      throw Error(`${path} is missing from the ${editionName(edition)} import (${response.status}). Run "${importCommand(edition)}", then reload.`);
     }
     return response.json() as Promise<V>;
   };

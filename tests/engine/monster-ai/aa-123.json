@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-123",
+ "title": "Monster Mover scenario 123",
+ "category": "Monster AI",
+ "look": "All of vertices of the monster's starting hex are touching walls, so the monster does not have line of sight to any other hex. It will step forward to gain los and attack the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . = . . . . . . . -",
+  "- - . . . . . . . = . . . . . .",
+  ". . . . . . . = . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-6", "name": "Character 5,6", "kind": "hero", "at": [5, 6], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [8, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [8, 6], "attacks": ["c5-6"]}],
+   "gh": [{"move": [7, 6], "attacks": ["c5-6"]}],
+   "jotl": [{"move": [8, 6], "attacks": ["c5-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 123 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

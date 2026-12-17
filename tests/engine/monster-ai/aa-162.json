@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-162",
+ "title": "Monster Mover scenario 162",
+ "category": "Monster AI",
+ "look": "Flying monsters teleport onto obstacles and traps.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . = ^ . . . . . . . . . - -",
+  "- . . . = . . . . . . . . - - -",
+  "- . . . = # . . . . . - - - - -",
+  "- - . . . = . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "c5-8", "name": "Character 5,8", "kind": "hero", "at": [5, 8], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "mode": "teleport",
+   "flying": true,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": ["c5-8"]}, {"move": [5, 9], "attacks": ["c5-8"]}],
+   "gh": [{"move": [4, 7], "attacks": ["c5-8"]}, {"move": [5, 9], "attacks": ["c5-8"]}],
+   "jotl": [{"move": [4, 7], "attacks": ["c5-8"]}, {"move": [5, 9], "attacks": ["c5-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 162 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

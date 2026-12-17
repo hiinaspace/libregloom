@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, normalize, sep } from 'node:path';
@@ -42,7 +43,11 @@ function privateImport(): Plugin {
   return { name: 'libregloom-private-import', configureServer: both, configurePreviewServer: both };
 }
 
+// The commit the engine was built at, for flight results (src/version.ts).
+const build = (() => { try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev'; } catch { return 'dev'; } })();
+
 export default defineConfig({
+  define: { __LIBREGLOOM_BUILD__: JSON.stringify(build) },
   plugins: [privateImport()],
-  build: { rollupOptions: { input: { table: 'index.html', audition: 'audition.html', campaign: 'campaign.html', zoo: 'zoo.html', party: 'party.html', play: 'play.html' } } },
+  build: { rollupOptions: { input: { table: 'index.html', audition: 'audition.html', campaign: 'campaign.html', zoo: 'zoo.html', party: 'party.html', play: 'play.html', bench: 'bench.html' } } },
 });

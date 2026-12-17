@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-100",
+ "title": "Monster Mover scenario 100",
+ "category": "Monster AI",
+ "look": "The path through the difficult terrain and the path around the difficult terrain require equal movement. The players choose.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . = . . . . . . . . . . .",
+  ". . . . = : . . . . . . . . - -",
+  "- . . . : : : . . . . . . - - -",
+  "- . . : : = . . . . . - - - - -",
+  "- - . . : . = . . . - - - - - -",
+  "- - . . . . = . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 10], "hp": 10},
+  {"id": "c7-7", "name": "Character 7,7", "kind": "hero", "at": [7, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 6], "attacks": []}, {"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}],
+   "gh": [{"move": [3, 6], "attacks": []}, {"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}],
+   "jotl": [{"move": [3, 6], "attacks": []}, {"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 100 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

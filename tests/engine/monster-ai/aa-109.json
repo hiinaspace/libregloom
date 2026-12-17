@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-109",
+ "title": "Monster Mover scenario 109",
+ "category": "Monster AI",
+ "look": "The monster will use its extra attack to target its focus, using its aoe on secondary targets, because that targets the most characters.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "c6-9", "name": "Character 6,9", "kind": "hero", "at": [6, 9], "hp": 10, "initiative": 20},
+  {"id": "c7-8", "name": "Character 7,8", "kind": "hero", "at": [7, 8], "hp": 10, "initiative": 30}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 3,
+   "targets": 2,
+   "aoe": {"hexes": [{"q": 0, "r": 0}, {"q": 0, "r": 1}]}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": ["c2-7", "c6-9", "c7-8"]}],
+   "gh": [{"move": [3, 9], "attacks": ["c2-7", "c6-9", "c7-8"]}],
+   "jotl": [{"move": [3, 9], "attacks": ["c2-7", "c6-9", "c7-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 109 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

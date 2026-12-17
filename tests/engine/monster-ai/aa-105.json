@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-105",
+ "title": "Monster Mover scenario 105",
+ "category": "Monster AI",
+ "look": "The monster does not avoid disadvantage when it cannot attack the character. The monster stops adjacent to the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10},
+  {"id": "c5-7", "name": "Character 5,7", "kind": "hero", "at": [5, 7], "hp": 10}
+ ],
+ "walls": [
+  {"at": [4, 7], "edge": 0},
+  {"at": [4, 7], "edge": 1},
+  {"at": [5, 8], "edge": 1},
+  {"at": [5, 7], "edge": 0},
+  {"at": [5, 7], "edge": 5},
+  {"at": [6, 6], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "gh": [{"move": [4, 7], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "jotl": [{"move": [4, 7], "attacks": []}, {"move": [6, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 105 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

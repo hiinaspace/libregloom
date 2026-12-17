@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-158",
+ "title": "Monster Mover scenario 158",
+ "category": "Monster AI",
+ "look": "Monster anticipates future use of ice, including accounting for a slide-stopping wall, when determining path to focus.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . * . . . . . . . . - -",
+  "- . . . . * . . . . . . . - - -",
+  "- . . . * . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 12], "hp": 10},
+  {"id": "c7-6", "name": "Character 7,6", "kind": "hero", "at": [7, 6], "hp": 10, "initiative": 1}
+ ],
+ "walls": [{"at": [4, 7], "edge": 5}],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 10], "attacks": []}],
+   "gh": [{"move": [4, 10], "attacks": []}],
+   "jotl": [{"move": [4, 10], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 158 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

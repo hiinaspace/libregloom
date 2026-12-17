@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-148",
+ "title": "Monster Mover scenario 148",
+ "category": "Monster AI",
+ "look": "Simple test of Frosthaven hex to hex (not vertex to vertex) line of sight.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 10], "hp": 10},
+  {"id": "c10-7", "name": "Character 10,7", "kind": "hero", "at": [10, 7], "hp": 10}
+ ],
+ "walls": [
+  {"at": [7, 9], "edge": 4},
+  {"at": [7, 9], "edge": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "attack": 1,
+   "range": 6
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 10], "attacks": ["c10-7"]}],
+   "gh": [{"move": [6, 10], "attacks": []}],
+   "jotl": [{"move": [6, 10], "attacks": ["c10-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 148 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

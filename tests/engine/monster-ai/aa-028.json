@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-028",
+ "title": "Monster Mover scenario 28",
+ "category": "Monster AI",
+ "look": "Thin walls block melee. The monster moves through the doorway.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - = . . . - - -",
+  "- - - - - - - - . . = . . . - -",
+  "- - - - - - . . . . = . . . - -",
+  "- - - - - . . . . = . . . . . -",
+  "- - - . . . . = . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  "= . . . = . . . . . . . . . - -",
+  "- = . = . . . . . . . . . - - -",
+  "- = . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-7", "name": "Character 3,7", "kind": "hero", "at": [3, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 8], "hp": 10}
+ ],
+ "walls": [
+  {"at": [2, 8], "edge": 5},
+  {"at": [3, 7], "edge": 5},
+  {"at": [5, 6], "edge": 5},
+  {"at": [6, 5], "edge": 5},
+  {"at": [8, 4], "edge": 5},
+  {"at": [9, 3], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 6], "attacks": []}],
+   "gh": [{"move": [5, 6], "attacks": []}],
+   "jotl": [{"move": [5, 6], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 28 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

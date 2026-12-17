@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-154",
+ "title": "Monster Mover scenario 154",
+ "category": "Monster AI",
+ "look": "Monster uses ice to reach target then moves out of disadvantage.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . * * . . . . - - - - -",
+  "- - . . . * * . . . - - - - - -",
+  "- - . . * . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 12], "hp": 10},
+  {"id": "c6-8", "name": "Character 6,8", "kind": "hero", "at": [6, 8], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 9], "attacks": ["c6-8"]}, {"move": [7, 9], "attacks": ["c6-8"]}],
+   "gh": [{"move": [4, 9], "attacks": ["c6-8"]}, {"move": [7, 9], "attacks": ["c6-8"]}],
+   "jotl": [{"move": [4, 9], "attacks": ["c6-8"]}, {"move": [7, 9], "attacks": ["c6-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 154 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

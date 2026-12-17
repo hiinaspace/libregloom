@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-057",
+ "title": "Monster Mover scenario 57",
+ "category": "Monster AI",
+ "look": "Online test question #7. The monster's only attack position is over the obstacle north of the character. With no other options, the monster will move through the trap.",
+ "map": [
+  "- - - - - - - - - - - = = - - -",
+  "- - - - - - - - - = = . = - - -",
+  "- - - - - - - - = = # . # = - -",
+  "- - - - - - . . . . . # . = - -",
+  "- - - - - . . . . . . ^ . = = -",
+  "- - - . . . . . . . . = = . . -",
+  "- - . . . . . . . . = = . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [10, 4], "hp": 10},
+  {"id": "m10-3", "name": "Monster 10,3", "kind": "monster", "at": [10, 3], "hp": 10},
+  {"id": "m11-2", "name": "Monster 11,2", "kind": "monster", "at": [11, 2], "hp": 10},
+  {"id": "c11-1", "name": "Character 11,1", "kind": "hero", "at": [11, 1], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [12, 4], "attacks": []}],
+   "gh": [{"move": [12, 4], "attacks": []}],
+   "jotl": [{"move": [12, 4], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 57 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-061",
+ "title": "Monster Mover scenario 61",
+ "category": "Monster AI",
+ "look": "When using a ranged attack while muddled, the monster will not step away from its target.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . # # # # . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . # # # # . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c4-7", "name": "Character 4,7", "kind": "hero", "at": [4, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 7], "hp": 10, "conditions": ["muddle"]}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "range": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c4-7"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c4-7"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c4-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 61 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

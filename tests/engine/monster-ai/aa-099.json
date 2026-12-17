@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-099",
+ "title": "Monster Mover scenario 99",
+ "category": "Monster AI",
+ "look": "Difficult terrain requires two movement points to enter. The monster moves only two steps towards the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . = . . . . . . . . . . .",
+  ". . . . = . . . . . . . . . - -",
+  "- . . . : : . . . . . . . - - -",
+  "- . . . : = . . . . . - - - - -",
+  "- - . : . . = . . . - - - - - -",
+  "- - . . . . = . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 10], "hp": 10},
+  {"id": "c7-7", "name": "Character 7,7", "kind": "hero", "at": [7, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}],
+   "gh": [{"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}],
+   "jotl": [{"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 99 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

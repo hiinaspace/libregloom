@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-116",
+ "title": "Monster Mover scenario 116",
+ "category": "Monster AI",
+ "look": "AoE attacks require line of site. The monster will move around the wall.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . = . . . . . . - - -",
+  "- . . . = . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-8", "name": "Character 5,8", "kind": "hero", "at": [5, 8], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10}
+ ],
+ "walls": [{"at": [5, 8], "edge": 5}],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "aoe": {"hexes": [{"q": 0, "r": 1}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "gh": [{"move": [3, 9], "attacks": []}, {"move": [6, 7], "attacks": []}],
+   "jotl": [{"move": [3, 9], "attacks": []}, {"move": [6, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 116 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

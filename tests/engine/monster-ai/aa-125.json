@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-125",
+ "title": "Monster Mover scenario 125",
+ "category": "Monster AI",
+ "look": "If a monster cannot attack its focus this turn, it will move towards the most optimal attack location. That is true even if there is a closer attack location that is less optimal. This is not true for Frosthaven, in which the monster will move towards the closest attack location.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . # # . . . . . . . . . -",
+  "- - . . # . # . . . . . . . . .",
+  ". . . # . . # . . . . . . . - -",
+  "- . . # . # . # . . . . . - - -",
+  "- . . # . # . # . . . - - - - -",
+  "- - . . # . . # . . - - - - - -",
+  "- - . . # . # . - - - - - - - -",
+  "- - - . . # # - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-11", "name": "Character 5,11", "kind": "hero", "at": [5, 11], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "c6-9", "name": "Character 6,9", "kind": "hero", "at": [6, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": []}],
+   "gh": [{"move": [4, 7], "attacks": []}],
+   "jotl": [{"move": [4, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 125 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

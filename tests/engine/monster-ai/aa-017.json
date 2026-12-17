@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-017",
+ "title": "Monster Mover scenario 17",
+ "category": "Monster AI",
+ "look": "The monster will choose its destination without consideration for which destination it can most shorten its path to. The destination is chosen based only on which destination is closest. The monster moves as far as it can down the west side of the obstacle.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . # . . . . . . . . . - -",
+  "- . . . . # # . . . . . . - - -",
+  "- . . . . # . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m3-9", "name": "Monster 3,9", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "m4-8", "name": "Monster 4,8", "kind": "monster", "at": [4, 8], "hp": 10},
+  {"id": "m4-9", "name": "Monster 4,9", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 10], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 10], "attacks": []}],
+   "gh": [{"move": [5, 10], "attacks": []}],
+   "jotl": [{"move": [5, 10], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 17 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -22,6 +22,11 @@ export function currentEdition(): string {
 }
 
 export const editionName = (id: string) => EDITIONS.find(e => e.id === id)?.name ?? id;
+/** The command that creates the private import for an edition. */
+export const importCommand = (edition = currentEdition()) =>
+  edition === 'digital' ? 'npm run import-digital' : `npm run import-ghs -- --edition ${edition}`;
+/** Which edition an import base path (/private/<edition>/) belongs to. */
+export const editionOfBase = (base: string) => /\/private\/([a-z0-9-]+)\/?$/.exec(base)?.[1] ?? currentEdition();
 export const importBase = (edition = currentEdition()) => `/private/${edition}/`;
 /** Storage keys stay unchanged for the Digital import so existing campaigns keep loading. */
 export const editionKey = (key: string, edition = currentEdition()) => (edition === 'digital' ? key : `${key}:${edition}`);

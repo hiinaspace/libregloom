@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-107",
+ "title": "Monster Mover scenario 107",
+ "category": "Monster AI",
+ "look": "A monster being on an obstacle does not allow its allies to move through it. The monster is blocked by the wall of obsticles. The monster will not move.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . # . . . . . . . . . . . .",
+  ". . . # . . . . . . . . . . - -",
+  "- . . . # . . . . . . . . - - -",
+  "- . . . # . . . . . . - - - - -",
+  "- - . . . # . . . . - - - - - -",
+  "- - . . . # . . - - - - - - - -",
+  "- - - . . . # - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 9], "hp": 10},
+  {"id": "m4-9", "name": "Monster 4,9", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c5-7", "name": "Character 5,7", "kind": "hero", "at": [5, 7], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": []}],
+   "gh": [{"move": [3, 9], "attacks": []}],
+   "jotl": [{"move": [3, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 107 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

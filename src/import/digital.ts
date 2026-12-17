@@ -9,7 +9,7 @@ import type { Hex } from '../hex';
 export const IMPORTER_VERSION = 5;
 
 export type Placement = 'normal' | 'elite' | null;
-import type { EnhanceSlot, HalfEffect } from './ghs';
+import type { EnhanceSlot, GAction, HalfEffect } from './ghs';
 export interface ImportedRoom { id: string; name: string; parent: string | null; revealed: boolean; tiles: Hex[]; walls: Hex[] }
 export interface ImportedMonster { classId: string; hex: Hex; room: string; byPartySize: [Placement, Placement, Placement, Placement]; levelOffset?: number }
 export interface ImportedProp { kind: string; prefab: string; hex: Hex; hexes: Hex[]; room: string; rotation: number; byPartySize: [Placement, Placement, Placement, Placement]; section?: string; treasure?: string }
@@ -25,6 +25,8 @@ export interface CardHalf {
   effects?: HalfEffect[];
   /** Enhancement slots on this half. */
   slots?: EnhanceSlot[];
+  /** Secretariat imports: the half's action tree, trimmed (src/engine/hero-read.ts reads it). */
+  actions?: GAction[];
 }
 export interface ImportedCard { id: number; key: string; name: string; classId: string; level: number | string; initiative: number; top: CardHalf; bottom: CardHalf }
 export interface ImportedClass {

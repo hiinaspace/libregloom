@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-143",
+ "title": "Monster Mover scenario 143",
+ "category": "Monster AI",
+ "look": "Monster does not suffer disadvantage against an adjacent target if the range to that target is two.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . = . . . . . . . .",
+  ". . . . . . . = . . . . . . - -",
+  "- . . . = . . . = . . . . - - -",
+  "- . . . = . . . . . . - - - - -",
+  "- - . . . = . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 8], "hp": 10},
+  {"id": "c5-9", "name": "Character 5,9", "kind": "hero", "at": [5, 9], "hp": 10}
+ ],
+ "walls": [
+  {"at": [5, 8], "edge": 5},
+  {"at": [6, 7], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 8], "attacks": ["c5-9"]}],
+   "gh": [{"move": [5, 8], "attacks": ["c5-9"]}],
+   "jotl": [{"move": [5, 8], "attacks": ["c5-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 143 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

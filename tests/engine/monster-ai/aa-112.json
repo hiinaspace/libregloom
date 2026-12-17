@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-112",
+ "title": "Monster Mover scenario 112",
+ "category": "Monster AI",
+ "look": "The monster will avoid the trap to attack the character.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . ^ . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-7", "name": "Character 2,7", "kind": "hero", "at": [2, 7], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 10], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [2, 8], "attacks": ["c2-7"]}, {"move": [3, 7], "attacks": ["c2-7"]}],
+   "gh": [{"move": [2, 8], "attacks": ["c2-7"]}, {"move": [3, 7], "attacks": ["c2-7"]}],
+   "jotl": [{"move": [2, 8], "attacks": ["c2-7"]}, {"move": [3, 7], "attacks": ["c2-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 112 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

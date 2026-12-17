@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-073",
+ "title": "Monster Mover scenario 73",
+ "category": "Monster AI",
+ "look": "The monster prioritizes additional targets based on their rank as a focus. Here it is a tie, so the players pick.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c7-4", "name": "Character 7,4", "kind": "hero", "at": [7, 4], "hp": 10, "initiative": 99},
+  {"id": "c9-9", "name": "Character 9,9", "kind": "hero", "at": [9, 9], "hp": 10, "initiative": 99}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1,
+   "range": 3,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c3-9", "c7-4"]}, {"move": [6, 9], "attacks": ["c3-9", "c9-9"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c3-9", "c7-4"]}, {"move": [6, 9], "attacks": ["c3-9", "c9-9"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c3-9", "c7-4"]}, {"move": [6, 9], "attacks": ["c3-9", "c9-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 73 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

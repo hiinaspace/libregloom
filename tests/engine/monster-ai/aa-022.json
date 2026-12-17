@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-022",
+ "title": "Monster Mover scenario 22",
+ "category": "Monster AI",
+ "look": "Monsters will jump over trap",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . ^ ^ ^ . . . . . . . - -",
+  "- . . . ^ ^ ^ ^ . . . . . - - -",
+  "- . . ^ ^ . ^ ^ . . . - - - - -",
+  "- - . . ^ ^ ^ ^ . . - - - - - -",
+  "- - . . ^ . ^ . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-5", "name": "Character 3,5", "kind": "hero", "at": [3, 5], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "mode": "jump",
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 6], "attacks": ["c3-5"]}],
+   "gh": [{"move": [4, 6], "attacks": ["c3-5"]}],
+   "jotl": [{"move": [4, 6], "attacks": ["c3-5"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 22 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

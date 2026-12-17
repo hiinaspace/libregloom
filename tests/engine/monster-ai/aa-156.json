@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-156",
+ "title": "Monster Mover scenario 156",
+ "category": "Monster AI",
+ "look": "Monster anticipates future use of ice when determining path to focus.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . * . . . . . . . . - -",
+  "- . . . . . * . . . . . . - - -",
+  "- . . . . . * . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-6", "name": "Character 3,6", "kind": "hero", "at": [3, 6], "hp": 10, "initiative": 1},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 12], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [7, 10], "attacks": []}],
+   "gh": [{"move": [7, 10], "attacks": []}],
+   "jotl": [{"move": [7, 10], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 156 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,4 +1,4 @@
-import type { LogEntry } from './session';
+export type LogEntry = { revision: number; text: string; active: boolean };
 
 export function showLog(
   list: HTMLOListElement,

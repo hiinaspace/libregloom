@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-058",
+ "title": "Monster Mover scenario 58",
+ "category": "Monster AI",
+ "look": "Even if the monster cannot get to within range of its focus, it will get as close to an attack position as possible.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 12], "hp": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 10], "attacks": []}, {"move": [4, 10], "attacks": []}, {"move": [5, 10], "attacks": []}],
+   "gh": [{"move": [3, 10], "attacks": []}, {"move": [4, 10], "attacks": []}, {"move": [5, 10], "attacks": []}],
+   "jotl": [{"move": [3, 10], "attacks": []}, {"move": [4, 10], "attacks": []}, {"move": [5, 10], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 58 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-108",
+ "title": "Monster Mover scenario 108",
+ "category": "Monster AI",
+ "look": "The flying monster will path through characters to reach an optimal attack position.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [3, 10], "hp": 10},
+  {"id": "c4-8", "name": "Character 4,8", "kind": "hero", "at": [4, 8], "hp": 10, "initiative": 10},
+  {"id": "c4-9", "name": "Character 4,9", "kind": "hero", "at": [4, 9], "hp": 10, "initiative": 20},
+  {"id": "c4-7", "name": "Character 4,7", "kind": "hero", "at": [4, 7], "hp": 10, "initiative": 40},
+  {"id": "c5-9", "name": "Character 5,9", "kind": "hero", "at": [5, 9], "hp": 10, "initiative": 30}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "mode": "fly",
+   "attack": 1,
+   "targets": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 8], "attacks": ["c4-7", "c4-8", "c4-9", "c5-9"]}],
+   "gh": [{"move": [5, 8], "attacks": ["c4-7", "c4-8", "c4-9", "c5-9"]}],
+   "jotl": [{"move": [5, 8], "attacks": ["c4-7", "c4-8", "c4-9", "c5-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 108 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

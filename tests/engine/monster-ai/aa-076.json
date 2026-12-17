@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-076",
+ "title": "Monster Mover scenario 76",
+ "category": "Monster AI",
+ "look": "The monster cannot reach any focus, so it does not move.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [{"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 7], "hp": 10}],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 7], "attacks": []}],
+   "gh": [{"move": [4, 7], "attacks": []}],
+   "jotl": [{"move": [4, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 76 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

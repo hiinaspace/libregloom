@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-141",
+ "title": "Monster Mover scenario 141",
+ "category": "Monster AI",
+ "look": "Monster picks his secondary targets based on how far it must move to attack them, then proximity, then initiative. Here both groups can be attacked in five steps. It picks the left targets due to proximty. It ends up moving six steps to avoid disadvantage, even though it could have attacked the right targets without disadvantage in five moves. That is because targets are picked based on distance to attack. Only after picking targets does the monster adjust its destination based on avoiding disadvantage. However, Jaws of the Lion ignores proximity, so the groups are considered equal priority. The monster then chooses the attack location that requires minimum movement. In Frosthaven secondary targets are not ranked, so the monster will prefer the targets that require less movement to avoid disadvantage.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c5-11", "name": "Character 5,11", "kind": "hero", "at": [5, 11], "hp": 10, "initiative": 20},
+  {"id": "c5-9", "name": "Character 5,9", "kind": "hero", "at": [5, 9], "hp": 10, "initiative": 30},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [6, 4], "hp": 10},
+  {"id": "c8-8", "name": "Character 8,8", "kind": "hero", "at": [8, 8], "hp": 10, "initiative": 10},
+  {"id": "c11-6", "name": "Character 11,6", "kind": "hero", "at": [11, 6], "hp": 10, "initiative": 30},
+  {"id": "c11-7", "name": "Character 11,7", "kind": "hero", "at": [11, 7], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 6,
+   "attack": 1,
+   "range": 2,
+   "targets": 3
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [9, 7], "attacks": ["c11-6", "c11-7", "c8-8"]}],
+   "gh": [{"move": [7, 10], "attacks": ["c5-11", "c5-9", "c8-8"]}],
+   "jotl": [{"move": [9, 7], "attacks": ["c11-6", "c11-7", "c8-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 141 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

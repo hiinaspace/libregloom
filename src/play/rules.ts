@@ -7,8 +7,13 @@ import { hexKey, type Hex } from '../hex';
 import type { PartyMember } from '../import/digital';
 import type { BookPage, Content } from './content';
 import type { Enhancement } from '../campaign/outpost';
+import type { Fixture, Objective } from '../engine/fixture';
 import { cardFace, monsterCardDeltas, monsterCardLines, monsterStats, statLine, type CardFace, type Stats } from './text';
 import { evalExpr, evalFormula, FH_LOOT_CARDS, type HalfEffect, type ImportedObjective, type RuleIdentifier, type ScenarioRule } from '../import/ghs';
+import { readHalf, describeAct, type Bonus, type HeroAct } from '../engine/hero-read';
+import { areaLegal, areaTargets, bonusText, choiceFor, isAuto, isPositive, payable, placeArea, stepLines, summonDef, type Choice, type HeroTurn } from '../engine/hero-turn';
+import { boardOf } from '../engine/geometry';
+import { chosenOption, narrow, pendingOf, remaining, type Direct, type Extra, type MonsterMode, type MonsterStep, type MonsterTurn } from './monster-state';
 
 export const conditionNames = ['poison', 'wound', 'immobilize', 'disarm', 'stun', 'muddle', 'invisible', 'strengthen',
   // Frosthaven and Gloomhaven Second Edition.
@@ -44,6 +49,8 @@ export interface Figure {
   /** Taken off the board by a scenario rule rather than killed. */
   removed?: boolean;
   notes?: string[];
+  /** Fixture tables: the model to stand on the hex, and flying figures. */
+  look?: string; flying?: boolean;
 }
 /** An item a character brought: ready, spent, consumed or active, with use circles counted. */
 export interface TableItem { id: string; name: string; slot: string; usage: string; state: 'ready' | 'spent' | 'consumed' | 'active'; used: number; uses: number; rows: string[] }
@@ -72,6 +79,12 @@ export interface Hero {
   loot?: number;
   /** Treasure chests this character opened (their numbers, "G" for goal treasure, "?" when unnumbered). */
   treasures?: string[];
+  /** Uses left on active persistent cards (fixture tables and GM edits). */
+  uses?: Record<string, number>;
+  /** Shield and retaliate that persistent card halves played through the character turn keep giving while they stay active. */
+  bonuses?: Record<string, { shield: number; retaliate: number }>;
+  /** Summons that have acted (or appeared) this turn. */
+  acted?: string[];
 }
 /** A Frosthaven loot card: type and amount for 4 / 3 / 2 characters. */
 export interface LootCard { type: string; values: [number, number, number] }
@@ -96,24 +109,58 @@ export interface PlayState {
   /** Special rules already fired (once rules, and always rules per round), and rules turned off. */
   rulesFired?: string[]; rulesDisabled?: string[];
   pendingAttack?: PendingAttack | null;
+  /** Character cards run an action at a time (src/engine/hero-turn.ts); absent on tables saved before. */
+  heroMode?: 'auto';
+  /** The card half being played, with what is left of it. */
+  heroTurn?: HeroTurn | null;
+  /** Fixture tables: progress counters ("Clear the halls 3/28"). */
+  counters?: Objective[];
+  /** A monster group's initiative set by a GM edit, in place of its ability card's. */
+  initiatives?: Record<string, number>;
+  /** How monster turns run (absent: by hand, as tables saved before the engine ran them). */
+  monsterMode?: MonsterMode;
+  /** The monster group's turn in progress when the engine is running it (src/engine/monster-turn.ts). */
+  monsterTurn?: MonsterTurn;
+  /** Set by a rollback during a monster turn: the engine waits for the host before acting again. */
+  monsterHold?: boolean;
 }
 
 export type PlanView = { rest: true } | { cards: CardFace[]; lead: number };
 /** A character as the host seated it: the imported member plus the campaign's loadout when there is one. */
 export type SeatMember = PartyMember & { maxHp?: number; modifiers?: string[]; enhancements?: Enhancement[]; /** The campaign character this seat plays, for handing results back. */ campaignId?: string };
-export interface Setup { scenario: string; members: SeatMember[]; edition?: string }
+/** A table's setup: an imported scenario and its party, or a fixture (which brings its own figures). */
+export interface Setup { scenario: string; members: SeatMember[]; edition?: string; fixture?: Fixture; /** New tables run monster turns on their own; absent means by hand. */ monsters?: MonsterMode; /** New tables run character cards an action at a time; absent means by hand. */ heroes?: 'auto' }
 export interface Journal { seed: number; setup: Setup; commands: Command[] }
 export interface Command { id: string; revision: number; seat: number; action: Action }
 
+/** One pick in a character's turn (see src/engine/hero-turn.ts). */
+export type HeroStep =
+  | { kind: 'pay'; option: number; element?: Element }
+  | { kind: 'move'; hex: Hex }
+  | { kind: 'attack'; targets?: string[]; anchor?: Hex; orient?: number }
+  | { kind: 'targets'; targets: string[] }
+  | { kind: 'force'; hex: Hex }
+  | { kind: 'summon'; hex: Hex }
+  | { kind: 'done'; reason?: string }
+  | { kind: 'skip'; reason?: string }
+  | { kind: 'bonus'; card: number };
+
 export type Action =
-  | { type: 'claim'; hero: string; seat?: number }
-  | { type: 'plan'; plan: Plan | null; hero?: string }
+  /** `keep`: the seat keeps the characters it already controls (a seat may control several). Without it the seat's other character is released, as saved tables expect. */
+  | { type: 'claim'; hero: string; seat?: number; keep?: boolean }
+  /** The host hands every character to one seat (the host's own by default): solo play. */
+  | { type: 'claim-all'; seat?: number; reason?: string }
+  /** `own`: the sender plays this character (the host with no seat taken runs the unclaimed ones), so choosing for it is no ruling. */
+  | { type: 'plan'; plan: Plan | null; hero?: string; own?: boolean }
   | { type: 'short-rest'; redraw?: boolean; hero?: string }
   | { type: 'swap-order'; index: number; reason?: string }
   | { type: 'use'; card: number | 'basic'; half: Half; consume?: boolean }
   | { type: 'unuse' }
-  | { type: 'move'; figure: string; hex: Hex; reason?: string }
-  | { type: 'attack'; attacker: string; target: string; value: number; pierce?: number; conditions?: Condition[]; mode?: 'advantage' | 'disadvantage'; curse?: boolean }
+  | { type: 'move'; figure: string; hex: Hex; reason?: string; forced?: 'push' | 'pull'; path?: Hex[]; by?: string; amount?: number; /** A planned walk (monster turns): the hexes crossed, and which of them spring traps. */ route?: Hex[]; springs?: Hex[] }
+  | { type: 'attack'; attacker: string; target: string; value: number; pierce?: number; conditions?: Condition[]; mode?: 'advantage' | 'disadvantage' | 'normal'; curse?: boolean }
+  | { type: 'monster'; step: MonsterStep }
+  | { type: 'hero'; step: HeroStep }
+  | { type: 'monster-mode'; mode: MonsterMode }
   | { type: 'hp'; figure: string; delta: number; reason?: string }
   | { type: 'condition'; figure: string; condition: Condition; on: boolean; reason?: string }
   | { type: 'bonus'; figure: string; shield: number; retaliate: number; reason?: string }
@@ -133,11 +180,33 @@ export type Action =
   | { type: 'modifier-card'; figure: string; card: 'bless' | 'curse'; reason?: string }
   | { type: 'summon'; owner: string; summon: string; hex: Hex; reason?: string }
   | { type: 'item'; hero: string; index: number; to: 'use' | 'ready' | 'spent' | 'consumed'; reason?: string }
-  | { type: 'section'; section: string; reason?: string };
+  | { type: 'section'; section: string; reason?: string }
+  | { type: 'gm'; edit: GmEdit; reason?: string };
+
+/**
+ * Game-master edits: anything the table may need to set by hand. Each is a
+ * journal command, logged as a ruling and undone by restoring an earlier
+ * revision, like any other.
+ */
+export type GmEdit =
+  | { kind: 'hp'; figure: string; hp: number; maxHp?: number }
+  | { kind: 'place'; figure: { id?: string; kind: 'hero' | 'monster' | 'summon' | 'objective'; name?: string; classId?: string; hex: Hex; hp?: number; maxHp?: number; elite?: boolean; owner?: string; conditions?: Condition[]; look?: string; flying?: boolean } }
+  | { kind: 'remove'; figure: string }
+  | { kind: 'teleport'; figure: string; hex: Hex }
+  | { kind: 'elite'; figure: string; elite: boolean }
+  | { kind: 'initiative'; classId: string; initiative: number | null }
+  | { kind: 'terrain'; hex: Hex; terrain: 'obstacle' | 'trap' | 'hazardous' | 'difficult' | null }
+  | { kind: 'door'; hex: Hex; open: boolean }
+  | { kind: 'coins'; hex: Hex; coins: number }
+  | { kind: 'uses'; hero: string; card: number; uses: number }
+  | { kind: 'counter'; id: string; progress: number }
+  | { kind: 'round'; round: number }
+  | { kind: 'end-round' }
+  | { kind: 'revive'; figure: string; hp: number };
 
 // ---- helpers --------------------------------------------------------------
 
-const BASE_DECK = ['+0', '+0', '+0', '+0', '+0', '+0', '+1', '+1', '+1', '+1', '+1', '-1', '-1', '-1', '-1', '-1', '+2', '-2', 'x2', 'null'];
+export const BASE_DECK = ['+0', '+0', '+0', '+0', '+0', '+0', '+1', '+1', '+1', '+1', '+1', '-1', '-1', '-1', '-1', '-1', '+2', '-2', 'x2', 'null'];
 const GOLD_PER_COIN = [2, 2, 3, 3, 4, 4, 5, 6];
 const near: Hex[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
 export const distance = (a: Hex, b: Hex) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
@@ -151,7 +220,7 @@ function next(rng: number) {
   t = ((r ^ (r >>> 14)) >>> 0);
   return { rng: (rng + 0x6d2b79f5) >>> 0, value: t / 4294967296 };
 }
-function shuffle<V>(s: { rng: number }, list: V[]) {
+export function shuffle<V>(s: { rng: number }, list: V[]) {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) {
     const step = next(s.rng); s.rng = step.rng;
@@ -233,7 +302,18 @@ export function createRules(content: Content) {
   const objectives: ImportedObjective[] = (scenario as { objectives?: ImportedObjective[] }).objectives ?? [];
   const sectionRooms: Record<string, string[]> = (scenario as { sectionRooms?: Record<string, string[]> }).sectionRooms ?? {};
 
+  /** Trap damage: 2 + scenario level, or what a fixture names. */
+  const trapDamage = (s: PlayState) => (scenario as { trapDamage?: number }).trapDamage ?? 2 + s.level;
+
   function initial(journal: Journal): PlayState {
+    const state = build(journal);
+    if (journal.setup.monsters) state.monsterMode = journal.setup.monsters;
+    if (journal.setup.heroes) state.heroMode = journal.setup.heroes;
+    return state;
+  }
+  function build(journal: Journal): PlayState {
+    // A fixture brings its whole starting state (src/engine/table.ts).
+    if (content.fixture) return content.fixture.initial(journal.seed);
     const members = journal.setup.members;
     const players = Math.max(1, Math.min(4, members.length));
     const level = Math.ceil(members.reduce((a, m) => a + m.level, 0) / players / 2);
@@ -431,7 +511,7 @@ export function createRules(content: Content) {
         if (s.order.some(e => e.kind === 'monster' && e.classId === classId)) continue;
         const card = drawMonsterCard(s, classId);
         if (card === null) continue;
-        const initiative = content.monsterCards.get(card)?.initiative ?? 99;
+        const initiative = s.initiatives?.[classId] ?? content.monsterCards.get(card)?.initiative ?? 99;
         // Characters win initiative ties, so a monster tied with the current character still acts.
         if (initiative < now || (initiative === now && !heroNow)) { text += ` ${monsterName(classId)} drew ${initiative} and waits for next round.`; continue; }
         const at = s.order.findIndex((e, i) => i > s.turn && (e.initiative > initiative || (e.initiative === initiative && e.kind === 'monster')));
@@ -724,6 +804,11 @@ export function createRules(content: Content) {
         if (e.type === 'retaliate' && e.self) retaliate += e.value;
       }
     }
+    for (const [id, b] of Object.entries(h?.bonuses ?? {})) {
+      const card = Number(id);
+      if (!h!.active.includes(card) && !h!.used.some(u => u.card === card)) continue;
+      shield += b.shield; retaliate += b.retaliate;
+    }
     return { shield, retaliate };
   }
   /**
@@ -854,6 +939,10 @@ export function createRules(content: Content) {
   function finishTurn(s: PlayState): string {
     const entry = current(s);
     let text = '';
+    // The engine infuses a group's elements only if some figure of it performed an ability (GH2E/FH FAQ 5.8); by hand, always.
+    const ran = s.monsterTurn?.classId === (entry as { classId?: string } | undefined)?.classId && s.monsterTurn?.round === s.round ? s.monsterTurn : undefined;
+    const infuses = !ran || ran.acted === true || Boolean(ran.manual);
+    delete s.monsterTurn; delete s.monsterHold;
     if (entry) {
       const actors = s.figures.filter(f => f.alive && (entry.kind === 'hero' ? f.id === entry.id || f.owner === entry.id : f.kind === 'monster' && f.classId === entry.classId));
       for (const f of actors) {
@@ -864,7 +953,7 @@ export function createRules(content: Content) {
       }
       if (entry.kind === 'monster') {
         const card = content.monsterCards.get(s.monsterDecks[entry.classId]?.current ?? -1);
-        for (const e of [card?.data?.Infuse ?? []].flat()) {
+        for (const e of infuses ? [card?.data?.Infuse ?? []].flat() : []) {
           const el = String(e).toLowerCase() as Element;
           if (el in s.elements) { s.elements[el] = 2; text += ` ${monsterName(entry.classId)} infuses ${el}.`; }
         }
@@ -885,6 +974,7 @@ export function createRules(content: Content) {
   }
 
   function endRound(s: PlayState) {
+    delete s.monsterTurn; delete s.monsterHold;
     let text = runRules(s, 'end') + ` Round ${s.round} ends.`;
     for (const el of elementNames) if (s.elements[el]) s.elements[el]--;
     for (const f of s.figures) { f.shield = 0; f.retaliate = 0; }
@@ -918,7 +1008,7 @@ export function createRules(content: Content) {
         text += ` ${h.member.name} cannot play or rest and is exhausted.`;
       }
     }
-    s.pendingAttack = null;
+    s.pendingAttack = null; delete s.heroTurn;
     return text + ` Round ${s.round} begins.` + runRules(s, 'start') + checkResult(s);
   }
 
@@ -936,7 +1026,7 @@ export function createRules(content: Content) {
     const classes = new Set(s.figures.filter(f => visible(s, f) && f.kind === 'monster').map(f => f.classId));
     for (const classId of classes) {
       const card = drawMonsterCard(s, classId);
-      if (card !== null) entries.push({ kind: 'monster', classId, initiative: content.monsterCards.get(card)?.initiative ?? 99 });
+      if (card !== null) entries.push({ kind: 'monster', classId, initiative: s.initiatives?.[classId] ?? content.monsterCards.get(card)?.initiative ?? 99 });
     }
     // Lower initiative first; characters before monsters on a tie; between
     // characters, the second card breaks the tie. Remaining ties are the
@@ -972,6 +1062,718 @@ export function createRules(content: Content) {
     return '';
   }
 
+  /**
+   * Why a push or pull path breaks the rules, or null: it must start on the
+   * target and end on the destination, step to adjacent hexes, take at most
+   * `amount` steps, get strictly farther from (push) or closer to (pull) the
+   * figure `by`, and cross only open, revealed floor with no figure on it.
+   */
+  function forcedProblem(s: PlayState, f: Figure, action: Extract<Action, { type: 'move' }>): string | null {
+    const path = action.path;
+    const by = action.by ? fig(s, action.by) : undefined;
+    if (!by) return 'The push or pull names no source figure.';
+    if (!Array.isArray(path) || path.length < 2) return 'The push or pull has no path.';
+    if (!Number.isInteger(action.amount) || action.amount! < 1) return 'The push or pull has no amount.';
+    if (hexKey(path[0]) !== hexKey(f.hex) || hexKey(path.at(-1)!) !== hexKey(action.hex)) return 'The path does not run from the target to the destination.';
+    if (path.length - 1 > action.amount!) return `The path is ${path.length - 1} hexes, more than ${action.forced} ${action.amount}.`;
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1], path[i]];
+      if (distance(a, b) !== 1) return `(${b.q}, ${b.r}) is not next to (${a.q}, ${a.r}).`;
+      const closer = distance(b, by.hex) < distance(a, by.hex);
+      const farther = distance(b, by.hex) > distance(a, by.hex);
+      if (action.forced === 'push' ? !farther : !closer) return `(${b.q}, ${b.r}) is not ${action.forced === 'push' ? 'farther from' : 'closer to'} ${label(s, by.id)}.`;
+      const door = s.props.find(p => p.kind === 'door' && !p.open && hexKey(p.hex) === hexKey(b));
+      if (!roomsAt(b).some(r => shown(s, r)) || door) return `(${b.q}, ${b.r}) is not open floor.`;
+      if (blocking(s, b)) return `An obstacle fills (${b.q}, ${b.r}).`;
+      const other = occupant(s, b);
+      if (other && other.id !== f.id) return `${label(s, other.id)} stands on (${b.q}, ${b.r}).`;
+    }
+    return null;
+  }
+
+  /** Applies a GM edit and returns the log text (without the GM: prefix). */
+  function gm(s: PlayState, edit: GmEdit, need: (ok: unknown, message: string) => void): string {
+    need(edit && typeof edit === 'object', 'Unknown edit.');
+    const at = (h: Hex) => `(${h.q}, ${h.r})`;
+    const hexOk = (h: Hex) => Number.isInteger(h?.q) && Number.isInteger(h?.r);
+    const figure = (id: string) => { const f = fig(s, id); need(f, 'That figure is not on the table.'); return f!; };
+    switch (edit.kind) {
+      case 'hp': {
+        const f = figure(edit.figure);
+        need(Number.isInteger(edit.hp) && edit.hp >= 0 && edit.hp < 1000 && (edit.maxHp === undefined || (Number.isInteger(edit.maxHp) && edit.maxHp > 0 && edit.maxHp < 1000)), 'Choose a whole number of HP.');
+        if (edit.maxHp !== undefined) f.maxHp = edit.maxHp;
+        const was = f.hp;
+        f.hp = Math.min(f.maxHp, edit.hp);
+        let text = `${label(s, f.id)} HP ${was} → ${f.hp}/${f.maxHp}.`;
+        if (f.alive && f.hp === 0) text += kill(s, f);
+        return text;
+      }
+      case 'revive': {
+        const f = figure(edit.figure);
+        need(!f.alive && Number.isInteger(edit.hp) && edit.hp > 0, 'Choose a defeated figure and its HP.');
+        need(!occupant(s, f.hex), 'Another figure stands on that hex.');
+        f.alive = true; f.removed = false; f.hp = Math.min(f.maxHp, edit.hp);
+        const h = heroOf(s, f.id);
+        if (h) h.exhausted = false;
+        return `${label(s, f.id)} returns to the table with ${f.hp} HP.`;
+      }
+      case 'place': {
+        const spec = edit.figure;
+        need(spec && ['hero', 'monster', 'summon', 'objective'].includes(spec.kind) && hexOk(spec.hex), 'Describe the figure and its hex.');
+        need(roomsAt(spec.hex).length && !occupant(s, spec.hex) && !blocking(s, spec.hex), 'Choose an empty floor hex.');
+        need(spec.kind !== 'hero', 'Characters join through the setup, not a GM edit.');
+        const id = spec.id ?? `${spec.kind[0]}${s.figures.length}`;
+        need(/^[\w-]{1,40}$/.test(id) && !fig(s, id), 'Choose a new figure ID.');
+        const classId = spec.classId ?? (spec.kind === 'monster' ? [...content.monsters.keys()][0] ?? 'monster' : id);
+        const standee = spec.kind === 'monster' ? s.figures.filter(f => f.kind === 'monster' && f.classId === classId).length + 1 : 0;
+        const elite = Boolean(spec.elite);
+        const statHp = spec.kind === 'monster' ? stats(s, classId, elite).health : 1;
+        const maxHp = spec.maxHp ?? spec.hp ?? statHp;
+        const owner = spec.kind === 'summon' ? spec.owner : undefined;
+        need(spec.kind !== 'summon' || heroOf(s, owner ?? ''), 'A summon needs an owning character.');
+        const name = spec.name ?? (spec.kind === 'monster' ? `${monsterName(classId)} ${standee}` : id);
+        const conditions = (spec.conditions ?? []).filter(c => conditionNames.includes(c));
+        s.figures.push({ id, kind: spec.kind, classId, name, hex: { q: spec.hex.q, r: spec.hex.r }, room: roomsAt(spec.hex).find(r => shown(s, r)) ?? roomsAt(spec.hex)[0],
+          hp: Math.min(maxHp, spec.hp ?? maxHp), maxHp, elite, standee, alive: true, conditions, expiring: [], shield: 0, retaliate: 0,
+          ...(owner ? { owner, summon: { attack: 0, move: 0, range: 0, flying: Boolean(spec.flying), notes: [] } } : {}),
+          ...(spec.look ? { look: spec.look } : {}), ...(spec.flying ? { flying: true } : {}) });
+        if (spec.kind === 'monster' && !s.monsterDecks[classId]) s.monsterDecks[classId] = { draw: shuffle(s, content.monsters.get(classId)?.deck ?? []), discard: [], current: null };
+        return `placed ${elite ? 'Elite ' : ''}${name} at ${at(spec.hex)} (${Math.min(maxHp, spec.hp ?? maxHp)} HP).`;
+      }
+      case 'remove': {
+        const f = figure(edit.figure);
+        need(f.alive, 'That figure is already off the board.');
+        f.alive = false; f.removed = true;
+        return `removed ${label(s, f.id)} from ${at(f.hex)}.`;
+      }
+      case 'teleport': {
+        const f = figure(edit.figure);
+        need(hexOk(edit.hex) && roomsAt(edit.hex).length, 'That hex is not floor.');
+        need(!blocking(s, edit.hex), 'An obstacle fills that hex.');
+        const other = occupant(s, edit.hex);
+        need(!other || other.id === f.id, 'Another figure is there.');
+        const from = f.hex;
+        f.hex = { q: edit.hex.q, r: edit.hex.r };
+        f.room = roomsAt(edit.hex).find(r => shown(s, r)) ?? roomsAt(edit.hex)[0];
+        return `placed ${label(s, f.id)} at ${at(edit.hex)} (was ${at(from)}).`;
+      }
+      case 'elite': {
+        const f = figure(edit.figure);
+        need(f.kind === 'monster', 'Only monsters are elite.');
+        f.elite = Boolean(edit.elite);
+        return `${f.name} is ${f.elite ? 'elite' : 'normal'}.`;
+      }
+      case 'initiative': {
+        need(content.monsters.has(edit.classId) || s.figures.some(f => f.kind === 'monster' && f.classId === edit.classId), 'Unknown monster group.');
+        need(edit.initiative === null || (Number.isInteger(edit.initiative) && edit.initiative >= 0 && edit.initiative <= 99), 'Initiative is 0 to 99.');
+        const rest = { ...(s.initiatives ?? {}) };
+        if (edit.initiative === null) delete rest[edit.classId]; else rest[edit.classId] = edit.initiative;
+        s.initiatives = rest;
+        for (const e of s.order) if (e.kind === 'monster' && e.classId === edit.classId && edit.initiative !== null) e.initiative = edit.initiative;
+        return `${monsterName(edit.classId)} initiative ${edit.initiative === null ? 'follows its ability card' : `is ${edit.initiative}`}.`;
+      }
+      case 'terrain': {
+        need(hexOk(edit.hex) && roomsAt(edit.hex).length, 'That hex is not floor.');
+        need(edit.terrain === null || ['obstacle', 'trap', 'hazardous', 'difficult'].includes(edit.terrain), 'Unknown terrain.');
+        const kinds = ['obstacle', 'trap', 'hazard', 'difficult'];
+        for (const p of s.props) if (!p.gone && kinds.includes(p.kind) && hexKey(p.hex) === hexKey(edit.hex)) p.gone = true;
+        const kind = edit.terrain === 'hazardous' ? 'hazard' : edit.terrain;
+        if (kind) {
+          need(kind !== 'obstacle' || !occupant(s, edit.hex), 'A figure stands there.');
+          s.props.push({ id: `t${s.props.length}`, kind, prefab: kind, hex: { ...edit.hex }, hexes: [{ ...edit.hex }], room: roomsAt(edit.hex)[0], rotation: 0, gone: false, open: false });
+        }
+        return `${at(edit.hex)} is ${edit.terrain ?? 'plain floor'}.`;
+      }
+      case 'door': {
+        need(hexOk(edit.hex), 'Choose a door.');
+        const door = s.props.find(p => p.kind === 'door' && hexKey(p.hex) === hexKey(edit.hex));
+        need(door, 'No door there.');
+        if (edit.open && !door!.open) return `opens the door at ${at(edit.hex)}.${openDoor(s, door!)}`;
+        door!.open = Boolean(edit.open);
+        return `the door at ${at(edit.hex)} is ${door!.open ? 'open' : 'closed'}.`;
+      }
+      case 'coins': {
+        need(hexOk(edit.hex) && roomsAt(edit.hex).length && Number.isInteger(edit.coins) && edit.coins >= 0 && edit.coins < 100, 'Choose a floor hex and a number of coins.');
+        for (const p of s.props) if (!p.gone && p.kind === 'loot' && hexKey(p.hex) === hexKey(edit.hex)) p.gone = true;
+        if (edit.coins) s.props.push({ id: `c${s.props.length}`, kind: 'loot', prefab: 'Coin', hex: { ...edit.hex }, hexes: [{ ...edit.hex }], room: roomsAt(edit.hex)[0], rotation: 0, gone: false, open: false, value: edit.coins });
+        return `${edit.coins} coin${edit.coins === 1 ? '' : 's'} at ${at(edit.hex)}.`;
+      }
+      case 'uses': {
+        const h = heroOf(s, edit.hero);
+        need(h && h.active.includes(edit.card) && Number.isInteger(edit.uses) && edit.uses >= 0, 'Choose an active card and its uses.');
+        h!.uses = { ...(h!.uses ?? {}), [edit.card]: edit.uses };
+        return `${content.cards.get(edit.card)?.name ?? edit.card} has ${edit.uses} use${edit.uses === 1 ? '' : 's'} left.`;
+      }
+      case 'counter': {
+        const c = (s.counters ?? []).find(x => x.id === edit.id);
+        need(c && Number.isInteger(edit.progress) && edit.progress >= 0, 'Choose an objective.');
+        s.counters = (s.counters ?? []).map(x => (x.id === edit.id ? { ...x, progress: edit.progress } : x));
+        return `${c!.label} ${edit.progress}/${c!.target}.`;
+      }
+      case 'round': {
+        need(Number.isInteger(edit.round) && edit.round >= 1 && edit.round < 100, 'Choose a round.');
+        s.round = edit.round;
+        return `round ${edit.round}.`;
+      }
+      case 'end-round':
+        return `ends round ${s.round}.${endRound(s)}`;
+      default:
+        throw Error('Unknown edit.');
+    }
+  }
+
+  // ---- monster turns run by the engine ----------------------------------------
+  /**
+   * One step of a monster group's turn, as the engine (src/engine/monster-turn.ts)
+   * or a seat chooses it. Moves and attacks go through the ordinary `move` and
+   * `attack` commands, so traps, modifier draws, shield, retaliate and conditions
+   * resolve as they do by hand; the turn's progress lives in `monsterTurn`.
+   */
+  function monsterStep(s: PlayState, seat: number, step: MonsterStep, need: (ok: unknown, message: string) => void): PlayState {
+    const entry = current(s);
+    need(entry?.kind === 'monster' && !s.result, 'It is not a monster group\'s turn.');
+    const classId = (entry as { classId: string }).classId;
+    need(step.kind === 'pick' || seat === 0, 'The host runs the monsters; other seats can pick where the rules leave a choice.');
+    let mt = s.monsterTurn?.classId === classId && s.monsterTurn.round === s.round ? s.monsterTurn : undefined;
+    const name = (id: string) => label(s, id);
+    const fresh = (): MonsterTurn => ({ classId, round: s.round, done: [] });
+    const clear = (t: MonsterTurn) => { delete t.figure; delete t.call; delete t.plan; delete t.candidates; delete t.focusPick; delete t.moved; delete t.healed; delete t.attacked; delete t.queue; delete t.afterQueued; delete t.replan; delete t.choice; };
+    /** The figure is finished when nothing is left to walk, attack or run from its card, or it has died. */
+    const settle = (st: PlayState, t: MonsterTurn): string => {
+      const f = fig(st, t.figure!);
+      if (t.replan && f?.alive) return '';
+      const one = chosenOption(t);
+      if (!one) return '';
+      const todo = (Boolean(t.call?.heal) && !t.healed) || (!t.moved && one.path.length > 1) || one.attacks.some(id => !(t.attacked ?? []).includes(id) && fig(st, id)?.alive) || Boolean(t.queue?.length);
+      if (f?.alive && todo) return '';
+      // The card's effects after the move and attack come last.
+      if (f?.alive && !t.afterQueued) {
+        t.afterQueued = true;
+        const after = t.call?.extras?.after ?? [];
+        if (after.length) { t.queue = [...(t.queue ?? []), ...structuredClone(after)]; return ''; }
+      }
+      const text = f?.alive ? ` ${label(st, t.figure!)} is done.` : '';
+      t.done.push(t.figure!);
+      clear(t);
+      return text;
+    };
+    const sayPlan = (t: MonsterTurn): string => {
+      const pending = pendingOf(t, name);
+      const one = chosenOption(t);
+      let text = '';
+      if (t.plan!.focus) text += ` Focus: ${(t.focusPick ? [t.focusPick] : t.plan!.focus.ids).map(name).join(' or ')}${t.plan!.focus.tie && !t.focusPick ? ' (tied)' : ''}.`;
+      else text += ' No enemy to focus on.';
+      if (pending) return `${text} The table chooses ${pending.kind === 'focus' ? 'the focus' : pending.kind === 'destination' ? 'where it moves' : 'its targets'}: ${pending.options.map(o => o.label).join('; ')}.`;
+      if (!one) return text;
+      const f = fig(s, t.figure!)!;
+      if (t.call!.heal) text += ` Will heal ${t.call!.heal} first.`;
+      if (one.path.length > 1) text += ` Will move ${one.path.length - 1} hex${one.path.length === 2 ? '' : 'es'} to (${one.destination.q}, ${one.destination.r})${one.traps ? `, crossing ${one.traps} trap${one.traps === 1 ? '' : 's'}` : ''}.`;
+      else if (t.call!.move && f) text += ' Stays put.';
+      if (one.attacks.length) text += ` Will attack ${one.attacks.map(name).join(' and ')}.`;
+      else if (t.call!.attack) text += one.path.length > 1 ? ' Cannot attack this turn.' : ' Has nothing to attack.';
+      return text;
+    };
+
+    /** Applies one card effect as the driver worked it out, takes it off the figure's queue and settles the figure. */
+    const runDirect = (st: PlayState, t: MonsterTurn, out: Direct | { do: 'pick' }, prefix: string): PlayState => {
+      need(out.do !== 'pick', 'A choice is not an effect.');
+      const d = out as Direct;
+      const extra = t.queue![0];
+      const actor = fig(st, t.figure!)!;
+      const who = (id: string) => { const f = fig(st, id); need(f && f.alive, 'That figure is gone.'); return f!; };
+      let text = prefix;
+      let next = st;
+      let radial = false;
+      switch (d.do) {
+        case 'skip': text += ` ${label(st, actor.id)}: ${d.why}.`; break;
+        case 'heal':
+          need(extra.kind === 'heal' && d.amount === extra.amount && d.targets.length > 0, 'That is not the heal on the card.');
+          text += ` ${label(st, actor.id)} heals an ally.`;
+          for (const id of d.targets) text += heal(st, who(id), d.amount);
+          break;
+        case 'condition':
+          need(extra.kind === 'condition' && d.condition === extra.condition && d.targets.length > 0, 'That is not the condition on the card.');
+          for (const id of d.targets) {
+            const f = who(id);
+            if (d.condition === 'curse' || d.condition === 'bless') text += addModifierCard(st, f, d.condition);
+            else if ((conditionNames as readonly string[]).includes(d.condition)) text += inflict(st, f, d.condition as Condition, f.kind === 'monster' ? [] : (figureStats(st, f)?.immunities ?? []).map(i => i.toLowerCase()));
+          }
+          break;
+        case 'defence':
+          need(extra.kind === 'defence' && d.targets.length > 0, 'That is not the bonus on the card.');
+          for (const id of d.targets) { const f = who(id); f.shield += d.shield; f.retaliate += d.retaliate; text += ` ${label(st, f.id)} gains ${[d.shield ? `shield ${d.shield}` : '', d.retaliate ? `retaliate ${d.retaliate}` : ''].filter(Boolean).join(' and ')} this round.`; }
+          break;
+        case 'force': {
+          const fe = extra as Extract<Extra, { kind: 'force' }>;
+          need(fe.kind === 'force' && fe.how === d.how && d.amount === fe.amount && (!fe.target || fe.target === d.target), 'That is not the forced movement on the card.');
+          radial = !fe.target;
+          const end = d.path.at(-1)!;
+          next = act(st, 0, { type: 'move', figure: d.target, hex: end, forced: d.how, by: actor.id, amount: d.amount, path: d.path });
+          text = `${prefix}${next.event}`;
+          break;
+        }
+        case 'summon': {
+          need(extra.kind === 'summon' && extra.classId === d.classId && extra.elite === d.elite, 'That is not the summon on the card.');
+          text += summonMonster(st, t, actor, d.classId, d.elite, d.hex);
+          break;
+        }
+      }
+      const t2 = next.monsterTurn!;
+      if (d.do === 'force' && radial) { const q = t2.queue![0] as Extra & { kind: 'force' }; q.done = [...(q.done ?? []), d.target]; }
+      else t2.queue!.shift();
+      if (d.do !== 'skip') t2.acted = true;
+      next.event = text.trim();
+      next.event += settle(next, t2);
+      return next;
+    };
+    /** A monster summoned by another: a new standee next to the summoner. It does not act in the group's turn that summoned it. */
+    const summonMonster = (st: PlayState, t: MonsterTurn, summoner: Figure, classId: string, elite: boolean, hex: Hex): string => {
+      need(content.monsters.has(classId) && roomsAt(hex).some(r => shown(st, r)) && !occupant(st, hex) && !blocking(st, hex) && distance(summoner.hex, hex) === 1, 'Summon next to the summoner, into an empty hex.');
+      const limit = content.monsters.get(classId)?.standeeLimit ?? 10;
+      const used = new Set(st.figures.filter(f => f.alive && f.kind === 'monster' && f.classId === classId).map(f => f.standee));
+      let n = 1; while (used.has(n) && n <= limit) n++;
+      if (n > limit) return ` ${monsterName(classId)} has no standee left to summon.`;
+      const hp = stats(st, classId, elite, 0).health;
+      const id = nextMonsterId(st);
+      st.figures.push({ id, kind: 'monster', classId, name: `${monsterName(classId)} ${n}`, hex: { q: hex.q, r: hex.r }, room: roomsAt(hex).find(r => shown(st, r))!,
+        hp, maxHp: hp, elite, standee: n, alive: true, conditions: [], expiring: [], shield: 0, retaliate: 0 });
+      let text = ` ${label(st, summoner.id)} summons ${elite ? 'an elite ' : ''}${monsterName(classId)} ${n} at (${hex.q}, ${hex.r}) (${hp} HP).`;
+      if (!st.monsterDecks[classId]) st.monsterDecks[classId] = { draw: shuffle(st, content.monsters.get(classId)?.deck ?? []), discard: [], current: null };
+      // A summoned monster does not act the turn it appears. A group with no turn yet this round joins it by its card, as one revealed behind a door does.
+      if (classId === t.classId) t.done.push(id);
+      else if (st.phase === 'turns' && !st.order.some(e => e.kind === 'monster' && e.classId === classId)) {
+        const card = drawMonsterCard(st, classId);
+        const initiative = card === null ? 99 : st.initiatives?.[classId] ?? content.monsterCards.get(card)?.initiative ?? 99;
+        const now = st.order[st.turn]?.initiative ?? 0;
+        if (card !== null && initiative > now) {
+          const at = st.order.findIndex((e, i) => i > st.turn && (e.initiative > initiative || (e.initiative === initiative && e.kind === 'monster')));
+          st.order.splice(at < 0 ? st.order.length : at, 0, { kind: 'monster', classId, initiative });
+          text += ` ${monsterName(classId)} acts at ${initiative} this round.`;
+        } else text += ` ${monsterName(classId)} drew ${initiative} and waits for next round.`;
+      }
+      return text;
+    };
+
+    switch (step.kind) {
+      case 'plan': {
+        const again = Boolean(mt?.figure && mt.replan && step.figure === mt.figure);
+        need(again || (!mt?.figure && !mt?.manual), 'A figure is already acting.');
+        const f = fig(s, step.figure);
+        need(f && f.alive && f.kind === 'monster' && f.classId === classId && !(mt?.done ?? []).includes(f.id), 'That monster cannot act now.');
+        need(step.plan?.figure === f!.id && Array.isArray(step.plan.options) && step.plan.options.length > 0, 'The plan does not match the figure.');
+        mt = mt ?? fresh();
+        mt.figure = f!.id; mt.call = step.call; mt.plan = step.plan; mt.candidates = step.plan.options.map((_, i) => i);
+        mt.moved = false; mt.attacked = []; delete mt.focusPick;
+        s.monsterTurn = mt; delete s.monsterHold;
+        if (again) {
+          delete mt.replan;
+          s.event = `${label(s, f!.id)} plans again.${sayPlan(mt)}`;
+          s.event += settle(s, mt);
+          return s;
+        }
+        // The group's elements are consumed when its first figure with something to do begins; every figure benefits.
+        let consumedText = '';
+        for (const el of step.call.consume ?? []) {
+          if (!(el in s.elements) || s.elements[el as Element] <= 0 || (mt.consumed ?? []).includes(el)) continue;
+          s.elements[el as Element] = 0; (mt.consumed ??= []).push(el);
+          consumedText += ` ${monsterName(classId)} consumes ${el}.`;
+        }
+        const before = structuredClone(step.call.extras?.before ?? []);
+        mt.queue = before; mt.afterQueued = false;
+        // A push or a summon changes the board before the figure moves: plan again afterwards, and ask nothing until then.
+        if (before.some(x => x.kind === 'force' || x.kind === 'summon')) mt.replan = true;
+        s.event = `${label(s, f!.id)} acts${step.call.text ? ` (${step.call.text})` : ''}.${consumedText}${sayPlan(mt)}`;
+        s.event += settle(s, mt);
+        return s;
+      }
+      case 'pick': {
+        const pending = pendingOf(mt, name);
+        need(mt && pending, 'There is nothing to choose.');
+        const option = pending!.options.find(o => o.value === step.value);
+        need(pending!.kind === step.choice && option, 'That is not one of the choices.');
+        if (step.choice === 'effect') {
+          const chosen = mt!.choice!.options.find(o => o.value === step.value)!;
+          const what = mt!.choice!.what;
+          delete mt!.choice;
+          const next = runDirect(s, mt!, chosen.then, `Seat ${seat + 1} chooses ${what}: ${option!.label}.`);
+          return next;
+        }
+        const next = narrow(mt!, step.choice, step.value)!;
+        mt!.candidates = next.candidates;
+        if (next.focusPick) mt!.focusPick = next.focusPick;
+        s.event = `Seat ${seat + 1} chooses ${step.choice === 'focus' ? `${name(step.value)} as ${label(s, mt!.figure!)}'s focus` : step.choice === 'destination' ? `where ${label(s, mt!.figure!)} moves: ${option!.label}` : `${label(s, mt!.figure!)}'s targets: ${option!.label}`}.`;
+        s.event += sayPlan(mt!).replace(/^ Focus:[^.]*\./, '');
+        s.event += settle(s, mt!);
+        return s;
+      }
+      case 'extra': {
+        need(mt?.figure && mt.queue?.length && !mt.choice, 'There is no card effect to run.');
+        const out = step.outcome;
+        need(out && typeof out === 'object' && typeof out.do === 'string', 'Say what the effect comes to.');
+        if (out.do === 'pick') {
+          need(Array.isArray(out.options) && out.options.length > 1, 'A choice needs options.');
+          mt!.choice = { what: out.what, extra: mt!.queue![0].kind, options: out.options };
+          s.event = `${label(s, mt!.figure!)}: the table chooses ${out.what}: ${out.options.map(o => o.label).join('; ')}.`;
+          return s;
+        }
+        return runDirect(s, mt!, out, '');
+      }
+      case 'heal': {
+        need(mt?.figure && mt.call?.heal && !pendingOf(mt, name) && !mt.healed, 'There is no heal to play.');
+        const f = fig(s, mt!.figure!)!;
+        need(f.alive, 'The figure is gone.');
+        s.event = heal(s, f, mt!.call!.heal!).trim();
+        mt!.healed = true; mt!.acted = true;
+        s.event += settle(s, mt!);
+        return s;
+      }
+      case 'move': {
+        need(mt?.figure && mt.call && !pendingOf(mt, name) && !mt.moved, 'There is no move to make.');
+        const one = chosenOption(mt!)!;
+        need(one.path.length > 1, 'This plan has no move.');
+        const f = fig(s, mt!.figure!)!;
+        const springs = mt!.call!.flying ? [] : mt!.call!.mode === 'walk' ? one.path.slice(1) : [one.destination];
+        const next = act(s, 0, { type: 'move', figure: f.id, hex: one.destination, route: one.path, springs });
+        const t = next.monsterTurn!;
+        t.moved = true; t.acted = true;
+        next.event += settle(next, t);
+        return next;
+      }
+      case 'attack': {
+        need(mt?.figure && mt.call?.attack && !pendingOf(mt, name), 'There is no attack to make.');
+        const one = chosenOption(mt!)!;
+        need(one.attacks.includes(step.target) && !(mt!.attacked ?? []).includes(step.target), 'That is not a target of this plan.');
+        const a = fig(s, mt!.figure!)!; const target = fig(s, step.target);
+        need(a.alive && target?.alive, 'The attacker or the target is gone.');
+        const atk = mt!.call!.attack!;
+        const rangedAdjacent = atk.range > 0 && distance(a.hex, target!.hex) === 1;
+        const strong = a.conditions.includes('strengthen');
+        const weak = a.conditions.includes('muddle') || rangedAdjacent;
+        const mode = strong && weak ? 'normal' : strong ? 'advantage' : weak ? 'disadvantage' : undefined;
+        const conditions = atk.conditions.filter(c => (conditionNames as readonly string[]).includes(c)) as Condition[];
+        const next = act(s, 0, { type: 'attack', attacker: a.id, target: target!.id, value: atk.value, pierce: atk.pierce, conditions, curse: atk.curse, ...(mode ? { mode } : {}) });
+        const t = next.monsterTurn!;
+        (t.attacked ??= []).push(target!.id);
+        t.acted = true;
+        // Forced movement on the card's attack happens to each target it hit, before the next attack.
+        const hit = fig(next, target!.id);
+        if (hit?.alive && fig(next, a.id)?.alive) {
+          const forces: Extra[] = [...(atk.push ? [{ kind: 'force' as const, how: 'push' as const, amount: atk.push, target: hit.id }] : []), ...(atk.pull ? [{ kind: 'force' as const, how: 'pull' as const, amount: atk.pull, target: hit.id }] : [])];
+          if (forces.length) t.queue = [...forces, ...(t.queue ?? [])];
+        }
+        next.event += settle(next, t);
+        return next;
+      }
+      case 'manual': {
+        need(!mt?.figure && !mt?.manual, 'A figure is already acting.');
+        need(Array.isArray(step.lines) && step.lines.length > 0, 'Say what is left to do by hand.');
+        mt = mt ?? fresh();
+        mt.manual = step.lines.slice(0, 20);
+        s.monsterTurn = mt; delete s.monsterHold;
+        s.event = `${monsterName(classId)}: resolve by hand: ${mt.manual.join('; ')}. Play the figures with the controls, then end the turn.`;
+        return s;
+      }
+      case 'resume':
+        need(s.monsterHold, 'The monsters are not on hold.');
+        delete s.monsterHold;
+        s.event = `Seat ${seat + 1} resumes the monsters.`;
+        return s;
+      default:
+        throw Error('Unknown monster step.');
+    }
+  }
+
+  // ---- character turns: the half being played, one action at a time (src/engine/hero-turn.ts) ----
+  const ownerOf = (s: PlayState, id: string) => heroOf(s, id) ?? heroOf(s, fig(s, id)?.owner ?? '');
+  const immunities = (s: PlayState, t: Figure) => (figureStats(s, t)?.immunities ?? []).map(i => i.toLowerCase());
+  const basicActs = (half: Half): HeroAct[] => (half === 'top'
+    ? [{ kind: 'attack', value: 2, range: 0, targets: 1, pierce: 0, conditions: [], curse: false, push: 0, pull: 0, xpEach: 0, self: [], melee: true }]
+    : [{ kind: 'move', value: 2, mode: 'walk' }]);
+
+  /** Starts the played half: reads its actions and applies the ones that need nobody's pick. */
+  function startHero(s: PlayState, h: Hero, card: number | 'basic', half: Half): string {
+    const raw = card === 'basic' ? null : content.cards.get(card)?.[half];
+    const read = raw ? readHalf(raw) : null;
+    const acts: HeroAct[] = read ? structuredClone(read.acts) : basicActs(half);
+    const stickers = card === 'basic' ? [] : h.member.enhancements?.filter(e => e.card === card && e.half === half) ?? [];
+    if (stickers.length) acts.push({ kind: 'manual', what: 'enhancement', text: `Enhancements on this half: ${stickers.map(e => e.sticker.replace(':', ' ')).join(', ')}. Apply them by hand.` });
+    const source = card === 'basic' ? (half === 'top' ? 'basic Attack 2' : 'basic Move 2') : `${half} of ${content.cards.get(card)?.name}`;
+    const ht: HeroTurn = {
+      hero: h.id, card, half, source, acts, done: acts.map(() => 'todo'), at: 0, consumes: structuredClone(read?.consumes ?? []), paid: [],
+      infuse: read?.infuse ?? [], lost: read?.lost ?? false, active: read?.active ?? null, slots: read?.slots ?? [], trail: [], forces: [],
+    };
+    s.heroTurn = ht;
+    if (ht.active === 'Persistent' && ht.slots.length && card !== 'basic') h.uses = { ...(h.uses ?? {}), [card]: ht.slots.length };
+    return heroAdvance(s, ht);
+  }
+
+  /** Applies an action to the figures it names (heal, shield and retaliate, a condition, loot, a pull or push to queue). */
+  function heroEffect(s: PlayState, ht: HeroTurn, a: HeroAct, ids: string[]): string {
+    const h = ownerOf(s, ht.hero)!;
+    let text = '';
+    for (const id of ids) {
+      const t = fig(s, id);
+      if (!t || !t.alive) continue;
+      switch (a.kind) {
+        case 'heal': text += heal(s, t, a.value); break;
+        case 'defence': {
+          if (id === ht.hero && ht.active === 'Persistent' && typeof ht.card === 'number') {
+            const was = h.bonuses?.[ht.card] ?? { shield: 0, retaliate: 0 };
+            h.bonuses = { ...(h.bonuses ?? {}), [ht.card]: { shield: was.shield + a.shield, retaliate: was.retaliate + a.retaliate } };
+            text += ` ${t.name} gains ${[a.shield ? `shield ${a.shield}` : '', a.retaliate ? `retaliate ${a.retaliate}` : ''].filter(Boolean).join(' and ')} while the card is active.`;
+          } else {
+            t.shield += a.shield; t.retaliate += a.retaliate;
+            text += ` ${label(s, t.id)} gains ${[a.shield ? `shield ${a.shield}` : '', a.retaliate ? `retaliate ${a.retaliate}` : ''].filter(Boolean).join(' and ')} this round.`;
+          }
+          break;
+        }
+        case 'condition': {
+          if (a.condition === 'bless' || a.condition === 'curse') text += addModifierCard(s, t, a.condition);
+          else if ((conditionNames as readonly string[]).includes(a.condition)) text += inflict(s, t, a.condition as Condition, immunities(s, t));
+          else text += ` ${label(s, t.id)} gains ${a.condition}: apply it by hand.`;
+          break;
+        }
+        default: break;
+      }
+    }
+    if (a.kind === 'loot') { h.loot = Math.max(h.loot ?? 0, a.range); text += ` Loot ${a.range} at the end of the turn.`; }
+    return text;
+  }
+
+  /** Moves on past every action that needs no pick, then closes the half when nothing is left. */
+  function heroAdvance(s: PlayState, ht: HeroTurn): string {
+    let text = '';
+    for (let guard = 0; guard < 60; guard++) {
+      if (ht.forces.length) {
+        const c = choiceFor(content, s, ht);
+        if (c?.kind === 'force' && !c.hexes.length) {
+          const f = ht.forces.shift()!;
+          text += ` ${label(s, f.target)} cannot be ${f.how === 'push' ? 'pushed' : 'pulled'} any farther.`;
+          continue;
+        }
+        break;
+      }
+      const i = ht.done.indexOf('todo');
+      ht.at = i < 0 ? ht.acts.length : i;
+      if (i < 0) break;
+      const a = ht.acts[i];
+      if (!isAuto(a)) break;
+      text += heroEffect(s, ht, a, [ht.hero]);
+      ht.done[i] = 'done';
+    }
+    if (ht.done.every(d => d !== 'todo') && !ht.forces.length) {
+      const h = ownerOf(s, ht.hero)!;
+      if (ht.hero === h.id) for (const e of ht.infuse) if ((elementNames as readonly string[]).includes(e)) h.infuse = [...(h.infuse ?? []), e as Element];
+      if (ht.infuse.length && ht.hero === h.id) text += ` Infuses ${ht.infuse.join(' and ')} at the end of the turn.`;
+      text += ` ${ht.source} is resolved.`;
+      s.heroTurn = null;
+    }
+    return text;
+  }
+
+  /** Folds a paid consume's bonus into the action it improves, or adds the action it brings. */
+  function heroMerge(s: PlayState, ht: HeroTurn, idx: number, b: Bonus): string {
+    const h = ownerOf(s, ht.hero)!;
+    let text = '';
+    const add = (a: HeroAct) => { ht.acts.push(a); ht.done.push('todo'); };
+    const a = ht.acts[idx];
+    if (a?.kind === 'attack') {
+      a.value += b.attack; a.pierce += b.pierce; a.push += b.push; a.pull += b.pull;
+      if (b.range && !a.melee) a.range += b.range;
+      if (b.target && a.targets !== 'all') a.targets += b.target;
+    } else if (a?.kind === 'move') a.value += b.move;
+    else if (a?.kind === 'heal') a.value += b.heal;
+    else if (a?.kind === 'defence') a.shield += b.shield;
+    const attack = a?.kind === 'attack' ? a : null;
+    if (!attack && (b.attack || b.pierce || b.push || b.pull || b.range || b.target)) add({ kind: 'manual', what: 'consume', text: 'The consumed element improves an action this half does not have: apply it by hand.' });
+    if (!a || a.kind !== 'move') if (b.move) add({ kind: 'move', value: b.move, mode: 'walk' });
+    if (a?.kind !== 'heal' && b.heal) add({ kind: 'heal', value: b.heal, range: 0, targets: 1, self: true, ally: false });
+    if (a?.kind !== 'defence' && b.shield) add({ kind: 'defence', shield: b.shield, retaliate: 0, range: 0, targets: 1, self: true, ally: false });
+    for (const c of b.conditions) {
+      if (isPositive(c)) add({ kind: 'condition', condition: c, range: 0, targets: 1, self: true, ally: false, enemy: false });
+      else if (attack && c === 'curse') attack.curse = true;
+      else if (attack) attack.conditions.push(c);
+      else add({ kind: 'condition', condition: c, range: Math.max(1, (ht.acts.find(x => x.kind === 'attack') as { range?: number } | undefined)?.range ?? 1), targets: 1, self: false, ally: false, enemy: true });
+    }
+    if (b.xp) { h.xp += b.xp; text += ` +${b.xp} XP.`; }
+    return text;
+  }
+
+  function heroStep(s: PlayState, seat: number, step: HeroStep, need: (ok: unknown, message: string) => void): PlayState {
+    if (step.kind === 'bonus') return heroBonus(s, seat, step.card, need);
+    const ht = s.heroTurn;
+    need(ht, 'No card half is being played.');
+    const owner = ownerOf(s, ht!.hero)!;
+    need(owner.seat === seat || seat === 0, 'It is not your turn.');
+    const f = fig(s, ht!.hero)!;
+    need(f.alive, 'That character is down.');
+    const idx = ht!.done.indexOf('todo');
+    const a = ht!.acts[idx];
+    let cur = s;
+    let text = '';
+    const run = (action: Action) => { cur = act(cur, seat, action); text += ` ${cur.event ?? ''}`; };
+    const board = () => boardOf(content, cur);
+    const finish = (how: 'done' | 'skipped') => { const t = cur.heroTurn!; t.done[idx] = how; t.left = undefined; };
+    switch (step.kind) {
+      case 'pay': {
+        const opt = ht!.consumes[step.option];
+        need(opt && !ht!.paid.includes(step.option), 'That consume is not on offer.');
+        const at = opt.at < 0 || ht!.done[opt.at] !== 'todo' ? idx : opt.at;
+        need(at >= 0 && ht!.done[at] === 'todo', 'Every action this consume could improve is already resolved.');
+        const ready = payable(s, opt);
+        const el = step.element ?? (ready.length === 1 ? ready[0] : undefined);
+        need(el && ready.includes(el), ready.length ? 'Choose which element to consume.' : 'No element is ready for that.');
+        s.elements[el!] = 0;
+        ht!.paid.push(step.option);
+        text = ` ${owner.member.name} consumes ${el}.${heroMerge(s, ht!, at, opt.bonus)}`;
+        break;
+      }
+      case 'skip': {
+        need(a || ht!.forces.length, 'Nothing is left to skip.');
+        if (ht!.forces.length) { const fo = ht!.forces.shift()!; text = ` ${label(s, fo.target)} is not ${fo.how === 'push' ? 'pushed' : 'pulled'}.${ruling(seat, step.reason)}`; break; }
+        const ch = choiceFor(content, s, ht!);
+        const none = !ch || (ch.kind === 'move' && !ch.hexes.length) || (ch.kind === 'attack' && !ch.area && !ch.targets.length) || (ch.kind === 'attack' && ch.area && !ch.area.anchors.length)
+          || (ch.kind === 'targets' && !ch.targets.length) || (ch.kind === 'summon' && !ch.hexes.length);
+        text = ` ${owner.member.name} skips ${describeAct(a!)}${none ? ' (nothing legal)' : ''}.${none && !step.reason ? '' : ruling(seat, step.reason)}`;
+        ht!.done[idx] = 'skipped'; ht!.left = undefined;
+        break;
+      }
+      case 'done': {
+        need(a, 'Nothing is left to resolve.');
+        const byHand = a!.kind === 'manual' || choiceFor(content, s, ht!)?.kind === 'manual';
+        need(byHand || ht!.left !== undefined, 'Pick from the options, or skip it.');
+        text = ` ${owner.member.name} ${byHand ? `resolves by hand: ${describeAct(a!)}` : 'stops moving'}.${byHand ? ruling(seat, step.reason) : ''}`;
+        ht!.done[idx] = 'done'; ht!.left = undefined;
+        break;
+      }
+      case 'move': {
+        need(a?.kind === 'move' && !ht!.forces.length, 'There is no move to make now.');
+        const c = choiceFor(content, s, ht!) as Extract<Choice, { kind: 'move' }>;
+        const opt = c.hexes.find(x => hexKey(x.hex) === hexKey(step.hex));
+        need(opt, 'That hex is out of reach.');
+        const trap = (h: Hex) => s.props.some(p => !p.gone && p.kind === 'trap' && hexKey(p.hex) === hexKey(h));
+        const springs = c.mode === 'fly' ? [] : c.mode === 'walk' ? opt!.path.slice(1).filter(trap) : trap(opt!.hex) ? [opt!.hex] : [];
+        const door = s.props.find(p => p.kind === 'door' && !p.open && hexKey(p.hex) === hexKey(step.hex));
+        run({ type: 'move', figure: ht!.hero, hex: opt!.hex, route: opt!.path, springs });
+        if (!cur.heroTurn) break;
+        cur.heroTurn.trail = opt!.path.slice(1);
+        const left = c.value - opt!.cost;
+        if (door && left > 0 && fig(cur, ht!.hero)?.alive) { cur.heroTurn.left = left; text += ` ${left} move point${left === 1 ? '' : 's'} left.`; } else finish('done');
+        break;
+      }
+      case 'attack': {
+        need(a?.kind === 'attack' && !ht!.forces.length, 'There is no attack to make now.');
+        const c = choiceFor(content, s, ht!) as Extract<Choice, { kind: 'attack' }>;
+        let targets: string[];
+        if (c.area) {
+          need(step.anchor && Number.isInteger(step.orient), 'Place the area first.');
+          const anchor = c.area.melee ? fig(s, ht!.hero)!.hex : step.anchor!;
+          need(areaLegal(c.area, anchor, step.orient!), 'That placement cannot reach a target.');
+          targets = areaTargets(board(), ht!.hero, placeArea({ hexes: c.area.pattern, melee: c.area.melee }, fig(s, ht!.hero)!.hex, anchor, step.orient!));
+        } else if (c.every) targets = c.targets;
+        else {
+          targets = [...new Set(step.targets ?? [])];
+          need(targets.length >= 1 && (c.count === 'all' || targets.length <= c.count), `Choose ${c.count === 'all' ? 'a target' : `1 to ${c.count} targets`}.`);
+          need(targets.every(t => c.targets.includes(t)), 'One of those targets is out of range or out of sight.');
+        }
+        need(targets.length, 'There is nobody to attack there.');
+        const me = fig(s, ht!.hero)!;
+        const strong = me.conditions.includes('strengthen') ? 1 : 0;
+        const weak = me.conditions.includes('muddle') || c.disadvantage ? 1 : 0;
+        const mode = strong && weak ? 'normal' : strong ? 'advantage' : weak ? 'disadvantage' : 'normal';
+        for (const id of targets) {
+          if (cur.result || !fig(cur, ht!.hero)?.alive) break;
+          if (!fig(cur, id)?.alive) continue;
+          const af = a as Extract<HeroAct, { kind: 'attack' }>;
+          run({ type: 'attack', attacker: ht!.hero, target: id, value: af.value, pierce: af.pierce, conditions: af.conditions.filter(x => (conditionNames as readonly string[]).includes(x)) as Condition[], mode, curse: af.curse });
+          const t = fig(cur, id);
+          const nulled = cur.lastDraw?.chosen.includes('null');
+          if (af.xpEach) { ownerOf(cur, ht!.hero)!.xp += af.xpEach; }
+          if (t?.alive && !nulled) {
+            if (af.push) cur.heroTurn!.forces.push({ target: id, how: 'push', amount: af.push });
+            if (af.pull) cur.heroTurn!.forces.push({ target: id, how: 'pull', amount: af.pull });
+          }
+        }
+        if (!cur.heroTurn) break;
+        const af = a as Extract<HeroAct, { kind: 'attack' }>;
+        if (af.xpEach) text += ` +${af.xpEach} XP for each target.`;
+        for (const cond of af.self) if (fig(cur, ht!.hero)?.alive) text += heroEffect(cur, cur.heroTurn, { kind: 'condition', condition: cond, range: 0, targets: 1, self: true, ally: false, enemy: false }, [ht!.hero]);
+        finish('done');
+        break;
+      }
+      case 'targets': {
+        need(a && ['heal', 'defence', 'condition', 'force'].includes(a.kind) && !ht!.forces.length, 'There is no action that names targets now.');
+        const c = choiceFor(content, s, ht!) as Extract<Choice, { kind: 'targets' }>;
+        const picked = c.count === 'all' ? c.targets : [...new Set(step.targets)];
+        need(picked.length >= 1 && (c.count === 'all' || picked.length <= c.count), `Choose ${c.count === 'all' ? 'the targets' : `1 to ${c.count} targets`}.`);
+        need(picked.every(t => c.targets.includes(t)), 'One of those is out of range or out of sight.');
+        if (a!.kind === 'force') {
+          const fa = a as Extract<HeroAct, { kind: 'force' }>;
+          for (const t of picked) ht!.forces.push({ target: t, how: fa.how, amount: fa.amount });
+          text = ` ${owner.member.name} ${fa.how === 'push' ? 'pushes' : 'pulls'} ${picked.map(t => label(s, t)).join(' and ')}.`;
+        } else text = heroEffect(s, ht!, a!, picked);
+        ht!.done[idx] = 'done';
+        break;
+      }
+      case 'force': {
+        need(ht!.forces.length, 'Nothing is waiting to be pushed or pulled.');
+        const c = choiceFor(content, s, ht!) as Extract<Choice, { kind: 'force' }>;
+        const opt = c.hexes.find(x => hexKey(x.hex) === hexKey(step.hex));
+        need(opt, 'That is not a legal end for the push or pull.');
+        const fo = ht!.forces[0];
+        const forceHero = fig(s, ht!.hero)!;
+        run({ type: 'move', figure: fo.target, hex: opt!.hex, forced: fo.how, path: opt!.path, by: forceHero.id, amount: fo.amount });
+        if (cur.heroTurn) cur.heroTurn.forces.shift();
+        break;
+      }
+      case 'summon': {
+        need(a?.kind === 'summon' && !ht!.forces.length, 'There is nothing to summon now.');
+        const c = choiceFor(content, s, ht!);
+        need(c?.kind === 'summon', 'Place this summon by hand.');
+        need((c as Extract<Choice, { kind: 'summon' }>).hexes.some(x => hexKey(x) === hexKey(step.hex)), 'Summon into an empty hex next to the character.');
+        const sa = a as Extract<HeroAct, { kind: 'summon' }>;
+        const def = summonDef(content, owner.member.classId, sa);
+        if (def) run({ type: 'summon', owner: owner.id, summon: def.id, hex: step.hex });
+        else run({ type: 'gm', edit: { kind: 'place', figure: { kind: 'summon', name: sa.name, hex: step.hex, hp: sa.hp, maxHp: sa.hp, owner: owner.id, ...(sa.look ? { look: sa.look } : {}) } } });
+        if (cur.heroTurn) {
+          const made = cur.figures.filter(x => x.kind === 'summon' && x.owner === owner.id).at(-1);
+          const o = ownerOf(cur, ht!.hero)!;
+          if (made && !def && sa.stats) made.summon = { attack: sa.stats.attack, move: sa.stats.move, range: sa.stats.range, flying: false, notes: [] };
+          if (made) o.acted = [...(o.acted ?? []), made.id];
+          finish('done');
+        }
+        break;
+      }
+      default: throw Error('Unknown step.');
+    }
+    cur.event = text.trim();
+    const t = cur.heroTurn;
+    const heroFig = fig(cur, ht!.hero);
+    if (t && (!heroFig?.alive || ownerOf(cur, ht!.hero)?.exhausted)) { cur.heroTurn = null; cur.event += ` ${owner.member.name}'s ${t.source} ends here.`; }
+    else if (t) cur.event += heroAdvance(cur, t);
+    cur.event += checkResult(cur);
+    return cur;
+  }
+
+  /** Spends a use of a persistent bonus in play: its slot's XP, and the card is lost when the last use goes. */
+  function heroBonus(s: PlayState, seat: number, card: number, need: (ok: unknown, message: string) => void): PlayState {
+    const h = s.heroes.find(x => x.active.includes(card) && (x.seat === seat || seat === 0));
+    need(h && (h.uses?.[card] ?? 0) > 0, 'That bonus has no uses left.');
+    const half = h!.activeHalves?.[card] ?? 'top';
+    const slots = readHalf(content.cards.get(card)![half]).slots;
+    const left = h!.uses![card] - 1;
+    h!.uses![card] = left;
+    const xp = slots[slots.length - 1 - left] ?? 0;
+    h!.xp += xp;
+    s.event = `${h!.member.name} uses ${content.cards.get(card)?.name} (${left} use${left === 1 ? '' : 's'} left${xp ? `, +${xp} XP` : ''}).`;
+    if (left === 0) {
+      h!.active = h!.active.filter(c => c !== card); h!.lost.push(card);
+      delete h!.persistent?.[card]; if (h!.bonuses) delete h!.bonuses[card];
+      s.event += ` The card is lost.`;
+    }
+    return s;
+  }
+
   function act(state: PlayState, seat: number, action: Action): PlayState {
     const s = clone(state);
     s.lastDraw = action.type === 'attack' ? null : s.lastDraw;
@@ -979,18 +1781,34 @@ export function createRules(content: Content) {
     const entry = current(s);
     const turnHero = entry?.kind === 'hero' ? heroOf(s, entry.id) : undefined;
     const need = (ok: unknown, message: string) => { if (!ok) throw Error(message); };
-    const forHero = (id?: string) => (id && seat === 0 ? heroOf(s, id) : hero);
+    // The host may act for any character; another seat for any it controls (it may control several).
+    const forHero = (id?: string) => {
+      const named = id ? heroOf(s, id) : undefined;
+      need(!named || seat === 0 || named.seat === seat, 'That is not your character.');
+      return named ?? hero;
+    };
     const actor = seat === 0 ? 'Host' : `Seat ${seat + 1}`;
-    if (s.result && !['result', 'note', 'propose', 'dismiss', 'hp', 'condition', 'zone', 'xp', 'item'].includes(action.type)) throw Error('The scenario is over.');
+    if (s.result && !['result', 'note', 'propose', 'dismiss', 'hp', 'condition', 'zone', 'xp', 'item', 'gm'].includes(action.type)) throw Error('The scenario is over.');
     switch (action.type) {
       case 'claim': {
         const target = heroOf(s, action.hero);
         const who = action.seat ?? seat;
         need(target && who >= 0 && who < s.players, 'Choose a character.');
         need(seat === 0 || (who === seat && (target!.seat === null || target!.seat === seat)), 'Only the host can reassign a taken character.');
-        for (const h of s.heroes) if (h.seat === who) h.seat = null;
+        const taken = target!.seat !== null && target!.seat !== who;
+        if (!action.keep) for (const h of s.heroes) if (h.seat === who) h.seat = null;
         target!.seat = who;
         s.event = `Seat ${who + 1} plays ${target!.member.name} the ${target!.className}.`;
+        if (action.keep && seat === 0 && taken) s.event += ruling(seat, 'reassigned by the host');
+        return s;
+      }
+      case 'claim-all': {
+        need(seat === 0, 'Only the host can hand every character to one seat.');
+        const who = action.seat ?? 0;
+        need(Number.isInteger(who) && who >= 0 && who < s.players, 'Choose a seat.');
+        const taken = s.heroes.some(h => h.seat !== null && h.seat !== who);
+        for (const h of s.heroes) h.seat = who;
+        s.event = `Seat ${who + 1} plays every character${taken ? ruling(seat, action.reason ?? 'reassigned by the host') : ''}.`;
         return s;
       }
       case 'plan': {
@@ -1005,7 +1823,7 @@ export function createRules(content: Content) {
         } else if (plan) need(hero!.discard.length >= 2, 'A long rest needs two cards in your discard pile.');
         hero!.plan = plan;
         s.event = plan ? `${hero!.member.name} is ready.` : `${hero!.member.name} changed their mind.`;
-        if (hero!.seat !== seat) s.event += ruling(seat, 'chosen for an absent player');
+        if (hero!.seat !== seat && !(action.own && seat === 0 && hero!.seat === null)) s.event += ruling(seat, 'chosen for an absent player');
         s.event += settleSelect(s) + checkResult(s);
         return s;
       }
@@ -1059,12 +1877,16 @@ export function createRules(content: Content) {
         } else {
           need(cards.includes(action.card) && !used.some(u => u.card === action.card), 'That card is not available.');
         }
+        need(!(s.heroMode === 'auto' && s.heroTurn), `Finish the ${s.heroTurn?.source} first, or skip what is left of it.`);
         used.push({ card: action.card, half: action.half });
         const face = action.card === 'basic' ? null : content.cards.get(action.card);
         const xp = face?.[action.half].xp ?? 0;
         turnHero!.xp += xp;
         s.event = `${turnHero!.member.name} plays ${face ? `the ${action.half} of ${face.name}` : action.half === 'top' ? 'a basic Attack 2' : 'a basic Move 2'}${xp ? ` (+${xp} XP)` : ''}.`;
-        if (action.card === 'basic' && action.half === 'top') s.pendingAttack = { hero: turnHero!.id, value: 2, range: 0, target: 1, pierce: 0, conditions: [], push: 0, pull: 0, area: false, curse: false, source: 'basic attack' };
+        if (s.heroMode === 'auto') {
+          s.event += startHero(s, turnHero!, action.card, action.half);
+          if (!s.heroTurn || s.heroTurn.done.some(d => d !== 'todo')) used[used.length - 1].applied = true;
+        } else if (action.card === 'basic' && action.half === 'top') s.pendingAttack = { hero: turnHero!.id, value: 2, range: 0, target: 1, pierce: 0, conditions: [], push: 0, pull: 0, area: false, curse: false, source: 'basic attack' };
         else if (action.card !== 'basic') {
           const snapshot = () => JSON.stringify([fig(s, turnHero!.id), s.elements, turnHero!.persistent, turnHero!.deck.draw.length, turnHero!.loot, turnHero!.infuse]);
           const before = snapshot();
@@ -1077,6 +1899,10 @@ export function createRules(content: Content) {
         need(turnHero && (turnHero.seat === seat || seat === 0) && turnHero.used.length, 'Nothing to take back.');
         need(!turnHero!.used[turnHero!.used.length - 1].applied, 'That half already took effect. Restore an earlier revision from the game log to undo it.');
         const u = turnHero!.used.pop()!;
+        if (s.heroTurn && s.heroTurn.hero === turnHero!.id) {
+          if (typeof u.card === 'number' && turnHero!.uses) delete turnHero!.uses[u.card];
+          s.heroTurn = null;
+        }
         const xp = u.card === 'basic' ? 0 : content.cards.get(u.card)?.[u.half].xp ?? 0;
         turnHero!.xp -= xp;
         s.event = `${turnHero!.member.name} takes back a ${u.half} half.`;
@@ -1092,15 +1918,25 @@ export function createRules(content: Content) {
         need(rooms.some(r => shown(s, r)) || door, 'That room is not revealed.');
         need(!blocking(s, action.hex), 'An obstacle fills that hex.');
         need(!occupant(s, action.hex), 'Another figure is there.');
-        const d = steps(s, f!, action.hex);
+        const offRules = action.forced ? forcedProblem(s, f!, action) : null;
+        need(!offRules || action.reason, `${offRules} Give a reason to rule it anyway.`);
+        need(!action.route || (action.route.length >= 2 && hexKey(action.route[0]) === hexKey(f!.hex) && hexKey(action.route.at(-1)!) === key), 'The route must run from the figure to the destination.');
+        const d = action.route ? action.route.length - 1 : steps(s, f!, action.hex);
         const from = f!.hex;
         f!.hex = { q: action.hex.q, r: action.hex.r };
         if (rooms.some(r => shown(s, r))) f!.room = rooms.find(r => shown(s, r))!;
         const outOfTurn = entry && !(entry.kind === 'hero' ? f!.id === entry.id || f!.owner === entry.id : f!.kind === 'monster' && f!.classId === entry.classId);
-        s.event = `${label(s, f!.id)} moves ${d === null ? `from ${from.q},${from.r}` : `${d} hex${d === 1 ? '' : 'es'}`}.${outOfTurn || action.reason ? ruling(seat, action.reason) : ''}`;
+        if (action.forced) {
+          s.event = `${label(s, f!.id)} is ${action.forced === 'push' ? 'pushed' : 'pulled'} ${Array.isArray(action.path) ? action.path.length - 1 : distance(from, action.hex)} hex${Array.isArray(action.path) && action.path.length === 2 ? '' : 'es'} (${from.q}, ${from.r}) → (${action.hex.q}, ${action.hex.r}).${offRules ? ` Off the rules: ${offRules}` : ''}${ruling(seat, action.reason)}`;
+        } else s.event = `${label(s, f!.id)} moves ${d === null ? `from ${from.q},${from.r}` : `${d} hex${d === 1 ? '' : 'es'}`}${action.route ? ` (${from.q}, ${from.r}) → (${action.hex.q}, ${action.hex.r})` : ''}.${outOfTurn || action.reason ? ruling(seat, action.reason) : ''}`;
         if (door && !door.open && f!.kind === 'hero') s.event += openDoor(s, door);
-        const trap = s.props.find(p => !p.gone && p.kind === 'trap' && hexKey(p.hex) === key);
-        if (trap && f!.kind !== 'summon') { trap.gone = true; s.event += ` Trap sprung.${damage(s, f!, 2 + s.level, 'trap')}`; }
+        // Forced movement springs every trap on its path; other moves only the one they end on.
+        const crossed = action.springs ? action.springs.map(hexKey)
+          : action.forced && Array.isArray(action.path) ? [...action.path.slice(1).map(hexKey).filter(k => k !== key), key] : [key];
+        for (const k of crossed) {
+          const trap = s.props.find(p => !p.gone && p.kind === 'trap' && hexKey(p.hex) === k);
+          if (trap && f!.kind !== 'summon' && f!.alive && !(action.forced && f!.flying)) { trap.gone = true; s.event += ` Trap sprung.${damage(s, f!, trapDamage(s), 'trap')}`; }
+        }
         s.event += checkResult(s);
         return s;
       }
@@ -1111,7 +1947,7 @@ export function createRules(content: Content) {
         need(Number.isInteger(action.value) && action.value >= 0 && action.value < 100, 'Attack value must be a whole number.');
         const deck = deckOf(s, a!);
         let value = action.value + (t!.conditions.includes('poison') ? 1 : 0);
-        const mode = action.mode ?? (a!.conditions.includes('strengthen') && !a!.conditions.includes('muddle') ? 'advantage'
+        const mode = action.mode === 'normal' ? undefined : action.mode ?? (a!.conditions.includes('strengthen') && !a!.conditions.includes('muddle') ? 'advantage'
           : a!.conditions.includes('muddle') && !a!.conditions.includes('strengthen') ? 'disadvantage' : undefined);
         // Advantage and disadvantage draw two chains and keep one; rolling
         // cards add up within a chain (a simplification the table can correct).
@@ -1224,7 +2060,7 @@ export function createRules(content: Content) {
         const f = fig(s, action.figure); const p = s.props.find(x => x.id === action.prop);
         need(f && p && !p.gone && p.kind === 'trap', 'No trap there.');
         p!.gone = true;
-        s.event = `Trap sprung on ${label(s, f!.id)}.${damage(s, f!, 2 + s.level, 'trap')}${ruling(seat, action.reason)}${checkResult(s)}`;
+        s.event = `Trap sprung on ${label(s, f!.id)}.${damage(s, f!, trapDamage(s), 'trap')}${ruling(seat, action.reason)}${checkResult(s)}`;
         return s;
       }
       case 'long-rest': {
@@ -1248,6 +2084,23 @@ export function createRules(content: Content) {
         if (entry!.kind === 'hero') {
           const h = turnHero!;
           need(h.seat === seat || seat === 0, 'It is not your turn.');
+          need(!(s.heroMode === 'auto' && s.heroTurn), `Finish the ${s.heroTurn?.source} first, or skip what is left of it.`);
+          // A summon acts right after its summoner, never on the turn it appeared.
+          if (s.heroMode === 'auto' && !h.exhausted) {
+            const next = s.figures.find(x => x.alive && x.kind === 'summon' && x.owner === h.id && !(h.acted ?? []).includes(x.id));
+            if (next) {
+              h.acted = [...(h.acted ?? []), next.id];
+              const sm = next.summon;
+              const acts: HeroAct[] = [
+                ...(sm && sm.move > 0 ? [{ kind: 'move', value: sm.move, mode: sm.flying ? 'fly' : 'walk' } as HeroAct] : []),
+                ...(sm && sm.attack > 0 ? [{ kind: 'attack', value: sm.attack, range: sm.range, targets: 1, pierce: 0, conditions: [], curse: false, push: 0, pull: 0, xpEach: 0, self: [], melee: sm.range <= 1 } as HeroAct] : []),
+              ];
+              s.heroTurn = { hero: next.id, card: 'basic', half: 'top', source: `${next.name}'s turn`, acts, done: acts.map(() => 'todo'), at: 0, consumes: [], paid: [], infuse: [], lost: false, active: null, slots: [], trail: [], forces: [] };
+              s.event = `${next.name} acts after ${h.member.name}.${heroAdvance(s, s.heroTurn)}`;
+              return s;
+            }
+            h.acted = [];
+          }
           const f = fig(s, h.id)!;
           let text = '';
           if (h.plan && 'cards' in h.plan) {
@@ -1282,6 +2135,14 @@ export function createRules(content: Content) {
           s.event = `${monsterName(entry!.classId)} turn ends.`;
         }
         s.event += finishTurn(s) + checkResult(s);
+        return s;
+      }
+      case 'monster': return monsterStep(s, seat, action.step, need);
+      case 'hero': return heroStep(s, seat, action.step, need);
+      case 'monster-mode': {
+        need(['run', 'step', 'off'].includes(action.mode), 'Unknown monster mode.');
+        s.monsterMode = action.mode;
+        s.event = `${actor} sets monster turns to ${action.mode === 'run' ? 'run on their own' : action.mode === 'step' ? 'run one figure at a time' : 'be played by hand'}.`;
         return s;
       }
       case 'result': {
@@ -1341,6 +2202,11 @@ export function createRules(content: Content) {
         s.event = `${actor} reads section ${action.section}.${readSection(s, action.section)}${action.reason ? ruling(seat, action.reason) : ''}`;
         return s;
       }
+      case 'gm': {
+        s.event = `GM: ${gm(s, action.edit, need)}${ruling(seat, action.reason)}`;
+        s.event += checkResult(s);
+        return s;
+      }
       case 'note':
         need(action.text.trim().length > 0 && action.text.length < 400, 'Write a short note.');
         s.event = `${actor}: ${action.text.trim()}`;
@@ -1365,7 +2231,9 @@ export function createRules(content: Content) {
       if (seat !== 0 || command.revision !== revision || !Number.isSafeInteger(action.to) || !prior || action.to >= revision) {
         throw Error('Choose an earlier point in the game log.');
       }
-      return { ...clone(prior), proposal: null, branchStart: revision + 1, parentRevision: action.to,
+      // Rolling back inside a monster turn stops the engine, so the host can rule before it acts again.
+      const hold = prior.monsterMode && prior.monsterMode !== 'off' && prior.phase === 'turns' && prior.order[prior.turn]?.kind === 'monster';
+      return { ...clone(prior), proposal: null, branchStart: revision + 1, parentRevision: action.to, ...(hold ? { monsterHold: true } : {}),
         event: `Host restored revision ${action.to}${state.proposal?.to === action.to ? ` as seat ${state.proposal.seat + 1} proposed` : ''}.` };
     }
     if (action.type === 'propose') {
@@ -1375,7 +2243,7 @@ export function createRules(content: Content) {
     }
     // Card choices are private and simultaneous, so they may answer an older
     // revision of the same selection phase. Everything else must be current.
-    const concurrent = action.type === 'plan' || action.type === 'claim' || action.type === 'short-rest';
+    const concurrent = action.type === 'plan' || action.type === 'claim' || action.type === 'claim-all' || action.type === 'short-rest';
     if (concurrent) {
       const known = history[command.revision];
       if (!known || command.revision < (state.branchStart ?? 0) || known.round !== state.round || known.phase !== state.phase) throw Error('The table has advanced. Try again.');
@@ -1394,6 +2262,27 @@ export function createRules(content: Content) {
     return history;
   }
 
+  /** The engine's monster turn for the seat views: mode, whether a rollback holds it, and the figure acting with its plan and pending choice. */
+  function monstersView(s: PlayState) {
+    const entry = current(s);
+    const mt = entry?.kind === 'monster' && s.monsterTurn?.classId === entry.classId && s.monsterTurn.round === s.round ? s.monsterTurn : undefined;
+    const pending = pendingOf(mt, id => label(s, id));
+    const one = mt ? chosenOption(mt) : null;
+    return {
+      mode: s.monsterMode ?? null,
+      held: Boolean(s.monsterHold),
+      turn: mt ? {
+        classId: mt.classId, done: mt.done, manual: mt.manual ?? null,
+        figure: mt.figure ?? null, figureLabel: mt.figure ? label(s, mt.figure) : null, text: mt.call?.text ?? '',
+        focus: mt.plan?.focus ? { ids: mt.plan.focus.ids, tie: mt.plan.focus.tie, picked: mt.focusPick ?? null } : null,
+        pending,
+        /** The plans still possible: where they go and whom they attack (what the board highlights). */
+        options: mt.plan ? remaining(mt).map(o => ({ destination: o.destination, path: o.path, attacks: o.attacks, area: o.area })) : [],
+        chosen: one ? { destination: one.destination, path: one.path, attacks: one.attacks, moved: Boolean(mt.moved), attacked: mt.attacked ?? [] } : null,
+      } : null,
+    };
+  }
+
   // ---- seat views -----------------------------------------------------------
   function view(history: readonly PlayState[], seat: number) {
     const revision = history.length - 1;
@@ -1410,9 +2299,12 @@ export function createRules(content: Content) {
     });
     const revealedPlans = s.phase === 'turns';
     const entry = current(s);
+    // A host who has taken no character runs every unclaimed one: solo needs no setup.
+    const runsUnclaimed = seat === 0 && !s.heroes.some(h => h.seat === 0);
+    const controlled = (h: Hero) => h.seat === seat || (runsUnclaimed && h.seat === null);
     const heroes = s.heroes.map(h => {
       const f = fig(s, h.id)!;
-      const own = h.seat === seat;
+      const own = controlled(h);
       const plan: PlanView | null = h.plan && (own || revealedPlans) ? ('rest' in h.plan ? { rest: true } : { cards: faces(h.plan.cards, h), lead: h.plan.lead }) : null;
       return {
         id: h.id, seat: h.seat, name: h.member.name, classId: h.member.classId, className: h.className, level: h.level,
@@ -1424,7 +2316,7 @@ export function createRules(content: Content) {
         modifiers: { draw: h.deck.draw.length, discard: h.deck.discard, reshuffle: h.deck.reshuffle, bless: h.deck.draw.filter(c => c === 'bless').length, curse: h.deck.draw.filter(c => c === 'curse').length },
         resources: h.resources ?? null, treasures: h.treasures ?? [], campaignId: h.member.campaignId,
         items: (h.items ?? []).map((i, index) => ({ ...i, index })),
-        persistentBonus: persistentBonus(s, f),
+        persistentBonus: persistentBonus(s, f), uses: h.uses ?? {},
         summons: [...content.summons.values()].filter(x => x.classId === h.member.classId).map(x => ({ id: x.id, name: x.name, cardId: x.cardId })),
       };
     });
@@ -1453,11 +2345,24 @@ export function createRules(content: Content) {
     const hiddenMonsters = s.figures.filter(f => f.alive && f.kind === 'monster' && !shown(s, f.room)).length;
     const name = (e: OrderEntry) => (e.kind === 'hero' ? heroOf(s, e.id)!.member.name : monsterName(e.classId));
     return {
+      /** The characters this seat plays, in table order (every one when it is the only seat). */
+      controls: s.heroes.filter(controlled).map(h => h.id),
       revision, seat, scenarioId: s.scenarioId, title: s.title, players: s.players, level: s.level, round: s.round, phase: s.phase, result: s.result,
       objectives: { win: scenario.winObjectives, lose: scenario.loseObjectives },
       ruleset, notes: (scenario as { notes?: string[] }).notes ?? [], generatedLayout: (scenario as { layout?: string }).layout === 'generated',
       lootDeck: s.lootDeck ? { draw: s.lootDeck.draw.length, drawn: s.lootDeck.drawn } : null,
       pendingAttack: s.pendingAttack ?? null,
+      heroMode: s.heroMode ?? null,
+      hero: s.heroTurn ? (() => {
+        const ht = s.heroTurn!;
+        const now = ht.done.indexOf('todo');
+        return {
+          figure: ht.hero, source: ht.source, steps: stepLines(ht), choice: choiceFor(content, s, ht), forces: ht.forces.length,
+          pay: ht.consumes.map((o, index) => ({ index, text: o.text, any: o.any, elements: payable(s, o), bonus: bonusText(o.bonus) }))
+            .filter(o => !ht.paid.includes(o.index) && o.elements.length && now >= 0 && (ht.consumes[o.index].at < 0 || ht.done[ht.consumes[o.index].at] === 'todo' || ht.consumes[o.index].at < now)),
+          left: ht.left ?? null,
+        };
+      })() : null,
       sections: s.sections ?? [],
       story: content.story ? (() => {
         // Solo scenarios share campaign numbers: only their own book entry (bookIndex) applies.
@@ -1489,11 +2394,17 @@ export function createRules(content: Content) {
       elements: s.elements,
       monsterModifiers: { draw: s.monsterModifiers.draw.length, discard: s.monsterModifiers.discard, reshuffle: s.monsterModifiers.reshuffle, bless: s.monsterModifiers.draw.filter(c => c === 'bless').length, curse: s.monsterModifiers.draw.filter(c => c === 'curse').length },
       lastDraw: s.lastDraw, proposal: s.proposal,
+      /** Fixture tables: what the fixture is for, its focus preview, its counters, and the uses left on active cards. */
+      fixture: content.fixture ? { ...content.fixture.info, focus: content.fixture.focus ?? null, preview: content.fixture.preview?.(s) as import('../engine/geometry').Preview | null ?? null } : null,
+      counters: s.counters ?? [],
+      uses: Object.fromEntries(s.heroes.map(h => [h.id, h.uses ?? {}])),
+      initiatives: s.initiatives ?? {},
+      monsters: monstersView(s),
       log: history.map((h, i) => ({ revision: i, text: h.event ?? '', active: active.has(i) })),
     };
   }
 
-  return { initial, apply, replay, view, steps };
+  return { initial, apply, replay, view, steps, figureStats };
 }
 
 export type Rules = ReturnType<typeof createRules>;

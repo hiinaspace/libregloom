@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-120",
+ "title": "Monster Mover scenario 120",
+ "category": "Monster AI",
+ "look": "There are two equally good focuses, so the players can choose which group the monster attacks. This is true even though choosing one of the focuses allows the monster to attack more favorable targets.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10, "initiative": 10},
+  {"id": "c3-9", "name": "Character 3,9", "kind": "hero", "at": [3, 9], "hp": 10, "initiative": 20},
+  {"id": "c4-10", "name": "Character 4,10", "kind": "hero", "at": [4, 10], "hp": 10, "initiative": 30},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 5], "hp": 10},
+  {"id": "c7-5", "name": "Character 7,5", "kind": "hero", "at": [7, 5], "hp": 10, "initiative": 10},
+  {"id": "c8-6", "name": "Character 8,6", "kind": "hero", "at": [8, 6], "hp": 10, "initiative": 80},
+  {"id": "c8-7", "name": "Character 8,7", "kind": "hero", "at": [8, 7], "hp": 10, "initiative": 90}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 3,
+   "aoe": {"hexes": [{"q": -1, "r": 1}, {"q": 0, "r": 0}, {"q": 1, "r": -1}]}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 5], "attacks": ["c3-8", "c3-9", "c4-10"]}, {"move": [4, 5], "attacks": ["c7-5", "c8-6", "c8-7"]}],
+   "gh": [{"move": [4, 5], "attacks": ["c3-8", "c3-9", "c4-10"]}, {"move": [4, 5], "attacks": ["c7-5", "c8-6", "c8-7"]}],
+   "jotl": [{"move": [4, 5], "attacks": ["c3-8", "c3-9", "c4-10"]}, {"move": [4, 5], "attacks": ["c7-5", "c8-6", "c8-7"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 120 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

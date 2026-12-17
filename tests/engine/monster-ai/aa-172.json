@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-172",
+ "title": "Monster Mover scenario 172",
+ "category": "Monster AI",
+ "look": "Monsters can step through other monsters that are on icy terrain.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . * * * * . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [2, 9], "hp": 10},
+  {"id": "m5-9", "name": "Monster 5,9", "kind": "monster", "at": [5, 9], "hp": 10},
+  {"id": "c8-9", "name": "Character 8,9", "kind": "hero", "at": [8, 9], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [7, 9], "attacks": ["c8-9"]}],
+   "gh": [{"move": [7, 9], "attacks": ["c8-9"]}],
+   "jotl": [{"move": [7, 9], "attacks": ["c8-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 172 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

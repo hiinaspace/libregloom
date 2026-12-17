@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-066",
+ "title": "Monster Mover scenario 66",
+ "category": "Monster AI",
+ "look": "Online test question #10. JotL picks a different focus. Frosthaven doesn't prioritize disadvantage against focus above other disadvantage.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . ^ . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10, "initiative": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 9], "hp": 10},
+  {"id": "c5-8", "name": "Character 5,8", "kind": "hero", "at": [5, 8], "hp": 10, "initiative": 20},
+  {"id": "c4-5", "name": "Character 4,5", "kind": "hero", "at": [4, 5], "hp": 10, "initiative": 30}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "mode": "fly",
+   "attack": 1,
+   "range": 2,
+   "targets": 3
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 7], "attacks": ["c3-8", "c4-5", "c5-8"]}, {"move": [4, 7], "attacks": ["c3-8", "c4-5", "c5-8"]}],
+   "gh": [{"move": [3, 7], "attacks": ["c3-8", "c4-5", "c5-8"]}],
+   "jotl": [{"move": [4, 7], "attacks": ["c3-8", "c4-5", "c5-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 66 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

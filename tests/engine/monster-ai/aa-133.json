@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-133",
+ "title": "Monster Mover scenario 133",
+ "category": "Monster AI",
+ "look": "The monster first uses proximity to rank secondary targets, before initiative. Because of the wall line between the monster and C10, C10 is two proximity steps away. Thus, the monster prefers C30 as its second target. In Frosthaven, secondary targets are not ranked, so the monster will choose the attack that avoids disadvantage.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . = . . . . . -",
+  "- - . . . . . . = . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . = . . . . . . . - - -",
+  "- . . = . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m4-7", "name": "Monster 4,7", "kind": "monster", "at": [4, 7], "hp": 10},
+  {"id": "m5-6", "name": "Monster 5,6", "kind": "monster", "at": [5, 6], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 7], "hp": 10},
+  {"id": "c6-8", "name": "Character 6,8", "kind": "hero", "at": [6, 8], "hp": 10, "initiative": 10},
+  {"id": "c6-6", "name": "Character 6,6", "kind": "hero", "at": [6, 6], "hp": 10, "initiative": 30},
+  {"id": "c6-7", "name": "Character 6,7", "kind": "hero", "at": [6, 7], "hp": 10, "initiative": 20}
+ ],
+ "walls": [
+  {"at": [4, 8], "edge": 5},
+  {"at": [5, 7], "edge": 5},
+  {"at": [7, 6], "edge": 5},
+  {"at": [8, 5], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1,
+   "range": 2,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": ["c6-7", "c6-8"]}],
+   "gh": [{"move": [5, 7], "attacks": ["c6-6", "c6-7"]}],
+   "jotl": [{"move": [5, 7], "attacks": ["c6-7", "c6-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 133 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

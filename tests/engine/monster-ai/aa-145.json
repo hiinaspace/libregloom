@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-145",
+ "title": "Monster Mover scenario 145",
+ "category": "Monster AI",
+ "look": "The monster will choose to close the distance to its destination along a path that minimizes the number of traps it will trigger.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - = = = . . . . . . . . . -",
+  "- - . = . . = . . . . . . . . .",
+  ". . = . . . = . . . . . . . - -",
+  "- . . = ^ = . = . . . . . - - -",
+  "- . . = . = ^ = . . . - - - - -",
+  "- - . . = ^ . . = . - - - - - -",
+  "- - . . = . . = - - - - - - - -",
+  "- - - . . = = - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 6], "hp": 10},
+  {"id": "c6-11", "name": "Character 6,11", "kind": "hero", "at": [6, 11], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 3,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 8], "attacks": []}],
+   "gh": [{"move": [6, 8], "attacks": []}],
+   "jotl": [{"move": [6, 8], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 145 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

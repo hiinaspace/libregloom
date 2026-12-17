@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-054",
+ "title": "Monster Mover scenario 54",
+ "category": "Monster AI",
+ "look": "The \"V\" terrain piece represents an unintuitive line of sight example. The monster does not have line of sight to the character from its initial position. (https://boardgamegeek.com/image/3932301/codenamegreyfox)",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - = . . . . . - -",
+  "- - - - - - . . = = . . . . - -",
+  "- - - - - . . . . . = . . . . -",
+  "- - - . . . . . . . = . . . . -",
+  "- - . = = = = = . . . = . . . .",
+  ". . . . . . . = . . . = . . - -",
+  "- . . . . . . . = . . . = - - -",
+  "- . . . . . . . = . . - - - - -",
+  "- - . . . . . . . = - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 5], "hp": 10},
+  {"id": "c11-8", "name": "Character 11,8", "kind": "hero", "at": [11, 8], "hp": 10}
+ ],
+ "walls": [
+  {"at": [6, 3], "edge": 1},
+  {"at": [9, 9], "edge": 5},
+  {"at": [7, 3], "edge": 2},
+  {"at": [11, 8], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "range": 7
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 5], "attacks": ["c11-8"]}],
+   "gh": [{"move": [6, 4], "attacks": ["c11-8"]}, {"move": [6, 5], "attacks": ["c11-8"]}],
+   "jotl": [{"move": [5, 5], "attacks": ["c11-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 54 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

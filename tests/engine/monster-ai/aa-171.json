@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-171",
+ "title": "Monster Mover scenario 171",
+ "category": "Monster AI",
+ "look": "Monsters do not slide through other monsters.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . * * * * . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [2, 9], "hp": 10},
+  {"id": "m5-9", "name": "Monster 5,9", "kind": "monster", "at": [5, 9], "hp": 10},
+  {"id": "c8-9", "name": "Character 8,9", "kind": "hero", "at": [8, 9], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 9], "attacks": []}],
+   "gh": [{"move": [4, 9], "attacks": []}],
+   "jotl": [{"move": [4, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 171 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

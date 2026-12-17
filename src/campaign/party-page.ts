@@ -1,6 +1,6 @@
 // Party page: character sheets and campaign state between scenarios.
 import type { ImportedCard, ImportedPerk } from '../import/digital';
-import { invitation, roomCode } from '../multiplayer';
+import { invitation, roomCode } from '../invite';
 import { showLog } from '../game-log';
 import { buildRules, fetchImport, type CampaignRules, type ImportFiles } from './data';
 import {

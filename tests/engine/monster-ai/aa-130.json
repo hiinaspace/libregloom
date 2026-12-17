@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-130",
+ "title": "Monster Mover scenario 130",
+ "category": "Monster AI",
+ "look": "With only a single destination, the monster takes the best path to that destination. The players cannot choose to have the monster take the path along which the monster cannot make progress. Compare to scenario #129.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . # . . . . . . - - -",
+  "- . . . . . . # . . . - - - - -",
+  "- - . . . . # . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "m5-8", "name": "Monster 5,8", "kind": "monster", "at": [5, 8], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 7], "hp": 10},
+  {"id": "c7-10", "name": "Character 7,10", "kind": "hero", "at": [7, 10], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 7], "attacks": []}],
+   "gh": [{"move": [6, 7], "attacks": []}],
+   "jotl": [{"move": [6, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 130 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-033",
+ "title": "Monster Mover scenario 33",
+ "category": "Monster AI",
+ "look": "The monster will make the minimum move to get within range and line of sight.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . = . . . . . . . - - -",
+  "- . . = . . . . . . . - - - - -",
+  "- - = . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 11], "hp": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10}
+ ],
+ "walls": [
+  {"at": [2, 9], "edge": 5},
+  {"at": [4, 8], "edge": 5}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 4,
+   "attack": 1,
+   "range": 5
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 9], "attacks": ["c4-6"]}, {"move": [7, 10], "attacks": ["c4-6"]}],
+   "gh": [{"move": [6, 9], "attacks": ["c4-6"]}, {"move": [7, 10], "attacks": ["c4-6"]}],
+   "jotl": [{"move": [6, 9], "attacks": ["c4-6"]}, {"move": [7, 10], "attacks": ["c4-6"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 33 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

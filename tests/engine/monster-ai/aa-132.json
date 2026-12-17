@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-132",
+ "title": "Monster Mover scenario 132",
+ "category": "Monster AI",
+ "look": "The monster will take a longer path to avoid traps. That is true even if it means not being able to attack its focus this turn.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - # # # . . . . . . . . . -",
+  "- - . # . . # . . . . . . . . .",
+  ". . # ^ # . # . . . . . . . - -",
+  "- . . # . # . # . . . . . - - -",
+  "- . . # . . # . . . . - - - - -",
+  "- - . . # # # . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c4-9", "name": "Character 4,9", "kind": "hero", "at": [4, 9], "hp": 10},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 6], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [5, 7], "attacks": []}],
+   "gh": [{"move": [5, 7], "attacks": []}],
+   "jotl": [{"move": [5, 7], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 132 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

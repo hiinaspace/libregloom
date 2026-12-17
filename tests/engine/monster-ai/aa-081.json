@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-081",
+ "title": "Monster Mover scenario 81",
+ "category": "Monster AI",
+ "look": "When deciding how to use its AoE, the monster prioritizes targets based on their ranking as a focus. The monster's first priority is to attack its focus, C30. After that, the next highest priority is C10. In Frosthaven, secondary targets are not ranked.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-8", "name": "Character 2,8", "kind": "hero", "at": [2, 8], "hp": 10, "initiative": 10},
+  {"id": "c3-8", "name": "Character 3,8", "kind": "hero", "at": [3, 8], "hp": 10, "initiative": 30},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 10], "hp": 10},
+  {"id": "c3-7", "name": "Character 3,7", "kind": "hero", "at": [3, 7], "hp": 10, "initiative": 20}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "aoe": {"hexes": [{"q": 1, "r": -1}, {"q": 2, "r": -2}], "melee": true}
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [2, 9], "attacks": ["c3-7", "c3-8"]}, {"move": [4, 8], "attacks": ["c2-8", "c3-8"]}],
+   "gh": [{"move": [4, 8], "attacks": ["c2-8", "c3-8"]}],
+   "jotl": [{"move": [4, 8], "attacks": ["c2-8", "c3-8"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 81 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

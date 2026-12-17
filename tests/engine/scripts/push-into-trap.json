@@ -1,0 +1,5 @@
+[
+  { "type": "move", "figure": "hound-1", "hex": { "q": 4, "r": 1 }, "forced": "push", "by": "rope", "amount": 2, "path": [{ "q": 2, "r": 2 }, { "q": 3, "r": 2 }, { "q": 4, "r": 1 }], "reason": "Shoulder Check push 2" },
+  { "seat": 1, "action": { "type": "gm", "edit": { "kind": "hp", "figure": "scribe", "hp": 2 }, "reason": "testing" } },
+  { "type": "attack", "attacker": "rope", "target": "hound-1", "value": 3 }
+]

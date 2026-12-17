@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-174",
+ "title": "Monster Mover scenario 174",
+ "category": "Monster AI",
+ "look": "Monsters will slide into a blocking monster to move closer to their focus.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . * * * * . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [2, 9], "hp": 10},
+  {"id": "m7-9", "name": "Monster 7,9", "kind": "monster", "at": [7, 9], "hp": 10},
+  {"id": "c8-9", "name": "Character 8,9", "kind": "hero", "at": [8, 9], "hp": 10, "initiative": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 1,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [6, 9], "attacks": []}],
+   "gh": [{"move": [6, 9], "attacks": []}],
+   "jotl": [{"move": [6, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 174 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

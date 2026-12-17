@@ -26,7 +26,7 @@ async function settled(seats: Seat[]) {
 }
 
 async function openTable(context: BrowserContext, page: Page, scenario: string) {
-  await page.goto(`/play.html?scenario=${scenario}`);
+  await page.goto(`/play.html?scenario=${scenario}&monsters=off&heroes=off`);
   await expect(page.getByRole('button', { name: 'Host this scenario' })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/lobby-${scenario}.png` });
   await page.getByRole('button', { name: 'Host this scenario' }).click();

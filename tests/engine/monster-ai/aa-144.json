@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-144",
+ "title": "Monster Mover scenario 144",
+ "category": "Monster AI",
+ "look": "trap tests",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - = = . . . . . . . . . . -",
+  "- - . ^ ^ = = . . . . . . . . .",
+  ". . = ^ ^ . = . . . . . . . - -",
+  "- . = ^ ^ ^ = . . . . . . - - -",
+  "- = . ^ ^ ^ = . . . . - - - - -",
+  "- - = = = ^ = . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [2, 9], "hp": 10},
+  {"id": "c5-7", "name": "Character 5,7", "kind": "hero", "at": [5, 7], "hp": 10}
+ ],
+ "walls": [
+  {"at": [3, 6], "edge": 3},
+  {"at": [3, 6], "edge": 2},
+  {"at": [5, 10], "edge": 5},
+  {"at": [5, 10], "edge": 4}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 7], "attacks": []}, {"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}],
+   "gh": [{"move": [3, 7], "attacks": []}, {"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}],
+   "jotl": [{"move": [3, 7], "attacks": []}, {"move": [4, 8], "attacks": []}, {"move": [4, 9], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 144 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

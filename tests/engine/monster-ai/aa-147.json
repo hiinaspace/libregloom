@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-147",
+ "title": "Monster Mover scenario 147",
+ "category": "Monster AI",
+ "look": "Tests los angles from vertices with walls.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [4, 12], "hp": 10},
+  {"id": "c4-10", "name": "Character 4,10", "kind": "hero", "at": [4, 10], "hp": 10}
+ ],
+ "walls": [
+  {"at": [4, 12], "edge": 2},
+  {"at": [4, 12], "edge": 1}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "attack": 1,
+   "range": 4
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [4, 12], "attacks": []}],
+   "gh": [{"move": [4, 12], "attacks": []}],
+   "jotl": [{"move": [4, 12], "attacks": []}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 147 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

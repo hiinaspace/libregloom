@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "id": "monster-ai/aa-074",
+ "title": "Monster Mover scenario 74",
+ "category": "Monster AI",
+ "look": "The monster only attacks additional targets if it can do so while still attacking its focus.",
+ "map": [
+  "- - - - - - - - - - - . . - - -",
+  "- - - - - - - - - . . . . - - -",
+  "- - - - - - - - . . . . . . - -",
+  "- - - - - - . . . . . . . . - -",
+  "- - - - - . . . . . . . . . . -",
+  "- - - . . . . . . . . . . . . -",
+  "- - . . . . . . . . . . . . . .",
+  ". . . . . . . . . . . . . . - -",
+  "- . . . . . . . . . . . . - - -",
+  "- . . . . . . . . . . - - - - -",
+  "- - . . . . . . . . - - - - - -",
+  "- - . . . . . . - - - - - - - -",
+  "- - - . . . . - - - - - - - - -",
+  "- - - . . - - - - - - - - - - -"
+ ],
+ "figures": [
+  {"id": "c2-9", "name": "Character 2,9", "kind": "hero", "at": [2, 9], "hp": 10, "initiative": 10},
+  {"id": "c4-6", "name": "Character 4,6", "kind": "hero", "at": [4, 6], "hp": 10, "initiative": 20},
+  {"id": "active", "name": "Active monster", "kind": "monster", "at": [5, 9], "hp": 10}
+ ],
+ "ai": {
+  "figure": "active",
+  "action": {
+   "move": 2,
+   "attack": 1,
+   "targets": 2
+  },
+  "outside": "open",
+  "expect": {
+   "fh": [{"move": [3, 9], "attacks": ["c2-9"]}],
+   "gh": [{"move": [3, 9], "attacks": ["c2-9"]}],
+   "jotl": [{"move": [3, 9], "attacks": ["c2-9"]}]
+  },
+  "source": "AluminumAngel/gloom server/scenarios.py scenario 74 (MIT, (c) 2022 Daniel Nelson)"
+ }
+}

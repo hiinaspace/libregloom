@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "first-flight",
+  "title": "The first flight",
+  "intro": "Thirteen moments of the table, about a minute each. Each opens the real thing: poke at it, then press Done and say how it felt. Bookmark anything that bothers you as you go.",
+  "entries": [
+    { "state": "cards-three-heroes", "question": "You are playing three heroes alone. Is choosing cards for all of them in one place easy, or do you lose track of whose hand this is?" },
+    { "state": "half-played-move", "question": "A card half is played and a move is waiting. Is it obvious where you can go and what to click?" },
+    { "state": "aoe-placement", "question": "Does placing and turning the area attack read clearly before you commit to it?" },
+    { "state": "push-choice", "question": "The attack hit and the hound can be pushed. Is it clear what the table is asking you to choose?" },
+    { "state": "monster-tie", "question": "A monster is paused on a tie. Does the choice read clearly, and is it clear who may make it?" },
+    { "state": "resolve-by-hand", "question": "The engine handed a card to you. Do you know what is expected and how to carry on?" },
+    { "state": "exhausted-hero", "question": "A hero is exhausted. Can you tell at a glance, and does the table make sense without them?" },
+    { "state": "door-reveal", "question": "A door just opened on a new room. Does the reveal feel like something happened, and can you see what is new?" },
+    { "state": "scenario-won", "question": "The scenario is won. Is the ending clear, and is it obvious what to do next?" },
+    { "state": "host-invite", "question": "You are hosting a new table. Do you know how to get a friend in, and what is the table doing while it waits?" },
+    { "state": "guest-joins", "question": "You are a guest opening an invitation. Does the wait tell you enough about what is happening?" },
+    { "state": "expired-invite", "question": "This invitation is no good. Does the page say so, and does it tell you what to do about it?" },
+    { "state": "host-drops", "question": "The host drops out for a few seconds and comes back. Is it clear what happened, and does the table recover without you doing anything?" }
+  ]
+}
