@@ -1,41 +1,47 @@
-# North Landing
+# Passages
 
-An isolated material viewer for a 29-hex glacier landing. Each cell is 48 Quake
-units across flats. The grid is an overlay. The same Valve 220 brushes work
-without the grid. No game engine, campaign or network changes.
+Five standalone Valve 220 brush rooms at one texel per unit, with a removable
+29-cell grid at 48 units between centers. Drag to orbit, right-drag to pan
+and scroll to zoom. 1–5 change room without moving the camera. T/E/W reset
+to table, eye or detail. G toggles the grid and L toggles the lightmaps.
+RGB uses the source tiles for each biome. WAD uses the palette-indexed BSP
+textures. Browser mipmaps are rebuilt from mip zero in both modes.
 
-Run from this directory after npm ci in the repo. Requires uv, an absolute
-path in PALETTE to your local 768-byte palette.lmp, and ericw-tools on PATH
-(tested with 2.0.0-alpha11). Only use the packer on these trusted build outputs.
+Optional **Load standee ZIP** reads up to 16 static self-contained GLBs from
+models/ in a trusted local ZIP. They stay in the page until reload. The
+standees are a scale reference, with a fixed key and fill light. The room
+lighting is baked separately. The viewer makes no network requests.
+
+## Build
+
+Run from this directory after npm ci at the repository root. Requires uv,
+an absolute path in PALETTE to a local 768-byte palette.lmp and ericw-tools
+on PATH (tested with 2.0.0-alpha11). Use a fresh output folder each time.
 
 ```sh
 set -e
 out=$(mktemp -d)
-uv run --with numpy --with pillow python frost.py "$out" "$PALETTE"
-uv run python landing.py > "$out/landing.map"
-(cd "$out" && qbsp -bsp2 -threads 2 -nofill landing.map && light -threads 2 -extra -lit landing.bsp)
-uv run --with numpy --with pillow python pack.py "$out" "$PALETTE"
+uv run --with numpy --with pillow python materials.py "$out" "$PALETTE"
+uv run python landing.py > "$out/landing/landing.map"
+for r in tomb cave woods deck; do
+  uv run python rooms.py "$r" > "$out/$r/$r.map"
+done
+for r in landing tomb cave woods deck; do
+  (cd "$out/$r" && qbsp -bsp2 -threads 2 -nofill "$r.map" && light -threads 2 -extra -lit "$r.bsp")
+  uv run --with numpy --with pillow python pack.py "$out/$r" "$PALETTE"
+done
 ../../node_modules/.bin/esbuild viewer.js --bundle --minify --outfile="$out/viewer.js"
 uv run python bundle.py "$out" ../../node_modules/three/LICENSE
 echo "$out/index.html"
 ```
 
-Open the resulting HTML directly in a WebGL2 browser. Drag to orbit, right-drag
-to pan and scroll to zoom. T/E/W reset to table, eye or wall. G toggles the
-grid and L toggles lightmaps. The table preset restores the grid.
+Open the file in a WebGL2 browser. Edit each .map beside its .wad or regenerate
+from the brush sources. These are open display models with no visibility pass
+or player starts. The trusted build packer handles static single-style BSP2
+faces, RGB .lit and 64×64 textures. Unlit faces get a constant. The shader
+lifts shadows for readability. All generated files belong outside the repo.
 
-- 2 and 3 swap RGB wind crust and fracture on identical geometry with identical lighting.
-- 4 samples wind crust from the indexed BSP texture. Browser mipmaps are rebuilt
-  from mip zero. The WADs themselves have four indexed levels excluding fullbrights.
-- Optional 1 compares an external control. Place control.rgba in the output
-  directory before packing, a 256 by 64 raw RGBA8 row in wall ice, snow,
-  old ice, mask order. The fourth channel group is for future terrain use.
-  Only diffuse textures swap. This is a lighting study, not engine emulation.
-
-The two PNG rows and WAD2 sets come from the same seeded fields. The floor
-uses world-aligned coordinates. Edit landing.map beside drift.wad in a brush
-editor, or change landing.py and regenerate. The compiler produces an open
-display model, without a sealed world, game entities or visibility pass.
-pack.py handles static BSP2 faces with a single style, pads each lightmap
-and uses a constant for unlit faces. The viewer applies an artistic lift to
-the RGB bake. Keep generated files and external inputs outside the checkout.
+The WADs contain four indexed mip levels excluding fullbrights. The glacier
+row uses Fracture wall ice, Wind crust snow, Fracture old ice and its mask.
+The RGB mask is for later terrain use. The model viewer does not emit glow
+from it. The prior isolated glacier study is available at commit 0df9750.

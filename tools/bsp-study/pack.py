@@ -10,8 +10,8 @@ import numpy as np
 from PIL import Image
 
 root = Path(sys.argv[1])
-data = (root / "landing.bsp").read_bytes()
-lit = (root / "landing.lit").read_bytes()
+data = (root / f"{root.name}.bsp").read_bytes()
+lit = (root / f"{root.name}.lit").read_bytes()
 assert data[:4] == b"BSP2" and lit[:8] == b"QLIT\x01\0\0\0"
 
 
@@ -77,20 +77,13 @@ for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     for i in range(1, count - 1):
         groups.setdefault(key, []).extend(verts[[0, i, i + 1]])
 print("Triangles by material", {k: len(v) // 3 for k, v in groups.items()})
-sets = {}
-for name in ["drift", "shale", "control"]:
-    if name == "control":
-        if not (root / "control.rgba").exists():
-            continue
-        image = np.frombuffer((root / "control.rgba").read_bytes(), "u1").reshape(
-            64, 256, 4
-        )[:, :, :3]
-    else:
-        image = np.asarray(Image.open(root / f"{name}.png"))
-    sets[name] = {
-        k: rgba(image[:, i * 64 : i * 64 + 64])
-        for i, k in enumerate(["ice", "snow", "old"])
+sets = {
+    "rgb": {
+        k: rgba(np.asarray(Image.open(root / f"{k}.png")))
+        for k in groups
+        if (root / f"{k}.png").exists()
     }
+}
 result = {
     "mesh": {k: encode(np.array(v, "<f4").tobytes()) for k, v in groups.items()},
     "baked": rgba(atlas),
