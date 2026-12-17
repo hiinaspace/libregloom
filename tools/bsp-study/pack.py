@@ -42,7 +42,30 @@ cells = (
     if (root / "cells.json").exists()
     else []
 )
-centers = np.array([[c["x"], c["z"]] for c in cells])
+
+
+def owner(verts):
+    # Props sit on the platforms. Walls and platforms occupy disjoint rectangles.
+    x, h, z = verts[:, :3].mean(axis=0)
+    for i, c in enumerate(cells):
+        if "bounds" not in c:
+            continue
+        a, b, d, e = c["bounds"]
+        if a - 0.005 <= x <= d + 0.005 and b - 0.005 <= z <= e + 0.005:
+            if c["kind"] == "wall" and h > 7.1:
+                return i, 1
+            if h <= 7.1:
+                return i, 0
+    # Decorations inherit the visibility of their nearest play cell.
+    distances = [
+        (c["x"] - x) ** 2 + (c["z"] - z) ** 2 if "bounds" not in c else float("inf")
+        for c in cells
+    ]
+    i = int(np.argmin(distances))
+    assert distances[i] < 29**2, (x, h, z)
+    return i, 0
+
+
 atlas = np.zeros((512, 512, 3), "u1")
 x = y = row = 0
 for plane, side, start, count, info, styles, offset in struct.iter_unpack(
@@ -81,9 +104,7 @@ for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     # Convert Z-up Quake coordinates to Three's Y-up frame.
     verts = np.column_stack((xyz[:, 0], xyz[:, 2], -xyz[:, 1], uv / 64, lm))
     if cells:
-        center = verts[:, [0, 2]].mean(axis=0)
-        cell = int(np.argmin(np.sum((centers - center) ** 2, axis=1)))
-        raised = int(cells[cell]["kind"] == "wall" and xyz[:, 2].max() > 4.01)
+        cell, raised = owner(verts)
         key = f"{key}:{cell}:{raised}"
     for i in range(1, count - 1):
         groups.setdefault(key, []).extend(verts[[0, i, i + 1]])

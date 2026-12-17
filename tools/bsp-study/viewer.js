@@ -77,7 +77,10 @@ function makeRoom(room) {
       void main(){
         vec3 rgb=texture2D(tile,st).rgb;
         vec3 l=pow(max(vec3(.044),texture2D(atlas,lm).rgb*2.25),vec3(.69));
-        gl_FragColor=vec4(rgb*(lamp?vec3(1.25):lit?l:vec3(.85)),1.);
+        #ifndef WALL_ALPHA
+          #define WALL_ALPHA 1.
+        #endif
+        gl_FragColor=vec4(rgb*(lamp?vec3(1.25):lit?l:vec3(.85)),WALL_ALPHA);
       }`,
     }));
     const mesh = new T.Mesh(geo, mat);
@@ -116,23 +119,29 @@ const grid = new T.LineSegments(
 );
 scene.add(grid);
 let level = 0,
-  cut = true,
+  mode = "cut",
   showGrid = true,
-  style = "bare",
+  style = "brass",
   busy = false;
 const hint = document.querySelector("output");
+const wallView = new T.Vector3();
 function draw() {
   if (current?.route) {
     stage.dataset.lowered = current.route.update(
-      camera.position,
+      wallView,
       level,
-      cut,
+      mode,
       showGrid,
     );
   }
   renderer.render(scene, camera);
 }
+function settle() {
+  wallView.copy(camera.position);
+  draw();
+}
 controls.addEventListener("change", draw);
+controls.addEventListener("end", settle);
 let view = "table",
   variant = "rgb",
   locationId = "crossing",
@@ -153,9 +162,9 @@ function pose() {
           ];
   if (current?.route) {
     const [cx, cz, dist] = [
-      [-20, 0, 576],
-      [115, -92, 1020],
-      [115, -96, 1060],
+      [0, 0, 645],
+      [30, -81, 958],
+      [186, -61, 1080],
     ][level];
     aim.splice(0, 3, cx, 10, cz);
     const offset =
@@ -169,6 +178,7 @@ function pose() {
   camera.position.set(...eye);
   controls.target.set(...aim);
   controls.update();
+  settle();
 }
 function resize() {
   renderer.setSize(stage.clientWidth, stage.clientHeight);
@@ -186,6 +196,7 @@ function sync() {
   const { maps, uniforms } = current;
   canvas.style.cursor = "grab";
   grid.visible = showGrid && !current.route;
+  document.querySelector("#walls").hidden = !current.route;
   document.querySelector("#routeTools").hidden = !current.route;
   document.querySelector("#reset").disabled = busy;
   document.querySelector("#advance").disabled = level === 2 || busy;
@@ -243,7 +254,7 @@ function sync() {
         id === locationId ||
         id === variant ||
         id === view ||
-        (id === "cut" && cut) ||
+        id === mode ||
         id === style ||
         (id === "grid" && showGrid) ||
         (id === "light" && light),
@@ -260,9 +271,13 @@ function openDoor() {
   sync();
   const initial = controls.target.clone(),
     offset = camera.position.clone().sub(initial);
-  const target = new T.Vector3(115, 10, level === 0 ? -92 : -96);
+  const target = new T.Vector3(
+    level === 0 ? 30 : 186,
+    10,
+    level === 0 ? -81 : -61,
+  );
   const distance =
-    (level === 0 ? 1020 : 1060) * Math.max(1, 1.29 / camera.aspect);
+    (level === 0 ? 958 : 1080) * Math.max(1, 1.29 / camera.aspect);
   controls.enabled = false;
   function frame(now) {
     const t = T.MathUtils.clamp((now - start) / 820, 0, 1);
@@ -283,6 +298,7 @@ function openDoor() {
     else {
       busy = false;
       controls.enabled = true;
+      settle();
       sync();
     }
   }
@@ -326,7 +342,7 @@ for (const b of document.querySelectorAll("button")) {
       current.route.gates.forEach((g) => g.userData.open(0));
       view = "table";
       pose();
-    } else if (id === "cut") cut = !cut;
+    } else if (["cut", "fade", "low", "full"].includes(id)) mode = id;
     else if (["bare", "brass", "plain"].includes(id)) style = id;
     else if (id === "cast") {
       party.visible = !party.visible;

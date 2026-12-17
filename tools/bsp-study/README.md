@@ -49,22 +49,25 @@ from it. The prior isolated glacier study is available at commit 0df9750.
 
 ## Crossing
 
-In the connected study, orbit to see nearby walls recede, or press C to
-compare the full enclosure. Click the highlighted timber doors or press O
-to reveal the next room. R restores the initial state. Amber dashes identify
-difficult terrain. Hover a cell to distinguish clear ground, slower movement
-and solid obstacles. The route is an authored visual test. No game state
-or movement rules run here.
+Press 0 for the three-room study. Click the timber doors or press O twice
+to reveal the route. R resets it. Hover cells to inspect obstacles and
+difficult terrain (amber dashes). This is a visual test without game rules.
 
-The doubled coordinates in crossing.py keep one hex width at 48 units.
-Every brush stays inside a cell so pack.py can assign BSP faces by center.
-Low wall sills remain while upper courses compress or disappear in front of
-revealed cells. The bake is fixed across those changes. Hidden groups remain
-in the local file. The cutaway is a presentation feature, not access control.
+Cut (C) removes obstructing upper wall sections when an orbit ends or a
+preset changes. Fade (F) leaves a translucent outline instead. Low (K)
+keeps just the capped sills for every view. Full (U) keeps the enclosure.
+The bake stays fixed. Hidden rooms are bundled locally.
 
-After loading a standee ZIP, compare bare feet with a contact shadow,
-floor-textured brass bases with faction-colored edging, and plain discs.
-These controls affect this study only.
+Doubled coordinates in crossing.py keep one hex width at 48 units. Straight
+brush runs and platforms have independent rectangular bounds for assigning
+BSP faces in pack.py. The viewer fills exposed wall backs and caps the cut.
+The entry has two floor neighbors on each side, the second door three.
+Run `node door-audit.mjs [scenario-directory]` to count immediate neighbors
+in a local Digital import. The second tally excludes listed obstacles
+regardless of party size. Neither tally simulates movement.
+
+Loading a local standee ZIP defaults to brass with a floor-textured inset.
+Compare bare feet and plain discs in the same scene. These are viewer options.
 
 Run `node verify.mjs "$out/index.html"` with Playwright Chromium installed.
 Append the local pack path to include the three base comparisons.

@@ -79,6 +79,7 @@ export function miniature(model, name) {
 function door(cell, tiles) {
   const frame = new T.Group();
   frame.position.set(cell.x, 0, cell.z);
+  if (cell.room === 0) frame.rotation.y = Math.PI / 2;
   const wood = new T.MeshStandardMaterial({ map: tiles.timber });
   const box = (parent, x, y, z, w, h, d, mat) =>
     part(parent, new T.BoxGeometry(w, h, d), mat, x, y, z);
@@ -126,7 +127,54 @@ export function passage(cells, tiles) {
   const ray = new T.Raycaster();
   for (const [i, c] of cells.entries()) {
     const { base } = parts[i];
-    if (c.kind === "wall") continue;
+    if (c.bounds) {
+      // BSP compilers remove shared faces. A closed inset solid behind the
+      // baked skin seals each section even when its neighbor is unrevealed.
+      const [x, z, u, v] = c.bounds;
+      const wall = c.kind === "wall";
+      const height = wall ? 39 : 32;
+      const tile = tiles[["ashlar", "basalt", "old"][c.room]];
+      const shell = new T.BoxGeometry(
+        u - x - 0.15,
+        height - 0.16,
+        v - z - 0.15,
+      );
+      const uv = shell.attributes.uv;
+      for (let j = 0; j < uv.count; j++) {
+        const face = Math.floor(j / 8);
+        uv.setXY(
+          j,
+          (uv.getX(j) * (face === 0 ? v - z : u - x)) / 64,
+          (uv.getY(j) * (face === 1 ? v - z : height)) / 64,
+        );
+      }
+      part(
+        base,
+        shell,
+        new T.MeshBasicMaterial({ map: tile, color: 0x363636 }),
+        c.x,
+        height / 2 - 32,
+        c.z,
+      );
+      if (wall) {
+        // A flat, stone-tiled section through the wall. The permanent
+        // plinth stays put in every mode, including the all-low view.
+        const surface = new T.PlaneGeometry(u - x, v - z);
+        const st = surface.attributes.uv;
+        for (let j = 0; j < st.count; j++)
+          st.setXY(j, (st.getX(j) * (u - x)) / 64, (st.getY(j) * (v - z)) / 64);
+        const lid = part(
+          base,
+          surface,
+          new T.MeshBasicMaterial({ map: tile, color: 0x939393 }),
+          c.x,
+          7.12,
+          c.z,
+        );
+        lid.rotation.x = -Math.PI / 2;
+      }
+      continue;
+    }
     const grid = [];
     for (let j = 0; j < 6; j++) {
       const a = (j * Math.PI) / 3;
@@ -144,7 +192,7 @@ export function passage(cells, tiles) {
         color: c.kind === "rough" ? 0xffc45b : 0x171416,
       }),
     );
-    grids.push(edge);
+    grids.push({ edge, reveal: c.room + Number(c.kind === "door") });
     base.add(edge);
     if (c.kind === "rough") {
       for (let j = 0; j < 6; j++) {
@@ -176,42 +224,63 @@ export function passage(cells, tiles) {
     hit.userData.cell = c;
     targets.push(hit);
   }
-  // A camera ray from each visible play cell sweeps a disk up the wall.
-  // Keep short peripheral walls wherever the top still clears that ray.
-  function update(cam, level, cut, grid) {
-    grids.forEach((g) => (g.visible = grid));
-    const visible = cells.filter((c) => c.room <= level && c.kind !== "wall");
-    let lowered = 0;
+  // Intersect the segment from the floor to the camera with a padded wall.
+  // Give the near side of the figure base 16 units of clearance.
+  function masks(cam, p, wall, height) {
+    const [x, z, u, v] = wall.bounds;
+    const pad = p.kind === "door" ? 3 : 16;
+    let start = 0,
+      end = cam.y > 0 ? Math.min(1, height / cam.y) : 1;
+    for (const [a, b, o, d] of [
+      [x - pad, u + pad, p.x, cam.x - p.x],
+      [z - pad, v + pad, p.z, cam.z - p.z],
+    ]) {
+      if (Math.abs(d) < 1e-6) {
+        if (o < a || o > b) return false;
+        continue;
+      }
+      const t1 = (a - o) / d,
+        t2 = (b - o) / d;
+      start = Math.max(start, Math.min(t1, t2));
+      end = Math.min(end, Math.max(t1, t2));
+      if (start > end) return false;
+    }
+    return true;
+  }
+
+  // Sample the viewing direction on navigation end. No per-frame height changes.
+  const faded = new Map();
+  function ghost(mat) {
+    if (!faded.has(mat)) {
+      const m = mat.clone();
+      m.uniforms = mat.uniforms;
+      m.defines = { WALL_ALPHA: "0.26" };
+      m.transparent = true;
+      m.depthWrite = false;
+      m.side = T.FrontSide;
+      faded.set(mat, m);
+    }
+    return faded.get(mat);
+  }
+  function update(cam, level, mode, grid) {
+    grids.forEach(({ edge, reveal }) => (edge.visible = grid && level >= reveal));
+    const visible = cells.filter((c) => c.room <= level && !c.bounds);
+    let count = 0;
     for (const [i, c] of cells.entries()) {
       const { base, upper } = parts[i];
       base.visible = c.room <= level;
       if (!base.visible || c.kind !== "wall") continue;
-      const high = heights[i];
-      let limit = high;
-      if (cut)
-        for (const p of visible) {
-          const dx = cam.x - p.x,
-            dz = cam.z - p.z,
-            len = Math.hypot(dx, dz);
-          if (len < 1) continue;
-          const x = c.x - p.x,
-            z = c.z - p.z;
-          const across = Math.abs(x * dz - z * dx) / len;
-          const along = (x * dx + z * dz) / len;
-          if (across > 43 || along < 0 || along > len + 24) continue;
-          const y = ((along - Math.sqrt(43 ** 2 - across ** 2)) * cam.y) / len;
-          const blend = T.MathUtils.smoothstep(across, 32, 43);
-          limit = Math.min(
-            limit,
-            T.MathUtils.lerp(Math.max(4, y - 4), high, blend),
-          );
-        }
-      upper.visible = limit > 6;
-      upper.scale.y = (limit - 4) / Math.max(1, high - 4);
-      upper.position.y = 4 * (1 - upper.scale.y);
-      if (limit < high - 0.1) lowered++;
+      const cut =
+        mode === "low" ||
+        (mode !== "full" && visible.some((p) => masks(cam, p, c, heights[i])));
+      upper.visible = !cut || mode === "fade";
+      for (const mesh of upper.children) {
+        const solid = mesh.userData.solid;
+        mesh.material = cut && mode === "fade" ? ghost(solid) : solid;
+      }
+      if (cut) count++;
     }
-    return lowered;
+    return count;
   }
   return {
     group,
@@ -221,6 +290,7 @@ export function passage(cells, tiles) {
       const { base, upper } = parts[index];
       (top ? upper : base).add(mesh);
       if (top) {
+        mesh.userData.solid = mesh.material;
         mesh.geometry.computeBoundingBox();
         heights[index] = Math.max(
           heights[index],

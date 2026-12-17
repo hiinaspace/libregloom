@@ -1,4 +1,4 @@
-"""Cutaway study. Each cell owns its brushwork, including any removable wall."""
+"""Three rooms with rectangular brush runs and independent hex footprints."""
 
 import json
 import sys
@@ -12,44 +12,33 @@ from rooms import light, lights, pillar
 rng = Random(341)
 # Doubled horizontal coordinates keep all six neighbor offsets integral.
 rows = [
-    {2: (-2, 2), 1: (-5, 3), 0: (-6, 4), -1: (-5, 3), -2: (-4, 2)},
-    {
-        2: (10, 14),
-        1: (9, 15),
-        0: (8, 16),
-        -1: (9, 15),
-        -2: (12, 16),
-        -3: (13, 15),
-        -4: (10, 14),
-        -5: (11, 15),
-        -6: (10, 14),
-        -7: (11, 13),
-    },
-    {-4: (-2, 2), -5: (-5, 5), -6: (-6, 6), -7: (-5, 3), -8: (-4, 0)},
+    {2: (-4, 4), 1: (-5, 5), 0: (-4, 4), -1: (-5, 5), -2: (-4, 4)},
+    {-4: (-4, 8), -5: (-5, 9), -6: (-4, 8), -7: (1, 9), -8: (2, 8)},
+    {-4: (12, 20), -5: (11, 21), -6: (12, 20), -7: (11, 21), -8: (12, 20)},
 ]
-doors = [(6, 0), (8, -6)]
+doors = [(1, -3), (10, -6)]
 dirs = [(2, 0), (1, 1), (-1, 1), (-2, 0), (-1, -1), (1, -1)]
 blocks = {
     (-3, -1): "pillar",
     (1, 1): "coffin",
     (3, 1): "coffin",
-    (12, 0): "cart",
-    (15, -1): "rock",
-    (11, -5): "rock",
-    (-2, -6): "ice",
-    (2, -6): "ice",
+    (4, -6): "cart",
+    (-3, -5): "rock",
+    (7, -7): "rock",
+    (14, -6): "ice",
+    (18, -6): "ice",
 }
 rough = {
     (-2, 2),
     (-1, 1),
-    (2, -2),
-    (10, 2),
-    (11, 1),
-    (13, -3),
-    (14, -4),
-    (3, -5),
-    (1, -5),
-    (-3, -7),
+    (4, -2),
+    (5, -5),
+    (6, -4),
+    (2, -8),
+    (3, -7),
+    (17, -5),
+    (19, -5),
+    (15, -7),
 }
 cells = {}
 for room, lines in enumerate(rows):
@@ -61,13 +50,118 @@ for room, lines in enumerate(rows):
 for i, k in enumerate(doors):
     cells[k] = (i, "door")
 assert blocks.keys() | rough <= cells.keys()
-for (q, r), (room, kind) in list(cells.items()):
-    for a, b in dirs:
-        n = (q + a, r + b)
-        if n not in cells or cells[n][1] == "wall" and cells[n][0] > room:
-            cells[n] = (room, "wall")
-        if kind != "door" and cells[n][1] not in ("door", "wall"):
-            assert cells[n][0] == room
+for i, (q, r) in enumerate(doors):
+    approaches = [cells[(q + a, r + b)] for a, b in dirs if (q + a, r + b) in cells]
+    assert sorted(approaches) == [(i, "floor")] * (2 + i) + [(i + 1, "floor")] * (2 + i)
+
+
+# Straight architectural runs are independent of the playable grid. Bounds
+# use viewer X,Z. The negative Z direction is north (Quake positive Y).
+def architecture(result):
+    def rect(bounds, bottom, top, side, lid=None, inset=0):
+        x, z, u, v = bounds
+        box(
+            (x + u) / 2,
+            -(z + v) / 2,
+            (u - x) / 2 - inset,
+            (v - z) / 2 - inset,
+            bottom,
+            top,
+            side,
+            lid,
+        )
+
+    def platform(room, bounds):
+        x, z, u, v = bounds
+        result.append(
+            {
+                "room": room,
+                "x": (x + u) / 2,
+                "z": (z + v) / 2,
+                "bounds": bounds,
+                "kind": "platform",
+            }
+        )
+        rect(
+            bounds,
+            -32,
+            0,
+            ["ashlar", "basalt", "old"][room],
+            ["dust", "shale", "snow"][room],
+        )
+
+    def wall(room, bounds, h):
+        x, z, u, v = bounds
+        result.append(
+            {
+                "room": room,
+                "x": (x + u) / 2,
+                "z": (z + v) / 2,
+                "bounds": bounds,
+                "kind": "wall",
+            }
+        )
+        stone = ["ashlar", "basalt", "old"][room]
+        cap = ["dust", "shale", "snow"][room]
+        # A short permanent curb with its own cut face sits below each removable section.
+        rect(bounds, -32, 7, stone, cap)
+        rect(bounds, 7.25, h - 9, stone, None, 3)
+        rect(bounds, h - 9, h - 5, ["carving", "timber", "ice"][room])
+        rect(bounds, h - 5, h, stone, cap)
+        # Buttresses subdivide long runs without tying the spacing to hex vertices.
+        extent = max(u - x, v - z)
+        for i in range(int(extent // 64)):
+            t = (i + 0.5) / int(extent // 64)
+            cx = x + (u - x) * t if u - x > v - z else (x + u) / 2
+            cz = z + (v - z) * t if v - z > u - x else (z + v) / 2
+            if room == 2:
+                pillar(
+                    cx,
+                    -cz,
+                    6.8,
+                    h,
+                    h + 12 + int(cx) % 17,
+                    "ice",
+                    "snow",
+                    0.19,
+                    5,
+                    (1, 1),
+                )
+            else:
+                # Dressed piers and lintel bands fit inside the wall envelope.
+                sx, sy = (7, (v - z) / 2) if u - x > v - z else ((u - x) / 2, 7)
+                trim = "carving" if room == 0 else "timber"
+                box(cx, -cz, sx, sy, 7.25, h - 16, stone if room == 0 else "timber")
+                box(cx, -cz, sx, sy, h - 16, h - 9, trim)
+                box(cx, -cz, 7, 7, h, h + 5, stone, cap)
+                if room == 0:
+                    box(cx, -cz, 5, 5, h + 5, h + 7, "carving")
+
+    # Align the first gate to a pair of tile corners and the second to a shared edge.
+    platform(0, [-151, -115, 151, 115])
+    platform(0, [0, -134, 48, -115])
+    wall(0, [-171, -134, 0, -115], 63)
+    wall(0, [48, -134, 171, -115], 63)
+    wall(0, [-171, -115, -151, 115], 62)
+    wall(0, [151, -115, 171, 115], 62)
+    wall(0, [-171, 115, 171, 135], 55)
+
+    platform(1, [-151, -281, 232, -134])
+    platform(1, [-6, -363, 232, -281])
+    platform(1, [171, -134, 232, -115])
+    platform(1, [232, -273, 248, -225])
+    wall(1, [-171, -301, -151, -134], 61)
+    wall(1, [-151, -301, -6, -281], 61)
+    wall(1, [-26, -363, -6, -301], 64)
+    wall(1, [-26, -383, 232, -363], 65)
+    wall(1, [171, -115, 232, -95], 49)
+    wall(1, [232, -383, 248, -273], 57)
+    wall(1, [232, -225, 248, -95], 57)
+
+    platform(2, [248, -363, 535, -135])
+    wall(2, [248, -383, 555, -363], 63)
+    wall(2, [535, -363, 555, -135], 58)
+    wall(2, [248, -135, 555, -115], 48)
 
 
 def build():
@@ -81,37 +175,7 @@ def build():
         floor = ["dust", "shale", "snow"][room]
         cap = ["carving", "moss", "snow"][room]
 
-        # A narrow inset prevents merged BSP faces from spanning visibility groups.
-        def slab(z, t, side, top, size=27.66, x=x, y=y):
-            pillar(x, y, size, z, t, side, top, n=6, phase=tau / 12)
-
         result.append({"x": x, "z": -y, "room": room, "kind": kind})
-        if kind == "wall":
-            slab(-32, 4, stone, cap)
-            h = rng.choice([60, 64, 68]) if room == 0 else rng.randint(42, 88)
-            if room == 0:
-                slab(4, h - 10, stone, stone, 26)
-                slab(h - 10, h - 5, "carving", "carving", 27)
-                slab(h - 5, h, stone, "dust")
-                if (q - r) % 4 == 0:
-                    slab(h, h + 6, "ashlar", "carving", 21)
-            else:
-                slab(4, 26, stone, stone, 27.4)
-                pillar(
-                    x,
-                    y,
-                    26,
-                    26,
-                    h,
-                    stone if room == 1 else "ice",
-                    cap,
-                    rng.uniform(0.72, 0.97),
-                    6,
-                    (1, -1),
-                    tau / 12,
-                )
-            continue
-        slab(-32, 0, stone, "deck" if kind == "door" else floor)
         if kind == "pillar":
             for z, t, rad, mat in [
                 (0, 7, 20, stone),
@@ -156,7 +220,7 @@ def build():
                 (0, 0),
                 (3, 13),
                 (-15, -6),
-                (14, -6),
+                (6, -8),
             ]:
                 pillar(
                     x + i + rng.uniform(-2, 2),
@@ -174,11 +238,11 @@ def build():
             (-5, 1),
             (-4, -2),
             (3, -1),
-            (14, 2),
-            (14, -6),
-            (-4, -8),
-            (13, -1),
-            (-1, -7),
+            (-4, -4),
+            (6, -8),
+            (20, -8),
+            (13, -5),
+            (21, -5),
         ]:
             # Flush perimeter lamps leave the center free.
             for dx, dy in [(0, 18)]:
@@ -186,13 +250,14 @@ def build():
                 box(x + dx, y + dy, 3, 3, 8, 16, "lamp")
                 box(x + dx, y + dy, 4, 4, 16, 18, "brass")
                 light(x + dx, y + dy, 32, 136, "255 152 60")
+    architecture(result)
     for x, y, z, p, c in [
-        (0, 0, 135, 276, "255 216 180"),
-        (289, 0, 122, 262, "172 238 231"),
-        (310, 196, 125, 235, "140 218 236"),
-        (0, 255, 154, 253, "172 207 255"),
-        (144, 0, 65, 135, "255 164 83"),
-        (192, 249, 68, 143, "255 153 66"),
+        (0, 0, 135, 265, "255 212 174"),
+        (-50, 202, 140, 235, "135 192 213"),
+        (137, 262, 140, 245, "154 220 231"),
+        (398, 250, 148, 282, "176 210 255"),
+        (24, 125, 65, 136, "255 154 72"),
+        (240, 249, 64, 140, "255 167 88"),
     ]:
         light(x, y, z, p, c)
     print("}")

@@ -18,8 +18,8 @@ canvas{position:absolute;inset:0}
 footer{border-top:1px solid #2b3842;color:#98aebf;font-size:13px}
 @media(max-width:760px){button{font-size:12px;padding:7px}i,footer span{display:none}header,footer{padding:10px}nav,section{gap:4px}}
 [hidden]{display:none!important}
-aside{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 3vw;background:#121f2a;gap:8px}
-output{font-size:13px;color:#f0cf95}
+aside button{padding:7px 9px} aside{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 3vw;background:#121f2a;gap:8px}
+output{min-width:205px;font-size:13px;color:#f0cf95}
 button:disabled{opacity:.6}
 #advance{color:#ffe1ac;border-color:#9b7540}
 @media(max-width:760px){output{display:none}aside{padding:5px}}
@@ -35,7 +35,7 @@ button:disabled{opacity:.6}
 </nav>
 <section><label>Load standee ZIP<input type=file accept=".zip" hidden></label><button id=cast hidden>Figures</button></section></header>
 <aside>
-<section id=routeTools><button id=advance data-key=o>Open door 1</button><button id=reset data-key=r>Reset</button><button id=cut data-key=c>Cutaway</button></section>
+<section id=routeTools><button id=advance data-key=o>Open door 1</button><button id=reset data-key=r>Reset</button></section><section id=walls>Walls <button id=cut data-key=c>Cut</button><button id=fade data-key=f>Fade</button><button id=low data-key=k>Low</button><button id=full data-key=u>Full</button></section>
 <output></output>
 <section id=bases hidden>Bases <button id=bare>Bare</button><button id=brass>Brass</button><button id=plain>Plain</button></section>
 </aside>
