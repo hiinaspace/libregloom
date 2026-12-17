@@ -97,6 +97,8 @@ sets = {
     },
 }
 sets["crossing"] = {**sets["tomb"], **sets["landing"], **sets["cave"], **sets["deck"]}
+sets["crossing"]["steel"] = ramp(f, [(85, 85, 94), (192, 202, 207), (253, 247, 216)])
+sets["crossing"]["coin"] = ramp(f, [(159, 69, 6), (252, 178, 39), (255, 241, 135)])
 for room, tiles in sets.items():
     path = root / room
     path.mkdir(parents=True, exist_ok=True)

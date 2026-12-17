@@ -35,6 +35,10 @@ try {
     assert.equal(variants.size, 3);
   }
   for (const [x, y, pattern] of [
+    [476, 532, /Treasure/],
+    [628, 488, /Spike trap/],
+    [772, 391, /Bear trap/],
+    [827, 546, /Gold pile/],
     [486, 434, /Blocked/],
     [620, 565, /Difficult/],
     [593, 322, /Open door/],

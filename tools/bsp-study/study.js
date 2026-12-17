@@ -94,7 +94,13 @@ function door(cell, tiles) {
     box(panel, 0, 21, s * 9, 5, 42, 18, wood);
     for (const y of [5, 34]) box(panel, 0, y, s * 9, 6, 2, 18, iron);
     box(panel, 0, 21, s * 1.7, 6, 42, 2.5, metal);
-    box(panel, 0, 20, s * 5, 7, 6, 5, glow);
+    for (const side of [-1, 1]) {
+      for (const y of [5, 34])
+        for (const z of [4, 14])
+          box(panel, side * 3, y, s * z, 1.5, 1.5, 1.5, metal);
+      box(panel, side * 3, 20, s * 5, 2, 8, 6, iron);
+      box(panel, side * 4, 20, s * 5, 1, 4, 3, glow);
+    }
   }
   frame.userData.open = (t) =>
     leaves.forEach((leaf, i) => {
@@ -110,6 +116,7 @@ const names = {
   ice: "Ice spires",
   rock: "Boulders",
   cart: "Supply crate",
+  bench: "Apothecary bench",
 };
 export function passage(cells, tiles) {
   const group = new T.Group();
@@ -189,7 +196,12 @@ export function passage(cells, tiles) {
     const edge = new T.LineLoop(
       new T.BufferGeometry().setFromPoints(grid),
       new T.LineBasicMaterial({
-        color: c.kind === "rough" ? 0xffc45b : 0x171416,
+        color:
+          c.kind === "rough"
+            ? 0xffc45b
+            : ["jaw", "trap"].includes(c.kind)
+              ? 0xff5939
+              : 0x171416,
       }),
     );
     grids.push({ edge, reveal: c.room + Number(c.kind === "door") });
@@ -263,7 +275,9 @@ export function passage(cells, tiles) {
     return faded.get(mat);
   }
   function update(cam, level, mode, grid) {
-    grids.forEach(({ edge, reveal }) => (edge.visible = grid && level >= reveal));
+    grids.forEach(
+      ({ edge, reveal }) => (edge.visible = grid && level >= reveal),
+    );
     const visible = cells.filter((c) => c.room <= level && !c.bounds);
     let count = 0;
     for (const [i, c] of cells.entries()) {
@@ -316,6 +330,15 @@ export function passage(cells, tiles) {
         return c.room === level
           ? { open: true, text: "Open door" }
           : { text: "Open threshold" };
+      const description = {
+        chest: "Treasure chest",
+        coins: "Gold pile",
+        trap: "Spike trap",
+        jaw: "Bear trap",
+        plate: "Pressure plate",
+        water: "Water",
+      }[c.kind];
+      if (description) return { text: description };
       if (names[c.kind]) return { text: names[c.kind] + " · Blocked" };
       return {
         text:

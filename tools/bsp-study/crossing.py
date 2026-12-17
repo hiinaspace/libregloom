@@ -7,6 +7,7 @@ from pathlib import Path
 from random import Random
 
 from brushes import box
+from fittings import bench, chest, coins, plate, trap
 from rooms import light, lights, pillar
 
 rng = Random(341)
@@ -34,11 +35,26 @@ rough = {
     (4, -2),
     (5, -5),
     (6, -4),
-    (2, -8),
     (3, -7),
     (17, -5),
     (19, -5),
     (15, -7),
+}
+details = {
+    (-4, 0): "chest",
+    (0, 0): "trap",
+    (4, 2): "coins",
+    (5, -1): "jaw",
+    (1, -5): "bench",
+    (3, -5): "bench",
+    (-2, -6): "plate",
+    (-5, -5): "coins",
+    (4, -8): "water",
+    (2, -8): "water",
+    (1, -7): "water",
+    (0, -6): "water",
+    (14, -4): "trap",
+    (16, -8): "chest",
 }
 cells = {}
 for room, lines in enumerate(rows):
@@ -47,6 +63,10 @@ for room, lines in enumerate(rows):
             k = (q, r)
             assert (q + r) % 2 == 0 and k not in cells
             cells[k] = (room, blocks.get(k, "rough" if k in rough else "floor"))
+for k, kind in details.items():
+    room, old = cells[k]
+    assert old == "floor", k
+    cells[k] = (room, kind)
 for i, k in enumerate(doors):
     cells[k] = (i, "door")
 assert blocks.keys() | rough <= cells.keys()
@@ -137,6 +157,36 @@ def architecture(result):
                 if room == 0:
                     box(cx, -cz, 5, 5, h + 5, h + 7, "carving")
 
+        # Recessed standards and lamp niches, attached to the upper wall.
+        horizontal = u - x > v - z
+        for i in range(int(extent // 64) - 1):
+            frac = (i + 1) / int(extent // 64)
+            ax = x + frac * (u - x) if horizontal else (u + x) / 2
+            az = (z + v) / 2 if horizontal else z + frac * (v - z)
+
+            def strip(a, b, w, d, low, high, t, ax=ax, az=az):
+                if horizontal:
+                    box(ax + a, -az + b, w, d, low, high, t)
+                else:
+                    box(ax + b, -az + a, d, w, low, high, t)
+
+            if room == 0:
+                strip(0, 0, 13, 7.3, 16, h - 12, "dark")
+                strip(0, 0, 10, 8, 19, h - 14, "cloth")
+                strip(0, 0, 6, 8, 15, 19, "cloth")
+                strip(0, 0, 14, 9, h - 14, h - 11, "brass")
+                strip(0, 0, 2, 8.6, 24, 41, "carving")
+                strip(0, 0, 6, 8.6, 31, 35, "brass")
+            if room == 1 and extent > 120 and min(u - x, v - z) >= 19:
+                strip(0, 0, 22, 7.3, 10, h - 12, "hull")
+                for a in (-16, -8, 0, 8, 16):
+                    strip(a, 0, 1.5, 8, 10, h - 12, "iron")
+                strip(0, 0, 22, 9, 10, 14, "moss")
+                strip(0, 0, 22, 9, h - 16, h - 12, "timber")
+        if room == 1:
+            for z0 in (20, 32):
+                rect(bounds, z0, z0 + 4, "brass", None, 1.8)
+
     # Align the first gate to a pair of tile corners and the second to a shared edge.
     platform(0, [-151, -115, 151, 115])
     platform(0, [0, -134, 48, -115])
@@ -176,6 +226,18 @@ def build():
         cap = ["carving", "moss", "snow"][room]
 
         result.append({"x": x, "z": -y, "room": room, "kind": kind})
+        if kind == "chest":
+            chest(x, y)
+        if kind == "coins":
+            coins(x, y)
+        if kind in ("trap", "jaw"):
+            trap(x, y, kind == "jaw")
+        if kind == "plate":
+            plate(x, y)
+        if kind == "bench" and q == 1:
+            bench(x + 24, y)
+        if kind == "water":
+            pillar(x, y, 27.6, 0, 1.2, "pool", n=6, phase=tau / 12)
         if kind == "pillar":
             for z, t, rad, mat in [
                 (0, 7, 20, stone),
@@ -210,7 +272,7 @@ def build():
                 )
         if kind == "rough":
             pillar(
-                x, y, 25, 0, 0.9, ["stone", "pool", "ice"][room], n=6, phase=tau / 12
+                x, y, 25, 0, 0.9, ["stone", "moss", "ice"][room], n=6, phase=tau / 12
             )
             for i, j in [
                 (-11, 4),

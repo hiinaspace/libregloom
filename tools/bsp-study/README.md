@@ -71,3 +71,27 @@ Compare bare feet and plain discs in the same scene. These are viewer options.
 
 Run `node verify.mjs "$out/index.html"` with Playwright Chromium installed.
 Append the local pack path to include the three base comparisons.
+
+## Campaign art coverage
+
+After a local Digital import, run this from the repository root with the
+rulebase paths from your own installation. Set DIGITAL_CACHE to use an
+alternate private import directory.
+
+```sh
+node_modules/.bin/tsx tools/bsp-study/art-audit.ts "$rules/Campaign.ruleset" "$rules/DLC/DLC_JoTL/DLC_JoTL_Campaign.ruleset"
+```
+
+The terminal report counts placements across the supplied maps, including
+conditional placements. The available column uses the cached quest statuses.
+Keep the report private. It includes identifiers for available scenarios.
+Override tuples are biome / sub-biome / theme / sub-theme / tone. A dash
+means no matching record. Zero is preserved. The game also stores seeds and
+sibling indices. A generic obstacle and an override do not tell us which
+mesh Digital would choose.
+
+Crossing uses original scenery. The red-marked traps, treasure, pressure
+plate, water and two-cell bench are visual examples. Hover for labels.
+The bench spans both blocked cells. Props are baked into the model here.
+A playable board will need independent objects for looted, sprung and
+destroyed states. Trap conditions are counted but have no visual encoding yet.

@@ -16,8 +16,9 @@ controls.maxDistance = 1600;
 controls.maxPolarAngle = Math.PI * 0.56;
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function texture(s, light = false) {
-  const n = light ? 512 : 64;
-  const t = new T.DataTexture(bytes(s), n, n);
+  const data = bytes(s);
+  const n = Math.sqrt(data.length / 4);
+  const t = new T.DataTexture(data, n, n);
   if (light) t.minFilter = t.magFilter = T.LinearFilter;
   else {
     t.wrapS = t.wrapT = T.RepeatWrapping;

@@ -66,7 +66,8 @@ def owner(verts):
     return i, 0
 
 
-atlas = np.zeros((512, 512, 3), "u1")
+size = 768 if cells else 512
+atlas = np.zeros((size, size, 3), "u1")
 x = y = row = 0
 for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     "<5i4si", lump(7)
@@ -86,9 +87,9 @@ for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     uv = xyz @ m[:, :3].T + m[:, 3]
     base = np.floor(uv.min(0) / 16)
     width, height = (np.ceil(uv.max(0) / 16) - base + 1).astype(int)
-    if x + width + 2 > 512:
+    if x + width + 2 > size:
         x, y, row = 0, y + row, 0
-    assert y + height + 2 <= 512
+    assert y + height + 2 <= size
     if offset == -1:
         assert styles == bytes([255] * 4)
         block = np.full((height, width, 3), 44, dtype="u1")
@@ -98,7 +99,7 @@ for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     atlas[y : y + height + 2, x : x + width + 2] = np.pad(
         block, ((1, 1), (1, 1), (0, 0)), mode="edge"
     )
-    lm = (uv / 16 - base + [x + 1.5, y + 1.5]) / 512
+    lm = (uv / 16 - base + [x + 1.5, y + 1.5]) / size
     x += width + 2
     row = max(row, height + 2)
     # Convert Z-up Quake coordinates to Three's Y-up frame.
