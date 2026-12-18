@@ -137,3 +137,37 @@ The default bundle excludes the warehouse even if its room.json exists.
 - Test both above and inside the board. See [Burgess and Purkeypile on
   fitting kits together](https://www.gamedeveloper.com/design/skyrim-s-modular-approach-to-level-design)
   and [material masking in a modular streetscape](https://80.lv/articles/creating-a-stylized-barcelona-environment-using-a-modular-architecture-kit).
+
+## Lowlands · flooded houses and burial chambers
+
+Use the private Digital import and a fresh directory. Keep all outputs
+private. As with Old Docks, run from tools/bsp-study with PALETTE set.
+
+```sh
+set -e
+out=$(mktemp -d)
+cache="$HOME/.cache/libregloom/digital/scenarios"
+uv run --with numpy --with pillow python materials.py "$out" "$PALETTE"
+uv run python chambers.py "$cache"/*007_Sunken*.json sunken "$out/sunken/cells.json" > "$out/sunken/sunken.map"
+uv run python chambers.py "$cache"/*Campaign_002.json barrow "$out/barrow/cells.json" > "$out/barrow/barrow.map"
+for r in sunken barrow; do
+  (cd "$out/$r" && qbsp -bsp2 -threads 2 -nofill "$r.map" && light -threads 2 -extra -lit "$r.bsp")
+  uv run --with numpy --with pillow python pack.py "$out/$r" "$PALETTE"
+done
+../../node_modules/.bin/esbuild viewer.js --bundle --minify --outfile="$out/viewer.js"
+uv run python bundle.py "$out" ../../node_modules/three/LICENSE --chambers
+node verify.mjs "$out/index.html"
+```
+
+1 and 2 switch studies. Click a closed door to choose a branch. O opens
+the next accessible door in room order. R resets discovery. E and W
+focus the latest revealed room. T frames all visible rooms.
+
+The generator expects these two tree-shaped layouts, with a single
+revealed root and parents preceding children. Shared threshold coordinates
+determine the edges. An exterior entry has no destination. Each imported
+cell keeps its original axial location. Room envelopes are squared off
+on a finer four-unit lattice, with a gap for each door and a capped return
+where adjacent wings meet. Empty corners outside the grid are scenery.
+The study includes all prop records without filtering party size. Figures
+loaded from a local ZIP are scale references. No gameplay state is imported.

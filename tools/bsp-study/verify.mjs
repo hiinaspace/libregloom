@@ -34,7 +34,41 @@ try {
     }
     assert.equal(variants.size, 3);
   }
-  if (await page.locator("#harbor").count()) {
+  if (await page.locator("#sunken").count()) {
+    const shown = () => board.getAttribute("data-shown");
+    const finish = async (n) => {
+      await page.waitForFunction(
+        (n) =>
+          document.querySelector("main").dataset.rooms === String(n) &&
+          !document.querySelector("#reset").disabled,
+        n,
+        { timeout: 5000 },
+      );
+    };
+    for (const name of ["sunken", "barrow"]) {
+      await page.locator("#" + name).click();
+      assert.equal(await shown(), "0");
+      const total = name === "sunken" ? 3 : 6;
+      for (let n = 2; n <= total; n++) {
+        if (name === "barrow" && n === 3) {
+          // Click a right-hand branch before the earlier left-hand rooms.
+          const { x, y, width, height } = await board.boundingBox();
+          const px = x + width / 2 + 0.13 * height,
+            py = y + 0.31 * height;
+          await page.mouse.move(px, py);
+          assert.equal(await status.textContent(), "Open door");
+          await page.mouse.click(px, py);
+        } else await page.keyboard.press("o");
+        await finish(n);
+        if (name === "barrow" && n === 3) assert.equal(await shown(), "0,1,5");
+      }
+      assert.ok(await page.locator("#advance").isDisabled());
+      for (const key of ["w", "e", "t", "k", "u", "c"])
+        await page.keyboard.press(key);
+      await page.keyboard.press("r");
+      assert.equal(await shown(), "0");
+    }
+  } else if (await page.locator("#harbor").count()) {
     const states = new Set();
     for (const id of ["harbor", "customs", "salvage", "stacked"]) {
       await page.locator("#" + id).click();

@@ -165,3 +165,40 @@ path.mkdir(exist_ok=True)
 wad(path / "warehouse.wad", dock, pal)
 for name, pixels in dock.items():
     Image.fromarray(pixels).save(path / f"{name}.png")
+
+brick = ramp(f, [(41, 23, 24), (131, 78, 57), (189, 147, 110)])
+brick[(Y % 12 == 0) | ((X + Y // 12 * 16) % 32 == 0)] //= 2
+paving = ramp(f, [(37, 30, 33), (119, 92, 81), (176, 148, 116)])
+paving[(Y % 32 == 0) | ((X + Y // 32 * 16) % 32 == 0)] //= 2
+pool = ramp(
+    0.49 + noise(3, 25) * 0.45 + grain * 0.13 + cloud * 0.32,
+    [(17, 34, 30), (46, 110, 93), (162, 198, 127)],
+)
+pool[(noise(5, 22) > 0.34) & (grain > 0.15)] = [154, 203, 166]
+for name in ["sunken", "barrow"]:
+    tiles = {
+        **dock,
+        "brick": brick,
+        "cap": ramp(f, [(53, 36, 30), (160, 117, 83), (203, 181, 149)]),
+        "border": gold,
+        "standard": sets["deck"]["cloth"],
+        "urn": sets["woods"]["heart"],
+        "carving": gold,
+        "lid": stone,
+        "steel": sets["crossing"]["steel"],
+        "moss": moss,
+        "pool": pool,
+        "rush": sets["woods"]["fern"],
+    }
+    if name == "barrow":
+        tiles["floor"] = paving
+    else:
+        tiles["vine"] = ramp(f, [(30, 6, 12), (120, 29, 25), (196, 64, 34)])
+        tiles["floor"] = ramp(
+            planks + cloud * 0.22, [(20, 22, 20), (109, 86, 56), (193, 164, 102)]
+        )
+    path = root / name
+    path.mkdir(exist_ok=True)
+    wad(path / f"{name}.wad", tiles, pal)
+    for key, pixels in tiles.items():
+        Image.fromarray(pixels).save(path / f"{key}.png")

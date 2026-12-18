@@ -79,15 +79,20 @@ export function miniature(model, name) {
 function door(cell, tiles) {
   const frame = new T.Group();
   frame.position.set(cell.x, 0, cell.z);
-  if (cell.room === 0) frame.rotation.y = Math.PI / 2;
+  if (cell.across ?? cell.room === 0) frame.rotation.y = Math.PI / 2;
   const wood = new T.MeshStandardMaterial({
-    map: tiles.post ?? tiles.timber,
-    color: tiles.post ? 0x804025 : 0xffffff,
+    map: tiles.post ?? tiles.timber ?? tiles.hull,
+    color: tiles.post || tiles.brick ? 0x804025 : 0xffffff,
   });
   const box = (parent, x, y, z, w, h, d, mat) =>
     part(parent, new T.BoxGeometry(w, h, d), mat, x, y, z);
+  if (cell.kind === "exit") {
+    box(frame, 0, 3, 0, 16, 6, 48, wood);
+    for (const s of [-1, 1]) box(frame, 0, 9, 20 * s, 14, 18, 6, metal);
+    return frame;
+  }
   const leaves = [];
-  if (tiles.post) {
+  if (tiles.post || tiles.brick) {
     box(frame, 0, 48, 0, 15, 7, 50, wood);
     box(frame, 0, 53, 0, 17, 3, 54, iron);
     for (const x of [-1, 1]) box(frame, x * 8, 48, 0, 2, 9, 8, metal);
@@ -119,6 +124,8 @@ function door(cell, tiles) {
 }
 
 const names = {
+  table: "Table",
+  stove: "Stove",
   coffin: "Sarcophagus",
   pillar: "Pillar",
   ice: "Ice spires",
@@ -266,7 +273,7 @@ export function passage(cells, tiles) {
               : 0x171416,
       }),
     );
-    grids.push({ edge, reveal: c.room + Number(c.kind === "door") });
+    grids.push({ edge, reveal: c.to ?? c.room + Number(c.kind === "door") });
     base.add(edge);
     if (c.kind === "rough") {
       for (let j = 0; j < 6; j++) {
@@ -281,10 +288,14 @@ export function passage(cells, tiles) {
         ).rotation.y = a;
       }
     }
-    if (c.kind === "door") {
+    if (c.kind === "door" || c.kind === "exit") {
       const gate = door(c, tiles);
       base.add(gate);
-      gates.push(gate);
+      if (c.kind === "door") {
+        gate.userData.from = c.room;
+        gate.userData.to = c.to ?? c.room + 1;
+        gates.push(gate);
+      }
     }
     const h = c.kind === "door" ? 53 : names[c.kind] ? 32 : 6;
     const hit = part(
@@ -336,16 +347,16 @@ export function passage(cells, tiles) {
     }
     return faded.get(mat);
   }
-  function update(cam, level, mode, grid, stacked) {
+  function update(cam, seen, mode, grid, stacked) {
     for (const pile of piles) pile.visible = stacked;
     grids.forEach(
-      ({ edge, reveal }) => (edge.visible = grid && level >= reveal),
+      ({ edge, reveal }) => (edge.visible = grid && seen.has(reveal)),
     );
-    const visible = cells.filter((c) => c.room <= level && !c.bounds);
+    const visible = cells.filter((c) => seen.has(c.room) && !c.bounds);
     let count = 0;
     for (const [i, c] of cells.entries()) {
       const { base, upper } = parts[i];
-      base.visible = c.room <= level;
+      base.visible = seen.has(c.room);
       if (!base.visible || c.kind !== "wall") continue;
       const cut =
         mode === "low" ||
@@ -375,7 +386,7 @@ export function passage(cells, tiles) {
         );
       }
     },
-    pick(event, canvas, cam, level) {
+    pick(event, canvas, cam, seen) {
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(
         {
@@ -385,15 +396,16 @@ export function passage(cells, tiles) {
         cam,
       );
       const c = ray.intersectObjects(
-        targets.filter((t) => t.userData.cell.room <= level),
+        targets.filter((t) => seen.has(t.userData.cell.room)),
         false,
       )[0]?.object.userData.cell;
       if (!c) return {};
       if (c.kind === "door")
-        return c.room === level
-          ? { open: true, text: "Open door" }
+        return !seen.has(c.to ?? c.room + 1)
+          ? { open: c.to ?? c.room + 1, text: "Open door" }
           : { text: "Open threshold" };
       const description = {
+        exit: "Entrance",
         chest: "Treasure chest",
         coins: "Gold pile",
         trap: "Spike trap",

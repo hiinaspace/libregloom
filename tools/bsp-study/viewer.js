@@ -4,6 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { unzipSync } from "fflate";
 const rooms = JSON.parse(document.querySelector("#room").textContent);
+const chambers = !!rooms.sunken;
 const dock = !!rooms.warehouse;
 let palette = "harbor",
   stacked = false;
@@ -38,8 +39,15 @@ if (dock) {
   document.querySelector("nav").innerHTML =
     '<button id=harbor data-key="1">1 · Indigo</button><button id=customs data-key="2">2 · Madder</button><button id=salvage data-key="3">3 · Verdigris</button><button id=stacked data-key=m>Stack loot</button>';
 }
+if (chambers) {
+  document.title = "Lowlands · Room studies";
+  document.querySelector("h1").textContent = "Lowlands";
+  document.querySelector("nav").innerHTML =
+    '<button id=sunken data-key="1">1 · Sunken Tumor</button><button id=barrow data-key="2">2 · Barrow Lair</button>';
+  palette = "salvage";
+}
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(36, 1, 1, 2800);
+  camera = new T.PerspectiveCamera(36, 1, chambers ? 10 : 1, 2800);
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 const stage = document.querySelector("main");
 stage.append(renderer.domElement);
@@ -97,7 +105,11 @@ function makeRoom(room) {
       tint: { value: new T.Vector3(1, 1, 1) },
       shine: {
         value:
-          key === "coin" && dock ? 0.32 : key === "brass" && dock ? 0.55 : 0,
+          key === "coin" && dock
+            ? 0.32
+            : key === "brass" && (dock || chambers)
+              ? 0.55
+              : 0,
       },
       textile: { value: key === "pennant" },
     };
@@ -163,8 +175,8 @@ const grid = new T.LineSegments(
   }),
 );
 scene.add(grid);
-let level = 0,
-  mode = "cut",
+const seen = new Set([0]);
+let mode = "cut",
   showGrid = true,
   style = "brass",
   busy = false;
@@ -174,7 +186,7 @@ function draw() {
   if (current?.route) {
     stage.dataset.lowered = current.route.update(
       wallView,
-      level,
+      seen,
       mode,
       showGrid,
       stacked,
@@ -190,7 +202,7 @@ controls.addEventListener("change", draw);
 controls.addEventListener("end", settle);
 let view = "table",
   variant = "rgb",
-  locationId = dock ? "warehouse" : "crossing",
+  locationId = chambers ? "sunken" : dock ? "warehouse" : "crossing",
   light = true;
 const framing = dock
   ? [
@@ -202,6 +214,34 @@ const framing = dock
       [30, -81, 958],
       [186, -61, 1080],
     ];
+function frameFor(visible) {
+  if (!chambers) return framing[visible.size - 1];
+  const bounds = rooms[locationId].cells
+    .filter((c) => c.kind === "platform" && visible.has(c.room))
+    .map((c) => c.bounds);
+  const [x, z, u, v] = [0, 1, 2, 3].map((i) =>
+    (i < 2 ? Math.min : Math.max)(...bounds.map((b) => b[i])),
+  );
+  const w = u - x,
+    d = v - z;
+  return [
+    (x + u) / 2,
+    (z + v) / 2,
+    Math.max(520, 1.44 * d + 0.42 * w + 125, 1.05 * w + 0.31 * d + 85),
+  ];
+}
+function frontier() {
+  return (
+    current.route?.gates
+      .filter((g) => seen.has(g.userData.from) && !seen.has(g.userData.to))
+      .sort((a, b) => a.userData.to - b.userData.to) ?? []
+  );
+}
+function resetRooms() {
+  seen.clear();
+  seen.add(0);
+  current?.route?.gates.forEach((g) => g.userData.open(0));
+}
 function pose() {
   const fit = Math.max(1, 1.29 / camera.aspect);
   const [eye, aim] =
@@ -217,7 +257,7 @@ function pose() {
             [162, 38, -91],
           ];
   if (current?.route) {
-    const [cx, cz, dist] = framing[level];
+    const [cx, cz, dist] = frameFor(seen);
     aim.splice(0, 3, cx, 10, cz);
     const offset =
       view === "table"
@@ -227,6 +267,16 @@ function pose() {
           : [0.19, 0.35, 0.17];
     if (dock && view === "table") offset.splice(0, 3, -0.68, 0.79, 0.31);
     eye.splice(0, 3, ...aim.map((a, i) => a + offset[i] * dist * fit));
+    if (chambers && view !== "table") {
+      const latest = [...seen].at(-1);
+      const [x, z] = frameFor(new Set([latest]));
+      aim.splice(0, 3, x, 23, z - 32);
+      eye.splice(
+        0,
+        3,
+        ...(view === "walk" ? [x - 22, 40, z + 48] : [x + 95, 113, z + 82]),
+      );
+    }
     if (dock && view !== "table") {
       const detail = view === "wall";
       aim.splice(0, 3, ...(detail ? [32, 30, -218] : [0, 21, 0]));
@@ -257,25 +307,38 @@ function sync() {
   document.querySelector("#walls").hidden = !current.route;
   document.querySelector("#routeTools").hidden = !current.route;
   document.querySelector("#reset").disabled = busy;
-  document.querySelector("#advance").disabled =
-    level === framing.length - 1 || busy;
-  document.querySelector("#advance").textContent = dock
-    ? level
-      ? "Room revealed"
-      : "Open door"
-    : ["Open door 1", "Open door 2", "All rooms open"][level];
+  const level = seen.size - 1;
+  const next = frontier();
+  document.querySelector("#advance").disabled = next.length === 0 || busy;
+  document.querySelector("#advance").textContent = chambers
+    ? next.length
+      ? "Open next door"
+      : "All rooms open"
+    : dock
+      ? level
+        ? "Room revealed"
+        : "Open door"
+      : ["Open door 1", "Open door 2", "All rooms open"][level];
   stage.dataset.rooms = level + 1;
+  stage.dataset.shown = [...seen].join(",");
   hint.textContent = current.route
     ? "Hover a hex · Click a door"
     : "Drag to orbit · Scroll to zoom";
-  const walkable = (dock ? rooms.warehouse : rooms.crossing).cells.filter(
-    (c) => c.kind === "floor",
-  );
-  const spots = framing.flatMap((_, i) => {
+  const counts = chambers
+    ? locationId === "sunken"
+      ? [6, 5, 5]
+      : [4, 8, 1, 1, 1, 1]
+    : dock
+      ? [12, 4]
+      : [6, 6, 4];
+  const walkable = (
+    current.route ? rooms[locationId] : rooms.crossing
+  ).cells.filter((c) => c.kind === "floor");
+  const spots = counts.flatMap((count, i) => {
     const list = walkable.filter(
       (c) => c.room === i && !(i === 0 && c.x === -48 && c.z < 0),
     );
-    const count = (dock ? [12, 4] : [6, 6, 4])[i];
+
     return Array.from(
       { length: count },
       (_, j) => list[Math.floor(((j + 0.5) * list.length) / count)],
@@ -291,9 +354,9 @@ function sync() {
           z: (1 - row) * 24 * Math.sqrt(3),
         };
     stand.position.set(c.x, 0, c.z);
-    stand.visible = c.room <= level;
+    stand.visible = seen.has(c.room);
     const tile = current.route
-      ? dock
+      ? dock || chambers
         ? "floor"
         : ["dust", "shale", "snow"][c.room]
       : {
@@ -328,24 +391,25 @@ function sync() {
   }
   draw();
 }
-function openDoor() {
-  if (busy || level >= framing.length - 1 || !current.route) return;
-  const startLevel = level;
-  const gate = current.route.gates[level];
+function openDoor(to) {
+  if (busy || !current.route) return;
+  const gate = frontier().find((g) => to === undefined || g.userData.to === to);
+  if (!gate) return;
+  const dest = gate.userData.to;
   const start = performance.now();
   busy = true;
   sync();
   const initial = controls.target.clone(),
     offset = camera.position.clone().sub(initial);
-  const [cx, cz, dist] = framing[level + 1];
+  const [cx, cz, dist] = frameFor(new Set([...seen, dest]));
   const target = new T.Vector3(cx, 10, cz);
   const distance = dist * Math.max(1, 1.29 / camera.aspect);
   controls.enabled = false;
   function frame(now) {
     const t = T.MathUtils.clamp((now - start) / 820, 0, 1);
     gate.userData.open(T.MathUtils.smoothstep(t, 0, 0.54));
-    if (t > 0.25 && level === startLevel) {
-      level++;
+    if (t > 0.25 && !seen.has(dest)) {
+      seen.add(dest);
       sync();
     }
     const a = T.MathUtils.smoothstep(t, 0.2, 1);
@@ -373,18 +437,19 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 canvas.addEventListener("pointermove", (e) => {
   if (!current.route || busy) return;
-  const hit = current.route.pick(e, canvas, camera, level);
+  const hit = current.route.pick(e, canvas, camera, seen);
   hint.textContent = hit.text ?? "Hover a hex · Click a door";
   canvas.style.cursor = hit.open ? "pointer" : "grab";
 });
 canvas.addEventListener("click", (e) => {
   if (
-    current.route &&
-    down &&
-    Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5 &&
-    current.route.pick(e, canvas, camera, level).open
+    !current.route ||
+    !down ||
+    Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 5
   )
-    openDoor();
+    return;
+  const hit = current.route.pick(e, canvas, camera, seen);
+  if (hit.open) openDoor(hit.open);
 });
 for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
@@ -393,7 +458,11 @@ for (const b of document.querySelectorAll("button")) {
     if (id === "stacked") stacked = !stacked;
     else if (Object.hasOwn(finishes, id)) palette = id;
     else if (rooms[id]) {
-      const change = !!current.route !== (id === "crossing");
+      const change = chambers || !!current.route !== (id === "crossing");
+      if (chambers) {
+        resetRooms();
+        palette = id === "sunken" ? "salvage" : "harbor";
+      }
       locationId = id;
       sync();
       if (change) {
@@ -402,8 +471,7 @@ for (const b of document.querySelectorAll("button")) {
       }
     } else if (id === "advance") return openDoor();
     else if (id === "reset") {
-      level = 0;
-      current.route.gates.forEach((g) => g.userData.open(0));
+      resetRooms();
       view = "table";
       pose();
     } else if (["cut", "fade", "low", "full"].includes(id)) mode = id;

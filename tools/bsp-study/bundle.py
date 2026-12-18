@@ -6,8 +6,11 @@ root = Path(sys.argv[1])
 # Campaign layouts must never slip into a shareable study on directory reuse.
 if "--warehouse" in sys.argv[3:]:
     scenes = [root / "warehouse" / "room.json"]
+elif "--chambers" in sys.argv[3:]:
+    scenes = [root / name / "room.json" for name in ("sunken", "barrow")]
 else:
-    scenes = sorted(p for p in root.glob("*/room.json") if p.parent.name != "warehouse")
+    public = {"crossing", "tomb", "deck", "landing", "woods", "cave"}
+    scenes = sorted(p for p in root.glob("*/room.json") if p.parent.name in public)
 template = Path("template.html").read_text()
 template += "\n<!--\n" + Path(sys.argv[2]).read_text() + "\n-->\n"
 bundle = (root / "viewer.js").read_text().replace("</script>", r"<\/script>")
