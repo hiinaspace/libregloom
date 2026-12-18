@@ -5,7 +5,6 @@ from math import hypot, sqrt
 
 import coast
 from brushes import Frame, prism
-from rooms import pillar
 
 # Exact integer coordinates on the corner lattice, independent of map rotation.
 CORNERS = [(1, 1), (0, 2), (-1, 1), (-1, -1), (0, -2), (1, -1)]
@@ -142,8 +141,8 @@ def architecture(result, floors, doors, sections, name):
             )
             c.update(axis=[a, b], half=[half, 5])
             h, cap = {
-                "eclipse": (54, "inlay"),
-                "cove": (46, "bronze"),
+                "eclipse": (51, "inlay"),
+                "cove": (43, "bronze"),
                 "vessel": (31, "deck"),
             }[name]
             if name == "vessel" and d["room"] == 0:
@@ -156,7 +155,7 @@ def architecture(result, floors, doors, sections, name):
             with sections.model(c, "base"):
                 f.block(23 + half, 0, half, 5, -31, 7.12, stone)
             with sections.model(c, "wall"):
-                f.block(23 + half, 0, half, 4, 7.25, h, stone)
+                f.block(23 + half, 0, half, 4, 7.5, h, stone)
                 f.block(23 + half, 0, half, 5, h, h + 4, cap)
 
     # One focal bay per room, favouring a long wall facing the table camera.
@@ -187,25 +186,55 @@ def architecture(result, floors, doors, sections, name):
         half = length / 2
         c = cell(r, [f.at(i * half, j * 11) for i in [-1, 1] for j in [-1, 1]], "wall")
         c.update(axis=[a, b], half=[half, 11])
+        start = joint(runs[index - 1], run)
+        end = joint(run, runs[(index + 1) % len(runs)])
+        c["miter"] = True
         if name == "vessel":
-            start = joint(runs[index - 1], run)
-            end = joint(run, runs[(index + 1) % len(runs)])
-            c["miter"] = True
             coast.edge(c, sections, r, f, half, start, end, run in landmarks)
             continue
-        with sections.model(c, "base"):
-            f.block(0, 0, half, 11, -32, 7, stone)
-            # Round corner stones close the outside of convex mitres.
-            pillar(*f.at(-half, 0), 11.5, -31, 7.12, stone, n=8)
-            pillar(*f.at(half, 0), 11.5, -31, 7.16, stone, n=8)
-        with sections.model(c, "wall"):
-            coast.wall(name, r, f, length, run in landmarks)
-            height = {"eclipse": 74, "cove": 56}[name]
-            pillar(
-                *f.at(-half, 4),
-                9,
-                7.2,
-                height,
-                stone,
-                n=8,
-            )
+        masonry(c, sections, name, r, f, half, start, end, run in landmarks)
+
+
+def masonry(c, sections, name, r, f, half, start, end, focal):
+    length = 2 * half
+    stone = c["stone"]
+    # Use one mitred stone joint instead of overlapping cylindrical
+    # end caps. Short necks narrow to leave a positive outer edge.
+    depth = min(
+        12 if length < 40 or min(start, end) < -0.9 else 19,
+        (length - 1) / max(0.01, -start - end),
+    )
+
+    def course(left, right, low, high, mat):
+        prism(
+            [
+                f.at(left[1], 11 - depth),
+                f.at(right[1], 11 - depth),
+                f.at(right[0], 11),
+                f.at(left[0], 11),
+            ],
+            low,
+            high,
+            mat,
+        )
+
+    left = (-half, -half - start * depth)
+    right = (half, half + end * depth)
+    with sections.model(c, "base"):
+        course(left, right, -32, 7, stone)
+    with sections.model(c, "wall"):
+        h, cap = {"eclipse": (58, "inlay"), "cove": (46, "bronze")}[name]
+        lo = max(left) + 1
+        hi = min(right) - 1
+
+        def pier(p, q):
+            course(p, q, 7.25, h, stone)
+            course(p, q, h, h + 4, cap)
+
+        if hi - lo < 40:
+            pier(left, right)
+        else:
+            pier(left, (lo, lo))
+            pier((hi, hi), right)
+            frame = Frame(*f.at((lo + hi) / 2, 0), f.a, f.b)
+            coast.wall(name, r, frame, hi - lo, focal)

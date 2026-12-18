@@ -337,7 +337,10 @@ function pose() {
         eye.splice(0, 3, x, 39, z);
       } else {
         const landmark = current.details
-          .filter((d) => d.room === latest && d.point.z < z)
+          .filter(
+            (d) =>
+              d.room === latest && (d.point.z < z || locationId === "eclipse"),
+          )
           .sort((a, b) => b.span - a.span)[0];
         if (landmark) {
           focusWall = landmark.index;

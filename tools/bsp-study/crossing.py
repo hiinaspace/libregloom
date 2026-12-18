@@ -241,7 +241,7 @@ def build():
         if kind == "bench" and q == 1:
             bench(x + 24, y)
         if kind == "water":
-            pillar(x, y, 27.6, 0, 1.2, "pool", n=6, phase=tau / 12)
+            pillar(x, y, 27.6, -0.5, 1.2, "pool", n=6, phase=tau / 12)
         if kind == "pillar":
             for z, t, rad, mat in [
                 (0, 7, 20, stone),

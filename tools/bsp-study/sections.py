@@ -81,7 +81,7 @@ class Sections:
                 for side in (-1, 1):
                     u = side * 20
                     b(u, 0, 3.8, 6, 0, 54 if wreck else 49, "post")
-                    b(u, 0, 4.2, 7, 0, 11, "tide" if not wreck else "hull")
+                    b(u, 0, 4.2, 6.75, 0, 11, "tide" if not wreck else "hull")
                     for h in (12, 36, 40):
                         b(u, 0, 4, 6.6, h, h + 2, "cord" if wreck else "iron")
                 b(0, 0, 26, 5, 44, 49, "beam")
@@ -140,7 +140,7 @@ class Sections:
                     b(side * 8, 0, 7.95, 2, 0.1, 43, "marble")
                     b(side * 1, 0, 0.8, 2.6, 1, 43, "brass")
                     b(side * 9, 0, 1, 2.5, 3, 20, "inlay", lean=-side * 7)
-                    b(side * 2, 0, 1, 2.5, 20, 37, "inlay", lean=side * 7)
+                    b(side * 2, 0, 1, 2.35, 20, 37, "inlay", lean=side * 7)
                     continue
                 b(
                     side * 8,
@@ -149,12 +149,12 @@ class Sections:
                     2,
                     0.1,
                     43,
-                    {"cove": "iron", "vessel": "stave"}.get(theme, "post"),
+                    {"cove": "steel", "vessel": "stave"}.get(theme, "post"),
                 )
                 for h in [5, 33]:
                     b(side * 8, 0, 7.9, 2.6, h, h + 3, "iron")
                     for u in [4, 13]:
                         b(side * u, 0, 0.9, 3, h + 0.7, h + 2.3, trim)
                 b(side * 1.2, 0, 1, 2.45, 1, 42, trim)
-                b(side * 5, 0, 2.7, 2.8, 16, 24, "iron")
+                b(side * 5, 0, 2.45 if theme == "cove" else 2.7, 2.8, 16, 24, "iron")
                 b(side * 5, 0, 1.6, 3.3, 18, 22, trim)
