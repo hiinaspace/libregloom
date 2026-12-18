@@ -4,6 +4,40 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { unzipSync } from "fflate";
 const rooms = JSON.parse(document.querySelector("#room").textContent);
+const dock = !!rooms.warehouse;
+let palette = "harbor",
+  stacked = false;
+const finishes = {
+  harbor: {},
+  customs: {
+    cloth: [3.7, 0.55, 0.31],
+    plaster: [1, 0.82, 0.58],
+    wood: [1.15, 0.93, 0.88],
+    glaze: [1.25, 0.72, 0.48],
+  },
+  salvage: {
+    cloth: [0.9, 1.32, 0.58],
+    plaster: [0.52, 0.75, 0.68],
+    wood: [0.63, 0.82, 0.84],
+    glaze: [0.68, 1.1, 0.85],
+  },
+};
+const channels = {
+  sail: "cloth",
+  pennant: "cloth",
+  lime: "plaster",
+  flaked: "plaster",
+  beam: "wood",
+  post: "wood",
+  floor: "wood",
+  glaze: "glaze",
+};
+if (dock) {
+  document.title = "Old Docks · Room studies";
+  document.querySelector("h1").textContent = "Old Docks";
+  document.querySelector("nav").innerHTML =
+    '<button id=harbor data-key="1">1 · Indigo</button><button id=customs data-key="2">2 · Madder</button><button id=salvage data-key="3">3 · Verdigris</button><button id=stacked data-key=m>Stack loot</button>';
+}
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 1, 2800);
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -59,7 +93,13 @@ function makeRoom(room) {
       tile: { value: maps.wad[key] },
       atlas: { value: baked },
       lit: { value: true },
-      lamp: { value: key === "lamp" },
+      lamp: { value: key === "lamp" || key === "skylight" },
+      tint: { value: new T.Vector3(1, 1, 1) },
+      shine: {
+        value:
+          key === "coin" && dock ? 0.32 : key === "brass" && dock ? 0.55 : 0,
+      },
+      textile: { value: key === "pennant" },
     };
     const mat = (materials[key] ??= new T.ShaderMaterial({
       uniforms: uniforms[key],
@@ -74,14 +114,18 @@ function makeRoom(room) {
       fragmentShader: `
       varying vec2 st,lm;
       uniform sampler2D tile,atlas;
-      uniform bool lit,lamp;
+      uniform bool lit,lamp,textile;
+      uniform vec3 tint;
+      uniform float shine;
       void main(){
         vec3 rgb=texture2D(tile,st).rgb;
         vec3 l=pow(max(vec3(.044),texture2D(atlas,lm).rgb*2.25),vec3(.69));
         #ifndef WALL_ALPHA
           #define WALL_ALPHA 1.
         #endif
-        gl_FragColor=vec4(rgb*(lamp?vec3(1.25):lit?l:vec3(.85)),WALL_ALPHA);
+        vec3 tintMask = textile && rgb.r>.44 ? vec3(1.) : tint;
+        vec3 surface=rgb*tintMask*(lamp?vec3(1.25):lit?l:vec3(.85));
+        gl_FragColor=vec4(surface+shine*rgb*vec3(1.,.86,.48),WALL_ALPHA);
       }`,
     }));
     const mesh = new T.Mesh(geo, mat);
@@ -133,6 +177,7 @@ function draw() {
       level,
       mode,
       showGrid,
+      stacked,
     );
   }
   renderer.render(scene, camera);
@@ -145,8 +190,18 @@ controls.addEventListener("change", draw);
 controls.addEventListener("end", settle);
 let view = "table",
   variant = "rgb",
-  locationId = "crossing",
+  locationId = dock ? "warehouse" : "crossing",
   light = true;
+const framing = dock
+  ? [
+      [0, 0, 788],
+      [25, -83, 1040],
+    ]
+  : [
+      [0, 0, 645],
+      [30, -81, 958],
+      [186, -61, 1080],
+    ];
 function pose() {
   const fit = Math.max(1, 1.29 / camera.aspect);
   const [eye, aim] =
@@ -162,11 +217,7 @@ function pose() {
             [162, 38, -91],
           ];
   if (current?.route) {
-    const [cx, cz, dist] = [
-      [0, 0, 645],
-      [30, -81, 958],
-      [186, -61, 1080],
-    ][level];
+    const [cx, cz, dist] = framing[level];
     aim.splice(0, 3, cx, 10, cz);
     const offset =
       view === "table"
@@ -174,7 +225,13 @@ function pose() {
         : view === "walk"
           ? [-0.38, 0.15, 0.22]
           : [0.19, 0.35, 0.17];
+    if (dock && view === "table") offset.splice(0, 3, -0.68, 0.79, 0.31);
     eye.splice(0, 3, ...aim.map((a, i) => a + offset[i] * dist * fit));
+    if (dock && view !== "table") {
+      const detail = view === "wall";
+      aim.splice(0, 3, ...(detail ? [32, 30, -218] : [0, 21, 0]));
+      eye.splice(0, 3, ...(detail ? [-70, 79, -68] : [26, 52, 190]));
+    }
   }
   camera.position.set(...eye);
   controls.target.set(...aim);
@@ -200,22 +257,25 @@ function sync() {
   document.querySelector("#walls").hidden = !current.route;
   document.querySelector("#routeTools").hidden = !current.route;
   document.querySelector("#reset").disabled = busy;
-  document.querySelector("#advance").disabled = level === 2 || busy;
-  document.querySelector("#advance").textContent = [
-    "Open door 1",
-    "Open door 2",
-    "All rooms open",
-  ][level];
+  document.querySelector("#advance").disabled =
+    level === framing.length - 1 || busy;
+  document.querySelector("#advance").textContent = dock
+    ? level
+      ? "Room revealed"
+      : "Open door"
+    : ["Open door 1", "Open door 2", "All rooms open"][level];
   stage.dataset.rooms = level + 1;
   hint.textContent = current.route
     ? "Hover a hex · Click a door"
     : "Drag to orbit · Scroll to zoom";
-  const walkable = rooms.crossing.cells.filter((c) => c.kind === "floor");
-  const spots = [0, 1, 2].flatMap((room, i) => {
+  const walkable = (dock ? rooms.warehouse : rooms.crossing).cells.filter(
+    (c) => c.kind === "floor",
+  );
+  const spots = framing.flatMap((_, i) => {
     const list = walkable.filter(
-      (c) => c.room === room && !(room === 0 && c.x === -48 && c.z < 0),
+      (c) => c.room === i && !(i === 0 && c.x === -48 && c.z < 0),
     );
-    const count = [6, 6, 4][i];
+    const count = (dock ? [12, 4] : [6, 6, 4])[i];
     return Array.from(
       { length: count },
       (_, j) => list[Math.floor(((j + 0.5) * list.length) / count)],
@@ -233,7 +293,9 @@ function sync() {
     stand.position.set(c.x, 0, c.z);
     stand.visible = c.room <= level;
     const tile = current.route
-      ? ["dust", "shale", "snow"][c.room]
+      ? dock
+        ? "floor"
+        : ["dust", "shale", "snow"][c.room]
       : {
           tomb: "dust",
           cave: "shale",
@@ -246,6 +308,7 @@ function sync() {
   for (const [key, u] of Object.entries(uniforms)) {
     u.tile.value = maps[variant][key] ?? maps.wad[key];
     u.lit.value = light;
+    u.tint.value.set(...(finishes[palette][channels[key]] ?? [1, 1, 1]));
   }
   for (const b of document.querySelectorAll("button")) {
     const id = b.id;
@@ -253,6 +316,8 @@ function sync() {
       "aria-pressed",
       (id === "cast" && party.visible) ||
         id === locationId ||
+        (id === "stacked" && stacked) ||
+        id === palette ||
         id === variant ||
         id === view ||
         id === mode ||
@@ -264,7 +329,7 @@ function sync() {
   draw();
 }
 function openDoor() {
-  if (busy || level >= 2 || !current.route) return;
+  if (busy || level >= framing.length - 1 || !current.route) return;
   const startLevel = level;
   const gate = current.route.gates[level];
   const start = performance.now();
@@ -272,13 +337,9 @@ function openDoor() {
   sync();
   const initial = controls.target.clone(),
     offset = camera.position.clone().sub(initial);
-  const target = new T.Vector3(
-    level === 0 ? 30 : 186,
-    10,
-    level === 0 ? -81 : -61,
-  );
-  const distance =
-    (level === 0 ? 958 : 1080) * Math.max(1, 1.29 / camera.aspect);
+  const [cx, cz, dist] = framing[level + 1];
+  const target = new T.Vector3(cx, 10, cz);
+  const distance = dist * Math.max(1, 1.29 / camera.aspect);
   controls.enabled = false;
   function frame(now) {
     const t = T.MathUtils.clamp((now - start) / 820, 0, 1);
@@ -329,7 +390,9 @@ for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
     const id = b.id;
     if (busy) return;
-    if (rooms[id]) {
+    if (id === "stacked") stacked = !stacked;
+    else if (Object.hasOwn(finishes, id)) palette = id;
+    else if (rooms[id]) {
       const change = !!current.route !== (id === "crossing");
       locationId = id;
       sync();

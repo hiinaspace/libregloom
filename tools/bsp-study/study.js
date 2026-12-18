@@ -80,10 +80,18 @@ function door(cell, tiles) {
   const frame = new T.Group();
   frame.position.set(cell.x, 0, cell.z);
   if (cell.room === 0) frame.rotation.y = Math.PI / 2;
-  const wood = new T.MeshStandardMaterial({ map: tiles.timber });
+  const wood = new T.MeshStandardMaterial({
+    map: tiles.post ?? tiles.timber,
+    color: tiles.post ? 0x804025 : 0xffffff,
+  });
   const box = (parent, x, y, z, w, h, d, mat) =>
     part(parent, new T.BoxGeometry(w, h, d), mat, x, y, z);
   const leaves = [];
+  if (tiles.post) {
+    box(frame, 0, 48, 0, 15, 7, 50, wood);
+    box(frame, 0, 53, 0, 17, 3, 54, iron);
+    for (const x of [-1, 1]) box(frame, x * 8, 48, 0, 2, 9, 8, metal);
+  }
   for (const s of [-1, 1]) {
     box(frame, 0, 24, s * 21, 12, 48, 6, iron);
     for (const y of [4, 43]) box(frame, 0, y, s * 21, 14, 5, 7, metal);
@@ -116,8 +124,35 @@ const names = {
   ice: "Ice spires",
   rock: "Boulders",
   cart: "Supply crate",
+  bundle: "Netted cargo",
+  shelf: "Cargo shelf",
+  cask: "Cask",
   bench: "Apothecary bench",
 };
+// Slatted pools supplement the coarse baked lightmap. Keep them attached
+// to the sill, so a camera cut never changes the light on the merchandise.
+function shutterLight(base, [x, z, a, b, width]) {
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying vec2 v;
+      void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 v;
+      void main(){
+        vec2 p=v-.5;
+        p.x+=.22*p.y;
+        float slat=smoothstep(.20,.39,abs(fract(6.*p.y)-.5));
+        float rim=1.-smoothstep(.36,.48,abs(p.x));
+        float fade=1.-smoothstep(.29,.5,abs(p.y));
+        float mullion=smoothstep(.015,.044,abs(p.x+.13));
+        gl_FragColor=vec4(.38,.72,.98,.31*slat*rim*fade*mullion);
+      }`,
+  });
+  const pool = part(base, new T.PlaneGeometry(width, 91), mat, x, 0.12, z);
+  pool.rotation.x = -Math.PI / 2;
+  pool.rotation.z = Math.atan2(b, a);
+}
+
 export function passage(cells, tiles) {
   const group = new T.Group();
   const heights = cells.map(() => 0);
@@ -131,16 +166,43 @@ export function passage(cells, tiles) {
   const gates = [],
     targets = [];
   const grids = [];
+  const piles = [];
+  const doubloon = new T.MeshBasicMaterial({ color: 0xffcc4a });
+  const rim = new T.MeshBasicMaterial({ color: 0xb36c1e });
+  const coin = new T.CylinderGeometry(4, 4, 1.6, 8);
   const ray = new T.Raycaster();
   for (const [i, c] of cells.entries()) {
     const { base } = parts[i];
+    if (c.kind === "coins" && tiles.floor) {
+      const stack = new T.Group();
+      base.add(stack);
+      piles.push(stack);
+      for (const [x, z, h, n] of [
+        [-9, -3, 5, 4],
+        [-2, -7, 7, 7],
+        [6, -4, 4, 4],
+        [6, 5, 6, 3],
+        [-3, 3, 9, 4],
+      ]) {
+        for (let j = 0; j < n; j++)
+          part(
+            stack,
+            coin,
+            [rim, doubloon, rim],
+            c.x + x,
+            h + 0.9 + j * 1.85,
+            c.z + z,
+          );
+      }
+    }
     if (c.bounds) {
       // BSP compilers remove shared faces. A closed inset solid behind the
       // baked skin seals each section even when its neighbor is unrevealed.
       const [x, z, u, v] = c.bounds;
       const wall = c.kind === "wall";
+      for (const window of c.shutters ?? []) shutterLight(base, window);
       const height = wall ? 39 : 32;
-      const tile = tiles[["ashlar", "basalt", "old"][c.room]];
+      const tile = tiles[c.stone ?? ["ashlar", "basalt", "old"][c.room]];
       const shell = new T.BoxGeometry(
         u - x - 0.15,
         height - 0.16,
@@ -274,7 +336,8 @@ export function passage(cells, tiles) {
     }
     return faded.get(mat);
   }
-  function update(cam, level, mode, grid) {
+  function update(cam, level, mode, grid, stacked) {
+    for (const pile of piles) pile.visible = stacked;
     grids.forEach(
       ({ edge, reveal }) => (edge.visible = grid && level >= reveal),
     );

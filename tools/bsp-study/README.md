@@ -95,3 +95,45 @@ plate, water and two-cell bench are visual examples. Hover for labels.
 The bench spans both blocked cells. Props are baked into the model here.
 A playable board will need independent objects for looted, sprung and
 destroyed states. Trap conditions are counted but have no visual encoding yet.
+
+## Old Docks · private layout study
+
+This is a separate, local warehouse build for the imported two-room dock
+scenario. Keep the map, cell data, BSP, renders and bundled HTML private.
+Use the same prerequisites as above and work in a fresh output folder.
+
+```sh
+set -e
+out=$(mktemp -d)
+uv run --with numpy --with pillow python materials.py "$out" "$PALETTE"
+room="$out/warehouse"
+uv run python warehouse.py ~/.cache/libregloom/digital/scenarios/*008_Hidden*.json "$room/cells.json" > "$room/warehouse.map"
+(cd "$room" && qbsp -bsp2 -threads 2 -nofill warehouse.map && light -threads 2 -extra -lit warehouse.bsp)
+uv run --with numpy --with pillow python pack.py "$room" "$PALETTE"
+../../node_modules/.bin/esbuild viewer.js --bundle --minify --outfile="$out/viewer.js"
+uv run python bundle.py "$out" ../../node_modules/three/LICENSE --warehouse
+node verify.mjs "$out/index.html"
+```
+
+Use 1–3 to switch finishes, W for the pennant and threshold, E for the
+aisle, T for the tabletop. M compares stacked and single drops everywhere.
+O opens the room, R resets it. Loaded figures are scale references. The
+room outline assumes rectangular rooms joined by a north threshold.
+Footprints come from the private cache. The scenery choices are original.
+The default bundle excludes the warehouse even if its room.json exists.
+
+### What to reuse
+
+- Give each wall run a shared sill and one visibility decision. Subdivide
+  above it into roughly 74-unit bays with the same depth and post sockets.
+  Stretch the infill to meet the next corner. Keep posts and trim fixed.
+  Save a special panel such as the fish sign for a landmark.
+- Place a shelf by the midpoint and axis of its two cells. Change the
+  silhouette with shelf height, then change the load. Keep cargo within
+  the footprint. Defer destructible props to runtime in a playable build.
+- Make color decisions for a whole site. Tint wood, plaster, cloth and
+  glaze separately. Keep metal, loot, the stencil and light colors readable.
+  The viewer adds shutter stripes and material tints on top of the BSP bake.
+- Test both above and inside the board. See [Burgess and Purkeypile on
+  fitting kits together](https://www.gamedeveloper.com/design/skyrim-s-modular-approach-to-level-design)
+  and [material masking in a modular streetscape](https://80.lv/articles/creating-a-stylized-barcelona-environment-using-a-modular-architecture-kit).

@@ -107,3 +107,61 @@ for room, tiles in sets.items():
         Image.fromarray(pixels).save(path / f"{name}.png")
     if room == "landing":
         Image.fromarray(np.hstack(list(tiles.values()))).save(path / "glacier-row.png")
+
+# Dock kit. Keep grime in the indexed ramps so palette changes preserve wear.
+planks = 0.50 + noise(4, 42) * 0.41 + grain * 0.18 + noise(3, 8) * 0.33
+joint = (Y % 8 == 0) | ((X + Y // 8 * 23) % 64 == 0)
+planks[joint] -= 0.42
+planks[Y % 8 == 1] += 0.12
+oak = ramp(planks, [(25, 20, 19), (114, 77, 52), (206, 163, 111)])
+timber = ramp(planks, [(12, 11, 14), (72, 44, 31), (142, 87, 45)])
+chips = noise(7, 8) + noise(19, 19) * 0.35 + grain * 0.34
+
+
+def limewash(threshold):
+    lime = ramp(f, [(78, 62, 43), (190, 161, 121), (245, 230, 198)])
+    lime[chips > threshold] = stone[chips > threshold]
+    lime[chips > threshold + 0.13] = basalt[chips > threshold + 0.13]
+    return lime
+
+
+sail = ramp(f, [(13, 22, 32), (33, 67, 109), (102, 138, 157)])
+# A stencilled herring. The banner is aligned to the center of a full tile below.
+xx, yy = X - 32, Y - 32
+fish = ((xx / 19) ** 2 + (yy / 8) ** 2 < 1) | (
+    (xx < -14) & (xx > -26) & (abs(yy) < -xx - 14)
+)
+fish &= ((xx - 11) ** 2 + yy**2 > 3) & (grain < 0.39)
+flag = sail.copy()
+flag[fish | (abs(yy) == 24)] = limewash(0.5)[fish | (abs(yy) == 24)]
+tide = stone.copy()
+tide[Y > 40] = (stone[Y > 40].astype(float) * 0.38 + moss[Y > 40] * 0.55).astype(
+    "uint8"
+)
+dock = {
+    "dark": basalt // 2,
+    **common,
+    **sets["deck"],
+    "stone": stone,
+    "coin": sets["crossing"]["coin"],
+    "floor": oak,
+    "beam": timber,
+    "post": timber.transpose(1, 0, 2),
+    "stave": oak.transpose(1, 0, 2),
+    "tide": tide,
+    "lime": limewash(0.31),
+    "flaked": limewash(0.08),
+    "glaze": ramp(f, [(44, 60, 66), (131, 148, 142), (205, 203, 176)]),
+    "sail": sail,
+    "pennant": flag,
+    "skylight": ramp(f, [(41, 116, 171), (109, 193, 246), (228, 247, 255)]),
+}
+net = ramp(f, [(12, 19, 20), (45, 56, 51), (88, 95, 83)])
+knot = np.minimum((X + Y) % 9, (X - Y) % 9)
+net[knot < 2] = sets["deck"]["cord"][knot < 2]
+dock["net"] = net
+path = root / "warehouse"
+path.mkdir(exist_ok=True)
+wad(path / "warehouse.wad", dock, pal)
+for name, pixels in dock.items():
+    Image.fromarray(pixels).save(path / f"{name}.png")
