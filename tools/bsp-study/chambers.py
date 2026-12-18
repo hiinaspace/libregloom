@@ -7,6 +7,7 @@ from pathlib import Path
 from random import Random
 
 import coast
+import shoreline
 from brushes import Frame, box, face
 from fittings import chest, coins, plate
 from rooms import light, lights, pillar
@@ -92,7 +93,7 @@ def rectangles(grid):
         yield kind, x, y, u, v
 
 
-def shell(floors, doors, shaped=False):
+def shell(floors, doors):
     # Plan the architecture on a four-unit lattice, independently of the hex overlay.
     snap = lambda n: 4 * round(n / 4)
 
@@ -104,15 +105,7 @@ def shell(floors, doors, shaped=False):
     plans = []
     for floor in floors:
         x, y, u, v = bounds(floor)
-        if shaped:
-            # Split long bent rooms into runs of similar width.
-            plan = set()
-            for row in sorted({y for x, y in floor}):
-                xs = [x for x, y in floor if abs(y - row) < pitch * 1.1]
-                plan.update(area(min(xs) - 32, row - 28, max(xs) + 32, row + 28))
-            plans.append(plan)
-        else:
-            plans.append(set(area(x - 32, y - 32, u + 32, v + 32)))
+        plans.append(set(area(x - 32, y - 32, u + 32, v + 32)))
     runs = {}
     for d in doors:
         a, b = d["room"], d["to"]
@@ -136,8 +129,6 @@ def shell(floors, doors, shaped=False):
         left, right = sorted(
             [a, b], key=lambda r: sum(p[axis] for p in floors[r]) / len(floors[r])
         )
-        if shaped:
-            lo, hi = -28, 24
         for t in range(lo, hi + 1, 4):
             # Leave the two far ends of offset rooms free to widen again.
             for k in range(-168, 168, 4):
@@ -156,19 +147,6 @@ def shell(floors, doors, shaped=False):
                         plans[a].add(p)
                     else:
                         runs[p] = a
-    if shaped:
-        for i, one in enumerate(plans):
-            for j, two in enumerate(plans[:i]):
-                for p in one & two:
-
-                    def distance(ps, p=p):
-                        return min(
-                            max(abs(p[0] + 2 - x), abs(p[1] + 2 - y)) for x, y in ps
-                        )
-
-                    (one if distance(floors[i]) > distance(floors[j]) else two).remove(
-                        p
-                    )
     floor = {}
     for i, plan in enumerate(plans):
         assert not plan.intersection(floor), (i, len(plan.intersection(floor)))
@@ -245,12 +223,14 @@ def grave_bay(p, span, i):
 
 
 def architecture(result, floors, doors, crypt, sections, name):
-    floor, walls = shell(floors, doors, name not in ("sunken", "barrow"))
+    if name in coast.stone:
+        return shoreline.architecture(result, floors, doors, sections, name)
+    floor, walls = shell(floors, doors)
     for wall, plan in [(False, floor), (True, walls)]:
         for r, x, y, u, v in rectangles(plan):
             cx, cy = (x + u) / 2, (y + v) / 2
             width, depth = u - x, v - y
-            stone = coast.stone.get(name, "brick" if crypt else "tide")
+            stone = "brick" if crypt else "tide"
             result.append(
                 {
                     "x": cx,
@@ -270,21 +250,11 @@ def architecture(result, floors, doors, crypt, sections, name):
                     -32,
                     7 if wall else 0,
                     stone,
-                    stone
-                    if wall
-                    else "sand"
-                    if name == "vessel" and r == 0
-                    else "floor",
+                    stone if wall else "floor",
                 )
             if not wall:
                 continue
             with sections.model(result[-1], "wall"):
-                if name in coast.stone:
-                    x1, y1, x2, y2 = bounds(floors[r])
-                    coast.wall(
-                        name, r, cx, cy, width, depth, ((x1 + x2) / 2, (y1 + y2) / 2)
-                    )
-                    continue
                 span = max(width, depth)
                 if crypt and min(width, depth) == 8 and span >= 42:
                     p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
@@ -559,7 +529,8 @@ def build(s, name, out):
             light((x + u) / 2, v - 20, 62, 220, "255 121 46")
     for d in doors:
         for side in [-1, 1]:
-            dx, dy = (0, side * 31) if d["across"] else (side * 31, 0)
+            a, b = d.get("axis", (1, 0) if d["across"] else (0, 1))
+            dx, dy = -b * side * 31, a * side * 31
             light(
                 d["x"] + dx,
                 -d["z"] + dy,

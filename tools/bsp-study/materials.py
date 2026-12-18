@@ -170,7 +170,8 @@ for name, pixels in dock.items():
 brick = ramp(f, [(41, 23, 24), (131, 78, 57), (189, 147, 110)])
 brick[(Y % 12 == 0) | ((X + Y // 12 * 16) % 32 == 0)] //= 2
 paving = ramp(f, [(37, 30, 33), (119, 92, 81), (176, 148, 116)])
-paving[(Y % 32 == 0) | ((X + Y // 32 * 16) % 32 == 0)] //= 2
+seams = (Y % 8 == 0) | ((X + Y // 8 * 8) % 16 == 0)
+paving[seams] = paving[seams] * 0.78
 pool = ramp(
     0.49 + noise(3, 25) * 0.45 + grain * 0.13 + cloud * 0.32,
     [(17, 34, 30), (46, 110, 93), (162, 198, 127)],
@@ -198,6 +199,15 @@ corona[radius < 16 + noise(17, 18) * 5] = [220, 116, 56]
 corona[radius < 14] = [255, 215, 140]
 corona[radius < 12] = [13, 10, 29]
 corona[(radius >= 16) & (radius < 25) & (np.cos(angle * 14) > 0.94)] = [229, 133, 71]
+crescent = dusk.copy()
+crescent[(radius < 13) & ((X - 38) ** 2 + (Y - 27) ** 2 > 13**2)] = [232, 209, 168]
+stars = dusk.copy()
+for x, y in [(10, 31), (21, 22), (31, 28), (37, 18), (51, 13), (46, 34)]:
+    stars[(abs(X - x) * abs(Y - y) == 0) & (abs(X - x) + abs(Y - y) < 4)] = [
+        238,
+        199,
+        119,
+    ]
 inlay = marble.copy()
 inlay[(seal == 6) | (Y % 16 == 0)] = gold[(seal == 6) | (Y % 16 == 0)]
 for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
@@ -231,6 +241,8 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
         marble=marble,
         dusk=dusk,
         corona=corona,
+        crescent=crescent,
+        stars=stars,
         inlay=inlay,
         canvas=limewash(0.45),
         thorn=sets["woods"]["red"],
@@ -241,9 +253,9 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
             pool=water,
         )
     if name == "eclipse":
-        tile = marble.copy()
-        tile[(X % 32 == 0) | (Y % 32 == 0)] //= 2
-        tile[(X % 32 < 3) & (Y % 32 < 3)] = [194, 154, 98]
+        tile = np.minimum(marble.astype(float) * 1.13, 255).astype("uint8")
+        tile[(X % 8 == 0) | (Y % 8 == 0)] = tile[(X % 8 == 0) | (Y % 8 == 0)] * 0.86
+        tile[(X % 16 == 0) & (Y % 16 == 0)] = [140, 117, 95]
         tiles.update(floor=tile)
     if name == "vessel":
         tiles.update(

@@ -1,6 +1,7 @@
+# Plane rounding at four decimals clips narrow diagonal trim in qbsp.
 def face(a, b, c, texture, axis):
     def point(v):
-        return "( " + " ".join(f"{i:.4f}" for i in v) + " )"
+        return "( " + " ".join(f"{i:.9f}" for i in v) + " )"
 
     print(point(a), point(b), point(c), texture, axis, "0 1 1")
 
@@ -56,6 +57,6 @@ class Frame:
             1,
             (lean * self.a, lean * self.b),
             (self.a, self.b, w)
-            if mat in ("pennant", "corona", "dusk", "wheel")
+            if mat in ("pennant", "corona", "crescent", "stars", "dusk", "wheel")
             else None,
         )

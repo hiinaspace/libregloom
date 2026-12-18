@@ -176,8 +176,11 @@ focus the latest revealed room. T frames all visible rooms.
 The generator expects these five tree-shaped layouts, each with one
 revealed root. It orders the rooms from that root. Shared threshold coordinates
 determine the edges. An exterior entry has no destination. Each imported
-cell keeps its original axial location. Room envelopes are squared off
-on a finer four-unit lattice, with a gap for each door and a capped return
-where adjacent wings meet. Empty corners outside the grid are scenery.
+cell keeps its original axial location. Sunken Tumor and Barrow Lair use a
+four-unit lattice. For Cove, Eclipse and Vessel, shoreline.py traces exposed
+hex edges, fills the notches and merges straight spans. The approach hexes
+set the door tangent in Quake XY. Both returns extend to the perimeter.
+The viewer uses the same tangent for panel motion and pocket clipping, and
+tests cutaways in each wall’s local coordinates.
 The study includes all prop records without filtering party size. Figures
 loaded from a local ZIP are scale references. No gameplay state is imported.

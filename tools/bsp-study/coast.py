@@ -9,13 +9,10 @@ from warehouse import cask
 stone = {"eclipse": "marble", "vessel": "hull", "cove": "basalt"}
 
 
-def wall(name, room, cx, cy, w, d, center):
-    a, b = (
-        ((1 if cy < center[1] else -1), 0)
-        if w > d
-        else (0, (1 if cx > center[0] else -1))
-    )
-    length, depth = max(w, d), min(w, d)
+def wall(name, room, run, length, landmark):
+    a, b = run.a, run.b
+    cx, cy = run.x, run.y
+    depth = 22
     n = max(1, round(length / 68))
     half = length / (2 * n)
     for j in range(n):
@@ -23,7 +20,8 @@ def wall(name, room, cx, cy, w, d, center):
         frame = Frame(cx + a * shift, cy + b * shift, a, b)
         block = frame.block
         i = int(abs(cx + cy) // 24) + room + j
-        if depth < 22 or half < 20:
+        focal = landmark and j == n // 2
+        if half < 20:
             h = {"vessel": 28, "eclipse": 58, "cove": 46}[name]
             block(0, 0, half, depth / 2, 7.25, h, stone[name])
             block(
@@ -73,13 +71,25 @@ def wall(name, room, cx, cy, w, d, center):
         elif name == "eclipse":
             block(0, 0, half, 8, 7.25, 19, "marble")
             block(0, 0, half, 8, 19, 22, "inlay")
-            block(0, 0, half, 6, 22, 68, "corona" if i % 3 == 0 else "dusk")
+            block(
+                0,
+                0,
+                half,
+                6,
+                22,
+                68,
+                ("corona", "crescent", "stars")[room]
+                if focal
+                else "dusk"
+                if i % 3
+                else "marble",
+            )
             for side in (-1, 1):
                 block(side * (half - 4), 0, 4, 9, 22, 68, "marble")
                 block(side * (half - 7), 0, 3, 8, 54, 68, "marble", lean=-side * 7)
                 block(side * (half - 4), 0, 4, 10, 50, 54, "brass")
             block(0, 0, half, 10, 68, 73, "marble", "inlay")
-            if i % 3 == 0:
+            if focal:
                 light(*frame.at(0, 25), 41, 156, "255 183 84")
         else:
             # Gunwales become a broken rail near the beach.
@@ -88,14 +98,35 @@ def wall(name, room, cx, cy, w, d, center):
             block(0, 0, half, 8, h, h + 4, "deck")
             for side in [-1, 1]:
                 block(side * (half - 5), 0, 4, 9, 7.25, h + 10, "post", lean=-side * 3)
-            if i % 3 == 0:
+            if focal and room == 0:
                 block(0, 0, 3, 4, h + 4, h + 48, "post")
                 block(0, 0, 19, 3, h + 42, h + 46, "beam")
                 for k in range(-2, 3):
                     block(
                         k * 6, 5, 3, 1, h + 10 + (k * 13) % 15, h + 42, "canvas", lean=2
                     )
-            elif i % 3 == 1:
+            elif focal and room == 2:
+                # Windlass between two timber cheeks.
+                for side in (-1, 1):
+                    block(side * 13, 0, 3, 6, h + 4, h + 23, "post")
+                    block(side * 13, 0, 3.5, 6.5, h + 19, h + 22, "iron")
+                block(0, 0, 19, 2, h + 13, h + 17, "iron")
+                block(0, 0, 10, 6, h + 9, h + 21, "cord")
+            elif focal and room == 3:
+                # Tall stern lanterns mark the treasure hold.
+                for side in (-1, 1):
+                    u = side * 14
+                    block(u, 0, 4, 4, h + 4, h + 16, "post")
+                    block(u, 0, 5, 5, h + 16, h + 27, "lamp")
+                    block(u, 0, 6, 6, h + 27, h + 30, "brass")
+                block(0, 0, 10, 2, h + 9, h + 12, "brass")
+                light(*frame.at(0, 19), h + 23, 156, "255 154 52")
+            elif focal:
+                for side in (-1, 1):
+                    block(side * 16, 0, 2, 3, h + 4, h + 30, "post", lean=side * 3)
+                block(0, 0, 20, 3, h + 27, h + 30, "beam")
+                block(0, 3, 16, 1, h + 6, h + 27, "net")
+            elif i % 4 == 1:
                 block(0, 0, 4, 4, h + 4, h + 15, "lamp")
                 block(0, 0, 5, 5, h + 15, h + 18, "iron")
                 light(*frame.at(0, 20), h + 16, 125, "255 160 63")

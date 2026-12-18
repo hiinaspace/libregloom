@@ -209,8 +209,8 @@ export function passage(cells, tiles) {
           [right, 1],
         ]) {
           leaf.visible = t < 1;
-          if (c.across) leaf.position.x = 16 * t * sign;
-          else leaf.position.z = -16 * t * sign;
+          const [a, b] = c.axis ?? (c.across ? [1, 0] : [0, 1]);
+          leaf.position.set(a * 16 * t * sign, 0, -b * 16 * t * sign);
         }
       };
       base.add(gate);
@@ -233,7 +233,21 @@ export function passage(cells, tiles) {
   // Intersect the segment from the floor to the camera with a padded wall.
   // Give the near side of the figure base 16 units of clearance.
   function masks(cam, p, wall, height) {
-    const [x, z, u, v] = wall.bounds;
+    let [x, z, u, v] = wall.bounds;
+    if (wall.axis) {
+      const [a, b] = wall.axis;
+      const local = (q) => ({
+        x: a * (q.x - wall.x) - b * (q.z - wall.z),
+        z: b * (q.x - wall.x) + a * (q.z - wall.z),
+        kind: q.kind,
+        y: q.y,
+      });
+      cam = local(cam);
+      p = local(p);
+      [u, v] = wall.half;
+      x = -u;
+      z = -v;
+    }
     const pad = p.kind === "door" ? 3 : 16;
     let start = 0,
       end = cam.y > 0 ? Math.min(1, height / cam.y) : 1;
@@ -304,9 +318,8 @@ export function passage(cells, tiles) {
         const sign = section === "left" ? -1 : 1;
         const panel = mesh.material.clone();
         panel.defines = { SLIDING: 1 };
-        const normal = cell.across
-          ? new T.Vector3(sign, 0, 0)
-          : new T.Vector3(0, 0, -sign);
+        const [a, b] = cell.axis ?? (cell.across ? [1, 0] : [0, 1]);
+        const normal = new T.Vector3(a * sign, 0, -b * sign);
         panel.uniforms = {
           ...mesh.material.uniforms,
           slideAxis: { value: normal },

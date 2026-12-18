@@ -102,7 +102,16 @@ function makeRoom(room) {
       tile: { value: maps.wad[key] },
       atlas: { value: baked },
       lit: { value: true },
-      lamp: { value: ["lamp", "skylight", "corona", "dusk"].includes(key) },
+      lamp: {
+        value: [
+          "lamp",
+          "skylight",
+          "corona",
+          "crescent",
+          "stars",
+          "dusk",
+        ].includes(key),
+      },
       tint: { value: new T.Vector3(1, 1, 1) },
       shine: {
         value:
@@ -160,7 +169,11 @@ function makeRoom(room) {
     const mesh = new T.Mesh(geo, mat);
     if (route) route.mount(mesh, Number(index), top);
     else group.add(mesh);
-    if (chambers && ["wheel", "corona", "canvas"].includes(key)) {
+    if (
+      chambers &&
+      top === "wall" &&
+      ["wheel", "corona", "crescent", "stars", "canvas", "net"].includes(key)
+    ) {
       const c = room.cells[index];
       const [x, z, u, v] = c.bounds;
       if (u - x > v - z) {

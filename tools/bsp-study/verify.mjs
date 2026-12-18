@@ -55,6 +55,62 @@ try {
       }),
     );
     assert.deepEqual(boards, [true, true, true, true, true]);
+    const coastal = await page.locator("#room").evaluate((el) => {
+      const { eclipse, vessel, cove } = JSON.parse(el.textContent);
+      function bays(room, material) {
+        return Object.keys(room.mesh).filter(
+          (k) => k.startsWith(material + ":") && k.endsWith(":wall"),
+        ).length;
+      }
+      // The two returns must touch the jambs on the approach side, even
+      // while the room behind the door is still hidden.
+      const sealed = [eclipse, vessel, cove].every(({ cells }) => {
+        const walls = cells.filter((c) => c.kind === "wall");
+        return (
+          walls.some(
+            (w) => Math.abs(w.axis[0] * w.axis[1]) > 0.1 && w.half[0] > 45,
+          ) &&
+          cells
+            .filter((d) => d.kind === "door")
+            .every((d) => {
+              const [a, b] = d.axis;
+              return (
+                Math.abs(Math.hypot(a, b) - 1) < 1e-5 &&
+                [-1, 1].every((sign) =>
+                  walls.some((w) => {
+                    if (w.room !== d.room || w.half[1] !== 5) return false;
+                    const dx = w.x - d.x,
+                      dz = w.z - d.z;
+                    return (
+                      Math.abs(dx * b + dz * a) < 0.01 &&
+                      Math.abs(sign * (dx * a - dz * b) - w.half[0] - 23) < 0.01
+                    );
+                  }),
+                )
+              );
+            })
+        );
+      });
+      const [a, b] = vessel.cells.find(
+        (c) => c.kind === "door" && c.to === 3,
+      ).axis;
+      return {
+        sealed,
+        diagonal: Math.abs(a * b) > 0.4,
+        motifs: [
+          bays(eclipse, "corona"),
+          bays(eclipse, "crescent"),
+          bays(eclipse, "stars"),
+          bays(vessel, "canvas"),
+          bays(vessel, "net"),
+        ],
+      };
+    });
+    assert.deepEqual(coastal, {
+      sealed: true,
+      diagonal: true,
+      motifs: [1, 1, 1, 1, 1],
+    });
     const shown = () => board.getAttribute("data-shown");
     const finish = async (n) => {
       await page.waitForFunction(
