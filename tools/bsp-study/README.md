@@ -184,3 +184,21 @@ The viewer uses the same tangent for panel motion and pocket clipping, and
 tests cutaways in each wall’s local coordinates.
 The study includes all prop records without filtering party size. Figures
 loaded from a local ZIP are scale references. No gameplay state is imported.
+
+### Checking depth conflicts
+
+From this directory, after packing the rooms, run
+
+```sh
+uv run --with numpy python -m unittest test_coplanar
+uv run --with numpy python coplanar.py "$out/vessel/room.json"
+```
+
+The audit works on the exported triangles. It bins them spatially, compares
+same-facing normals within about 0.26 degrees, projects each pair onto its
+dominant plane and clips the overlap to a depth band. It ignores edge contact
+and returns a failure if the accumulated overlap for a mesh pair exceeds
+one square Quake unit within 0.03 units of separation. Use `--epsilon` and
+`--area` to vary these thresholds. The labels give texture, cell index and
+part. The report includes buried surfaces and tests doors in their closed
+pose. It measures geometric risk, not camera-dependent depth precision.
