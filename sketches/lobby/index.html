@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lobby and session flow sketches</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #06080c; color: #eef1f6; font: 14px/1.5 Roboto, system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; }
+    main { width: min(760px, 92vw); display: grid; gap: 14px; padding: 30px 0; }
+    h1 { font: 600 24px Cinzel, Georgia, serif; margin: 0 0 6px; }
+    .s { background: #0a0e14; border: 1px solid #222a36; border-radius: 8px; padding: 14px 18px; display: grid; gap: 6px; }
+    .s h2 { font: 600 18px Cinzel, Georgia, serif; margin: 0; } .s p { margin: 0; color: #9aa4b4; }
+    .l { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    a { color: #eef1f6; background: #161c26; border: 1px solid #2a3342; border-radius: 5px; padding: 6px 12px; text-decoration: none; font-weight: 500; }
+    a:hover { border-color: #b89444; } a.p { background: linear-gradient(#d8b45c, #9a7d3a); color: #080a0e; border-color: #b89444; }
+    .n { color: #6c7687; font-size: 12px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Lobby and session flow</h1>
+  <section class="s"><h2>A</h2><p>The table is always behind; players, character chips and chat are panels over it.</p>
+    <div class="l"><a class="p" href="a.html">Host</a><a href="a.html?as=guest">Guest</a><a href="a.html?as=guest&amp;invite=expired">Old invite</a><a href="a.html?as=guest&amp;invite=wrong">Wrong invite</a></div></section>
+  <section class="s"><h2>B</h2><p>A separate lobby screen first (roster, ready check, Start); the table opens when the host starts.</p>
+    <div class="l"><a class="p" href="b.html">Host</a><a href="b.html?as=guest">Guest</a><a href="b.html?as=guest&amp;invite=expired">Old invite</a><a href="b.html?as=guest&amp;invite=wrong">Wrong invite</a></div></section>
+  <section class="s"><h2>C</h2><p>A camp view is home (party, next scenario, chat); the table is a trip from camp and a result returns everyone there.</p>
+    <div class="l"><a class="p" href="c.html">Host</a><a href="c.html?as=guest">Guest</a><a href="c.html?as=guest&amp;invite=expired">Old invite</a><a href="c.html?as=guest&amp;invite=wrong">Wrong invite</a></div></section>
+  <p class="n">Scripted peers (Maren, Tolliver, Wren) join and chat after you create a table; the dev tab at the top centre of each page toggles away, reconnect, kick, the wire, and a new invite.</p>
+</main>
+</body>
+</html>

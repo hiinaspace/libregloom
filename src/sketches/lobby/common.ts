@@ -55,8 +55,8 @@ export function chatView(opts: { compact?: boolean } = {}) {
       log.replaceChildren(...s.chat.map(m => m.from === null
         ? h('div', { class: 'msg sys' }, m.text)
         : h('div', { class: 'msg' + (m.from === me ? ' mine' : '') }, h('b', {}, m.name), ' ', m.text)));
-      if (stick || s.chat.length !== seen) log.scrollTop = log.scrollHeight;
-      seen = s.chat.length;
+      const changed = s.chat.length !== seen; seen = s.chat.length;
+      if (stick || changed) { log.scrollTop = log.scrollHeight; requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }
     },
   };
 }
@@ -92,6 +92,7 @@ export function devOverlay(session: Session, extra?: (box: HTMLElement) => void)
       h('div', { class: 'dev-row' }, h('span', {}, 'Host'),
         b('new invite', () => { session.host?.rotateInvite(); }),
         ...(session.role === 'guest' ? [b('start', () => session.hostAct({ t: 'start' })), b('win', () => session.hostAct({ t: 'finish', result: 'won' })), b('lose', () => session.hostAct({ t: 'finish', result: 'lost' }))] : [])),
+      ...(session.role === 'guest' ? [h('div', { class: 'dev-row' }, h('span', {}, 'Me'), b('reconnect 5 s', () => session.guest?.drop(5000)), b('host removes me', () => { if (session.guest?.you) session.hostAct({ t: 'kick', player: session.guest.you }); }), link('auto-assign off', 'as=guest&auto=0'))] : []),
       h('div', { class: 'dev-row dim' }, mine ? `phase ${mine.phase} · rev ${mine.rev}` : 'no session yet'),
     );
     extra?.(body);

@@ -36,3 +36,37 @@ What the real implementation would change in `src/play/net.ts`:
   lines) and sent in snapshots or as its own packet; it must not touch history or revision.
 - Ready, scenario choice and Start are lobby state outside the journal, until Start creates the table.
 - A pre-start phase: the host publishes a lobby view before the journal exists; `snapshot` gains a `phase`.
+
+## A: overlay on the table
+
+`a.html`, `src/sketches/lobby/a.ts`. The table is the backdrop from the first screen. A small centered card takes a
+name (host: create; guest: join). After that a players panel lists named players with presence ("away 15 s",
+"connection lost N s ago", shown only when someone is not here), and each player's characters as chips you can drag
+(or click, then click a player). Any player can take an open character; the host can move any. A chat dock sits
+under the panel, the scenario and Begin (with a confirm) are top right. Characters are auto-assigned on join
+(`&auto=0` turns that off, which shows the "no character, pick one" prompt). A result is a centered card on the table.
+
+What the real implementation would change in `src/play/net.ts`:
+
+- The overlay needs the same three things as B (names in `join`, a host-side player list with last-heard times, chat
+  packets outside the journal). Assignments stay journal rulings, so a drag is the existing reassign command.
+- Auto-assign on join is a host decision made when the `join` packet arrives, logged as that same ruling.
+- Nothing else in the protocol changes: there is no lobby phase, which is the point of this layout.
+
+## C: camp-centred
+
+`c.html`, `src/sketches/lobby/c.ts`. Camp is home: four character cards, each with a "played by" control (host picks
+from an inline list, a guest takes or gives up a character), the next scenario (host picks, then "Go to the table"
+with a confirm), the people around the fire with presence, and chat. The table is a separate trip with a chat dock
+and the same presence strip. A win or a loss returns everyone to camp with a result banner. A reconnect simply lands
+where the session is (the dev tab's "reconnect 5 s" as a guest shows it: reconnect during the table lands on the table).
+
+What the real implementation would change in `src/play/net.ts`:
+
+- As B, plus a persistent session above the table: the camp (party, characters, chosen scenario, chat, players) outlives
+  any one journal. Each scenario is a new journal started from camp; the result writes back to the party
+  (`savePlayResult` in `src/campaign/handoff.ts` already does this for the table, so camp becomes its reader).
+- The seat link carries camp state while no table exists, and snapshots carry `phase: camp | table`, so a reconnect
+  lands in the right place without extra messages.
+- `party.html` / `src/campaign/party-page.ts` would be the camp's home: the camp view is the party page with the
+  online session attached.

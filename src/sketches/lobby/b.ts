@@ -45,6 +45,7 @@ function lobbyScreen(): HTMLElement {
       h('aside', { class: 'panel b-chatcol' }, h('h3', { class: 'pad' }, 'Table chat'), chat.root)));
 }
 function fillLobby(s: Snapshot) {
+  chat.root.hidden = false;
   const me = session.me; const isHost = me.role === 'host';
   const mine = HEROES.filter(x => s.assign[x.id] === me.id);
   status.replaceChildren(mine.length
@@ -112,10 +113,12 @@ function fillTable(s: Snapshot) {
       h('button', { class: 'btn tiny', type: 'button', onclick: () => act({ t: 'finish', result: 'lost' }) }, 'Lose scenario')) : '');
   strip.replaceChildren(...s.players.map(p => h('span', { class: 'b-spl' }, h('span', { class: `dot ${p.presence}` }), h('b', {}, p.name), p.presence === 'here' ? null : h('span', { class: `presence ${p.presence}`, 'data-pid': p.id }, presenceText(p)))));
   table?.setStandees(HEROES.map(x => ({ id: x.id, name: x.name, color: x.color, player: playerOf(s, s.assign[x.id])?.name ?? null, away: playerOf(s, s.assign[x.id])?.presence !== 'here' && !!s.assign[x.id] })));
-  const head = h('button', { class: 'b-dockhead', type: 'button', 'aria-expanded': String(chatOpen), onclick: () => { chatOpen = !chatOpen; unread = 0; render(); } },
-    `Chat ${chatOpen ? '▾' : '▸'}`, !chatOpen && unread ? h('span', { class: 'tag host' }, String(unread)) : null);
+  const head = dock.querySelector<HTMLElement>('.b-dockhead') ?? dock.appendChild(h('button', { class: 'b-dockhead', type: 'button', onclick: () => { chatOpen = !chatOpen; unread = 0; render(); } }));
+  head.setAttribute('aria-expanded', String(chatOpen));
+  head.replaceChildren(`Chat ${chatOpen ? '▾' : '▸'}`, !chatOpen && unread ? h('span', { class: 'tag host' }, String(unread)) : '');
   dock.className = 'b-dock panel' + (chatOpen ? '' : ' closed');
-  dock.replaceChildren(head, ...(chatOpen ? [chat.root] : []));
+  if (chat.root.parentElement !== dock) dock.append(chat.root);
+  chat.root.hidden = !chatOpen;
 }
 
 // ------------------------------------------------------------------ render

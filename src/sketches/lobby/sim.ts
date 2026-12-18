@@ -205,8 +205,10 @@ export class Session {
   guest?: LobbyGuest;
   readonly role: Role; readonly invite: 'ok' | 'expired' | 'wrong';
   private subs = new Set<() => void>(); private pending = false; private timeouts: ReturnType<typeof setTimeout>[] = [];
-  constructor(readonly opts: { autoAssign: boolean; botStartsWhenReady?: boolean }) {
+  readonly opts: { autoAssign: boolean; botStartsWhenReady?: boolean };
+  constructor(opts: { autoAssign: boolean; botStartsWhenReady?: boolean }) {
     const q = new URLSearchParams(location.search);
+    this.opts = { ...opts, autoAssign: q.has('auto') ? q.get('auto') === '1' : opts.autoAssign };
     this.role = q.get('as') === 'guest' ? 'guest' : 'host';
     this.invite = (q.get('invite') as 'ok' | 'expired' | 'wrong') || 'ok';
     if (this.role === 'guest') this.botHost();
@@ -275,7 +277,7 @@ export class Session {
     this.guest?.close();
     this.guest = new LobbyGuest(this.net, token, name, this.emit);
     this.guest.start();
-    this.at(1500, () => this.bot?.act(this.bot.id, { t: 'chat', text: `Welcome, ${name}.` }));
+    this.at(1500, () => { if (this.guest?.conn === 'live' && this.guest.name === name) this.bot?.act(this.bot.id, { t: 'chat', text: `Welcome, ${name}.` }); });
     for (const p of this.peers) this.at(800, () => p.guest.send({ t: 'ready', on: true }));
     // the scripted host starts the scenario when the room is ready, and wins it a little later
     if (this.opts.botStartsWhenReady) {
