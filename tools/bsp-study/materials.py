@@ -248,6 +248,7 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp"]:
         thorn=sets["woods"]["red"],
     )
     if name == "camp":
+        tiles["pan"] = ramp(f, [(60, 48, 39), (152, 128, 106), (210, 198, 175)])
         silk = ramp(f, [(42, 6, 16), (117, 21, 36), (192, 57, 59)])
         braid = (X + 2 * np.abs(Y % 8 - 4)) % 24
         silk[(braid < 2) | (Y % 24 < 2)] = [234, 166, 69]

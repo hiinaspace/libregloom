@@ -54,7 +54,7 @@ if (camp) {
     .querySelector("nav")
     .insertAdjacentHTML(
       "beforeend",
-      "<button id=border data-key=b>Forest edge</button>",
+      "<button id=border data-key=b>Forest edge</button><button id=wreck data-key=4>Wagon</button><button id=jaws data-key=5>Trap</button>",
     );
   document.querySelector("#walls").firstChild.textContent = "Trees ";
 } else if (chambers) {
@@ -396,6 +396,22 @@ function pose() {
           eye.splice(0, 3, p.x + 48, 72, p.z + 145);
         } else eye.splice(0, 3, x + 95 * face, 113, z + 82);
       }
+    }
+    if (camp && ["wreck", "jaws"].includes(view)) {
+      const wagon = view === "wreck";
+      const [x, z] = wagon
+        ? rooms.camp.cells.find((c) => c.landmark).landmark
+        : rooms.camp.cells
+            .filter((c) => c.kind === "jaw" && c.room === 0)
+            .map((c) => [c.x, c.z])[0];
+      aim.splice(0, 3, x, wagon ? 15 : 2, z);
+      eye.splice(
+        0,
+        3,
+        x + (wagon ? 49 : 19),
+        wagon ? 126 : 49,
+        z + (wagon ? 144 : 54),
+      );
     }
     if (dock && view !== "table") {
       const detail = view === "wall";

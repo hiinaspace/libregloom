@@ -7,7 +7,8 @@ from pathlib import Path
 from random import Random
 
 from brushes import box, prism
-from fittings import chest, trap
+from fittings import chest
+from wreck import jaws, wreck
 from rooms import pillar, light, lights
 from sections import Sections
 
@@ -54,6 +55,9 @@ def landmark(style, x, y):
         pillar(x, y, 5, 16, 24, "iron", "dark", 1.45)
         light(x, y - 7, 20, 224, "255 99 24")
         return
+    if style == "wagon":
+        wreck(x, y)
+        return
     for dx in (-29, 28):
         crate(x + dx, y)
     if style == "tent":
@@ -73,24 +77,6 @@ def landmark(style, x, y):
             )
             box(x, y + i * 16, 1.7, 1.7, 0, 46, "post")
         box(x, y, 2.25, 20, 42, 44, "beam")
-    else:
-        box(x, y, 23, 12, 7, 11, "beam")
-        for i in (-1, 1):
-            for h in (11, 16, 21):
-                box(x, y + i * 11, 23, 1, h, h + 4.5, "deck")
-            box(x + i * 21, y, 2, 12, 10, 27, "stave")
-        box(x + 9, y, 2, 17, 9, 12, "iron")
-        for side in (-1, 1):
-            for i in range(12):
-                a = tau * i / 12
-
-                def vertex(r, t):
-                    return (x + 9 + r * cos(t), y + side * 15, 12 + r * sin(t))
-
-                # Thick polygon wheel assembled from a ring of studs.
-                u, v, h = vertex(10, a)
-                box(u, v, 2.55, 1.7, h - 2.54, h + 2.54, "beam")
-            box(x + 9, y + side * 15, 1, 1, 3, 21, "brass")
     box(x - 12, y - 7, 7, 7, 24, 26, "silk")
     prism(
         [(x - 12 + u, y - 18 + v) for u, v in [(-7, -1), (7, -1), (7, 1), (-7, 1)]],
@@ -220,7 +206,7 @@ def build(rooms):
                 if k in "JC":
                     with models.model(c, "object"):
                         if k == "J":
-                            trap(x, y, True)
+                            jaws(x, y)
                         else:
                             chest(x, y)
                 if k == "D":
@@ -255,6 +241,7 @@ def build(rooms):
                             (3, -1),
                             rng.random(),
                         )
+            apron["landmark"] = [lx, -ly]
             landmark(style, lx, ly)
         light(lx, ly - 34, 79, 164, "255 220 169")
         light(cx, cy, 175, 278, "239 233 211")
