@@ -202,3 +202,10 @@ one square Quake unit within 0.03 units of separation. Use `--epsilon` and
 `--area` to vary these thresholds. The labels give texture, cell index and
 part. The report includes buried surfaces and tests doors in their closed
 pose. It measures geometric risk, not camera-dependent depth precision.
+
+Lowlands props have independent BSP models attached to their source hex.
+The browser check rejects unassigned geometry so a prop cannot leak into
+another room through overlapping rectangular bounds. The Vessel study uses
+sand and open surf, a scree path, then two shipboard rooms. Its perimeter
+strips share mitred ends. Preserve those points during export, including
+vertices outside the rectangular picking bounds.

@@ -119,7 +119,7 @@ for fi, (plane, side, start, count, info, styles, offset) in enumerate(
     verts = np.column_stack((xyz[:, 0], xyz[:, 2], -xyz[:, 1], uv / 64, lm))
     if fi in owners:
         cell, part = owners[fi]
-        if part in ("wall", "base"):
+        if part in ("wall", "base") and not cells[cell].get("miter"):
             # Pull coincident boundary planes slightly apart at the joins.
             a, b, d, e = cells[cell]["bounds"]
             for axis, lo, hi in [(0, a, d), (2, b, e)]:

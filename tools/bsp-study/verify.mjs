@@ -41,6 +41,14 @@ try {
         const groups = new Set(
           Object.keys(room.mesh).map((k) => k.slice(k.indexOf(":") + 1)),
         );
+        // World faces assigned by rectangular bounds used to leave fragments
+        // floating in unrevealed rooms. Each prop now has its own BSP model.
+        if (Object.keys(room.mesh).some((k) => /:[01]$/.test(k))) return false;
+        for (const [i, c] of room.cells.entries()) {
+          if (c.models?.prop && !groups.has(i + ":prop")) return false;
+          if (c.kind === "water" && !room.mesh["pool:" + i + ":prop"])
+            return false;
+        }
         return room.cells.every((c, i) => {
           const expected =
             c.kind === "wall"

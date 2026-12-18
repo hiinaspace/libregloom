@@ -446,56 +446,60 @@ def build(s, name, out):
     print(
         f'{{\n"classname" "worldspawn"\n"mapversion" "220"\n"wad" "{name}.wad"\n"_minlight" "58"\n"_dirt" "1"\n"_dirtscale" "1.4"'
     )
+    sections = Sections()
     furniture = iter([stove, table])
     for i, p in enumerate(s["props"]):
         if p["kind"] == "door":
             continue
         pts = list(map(project, p["hexes"]))
         x, y = pts[0]
-        if p["prefab"] == "TerrainWater":
-            if name == "sunken":
-                pool(x, y, i)
+        # Keep every face of a prop on its source hex. Overlapping room
+        # bounds cannot identify which side of a diagonal gate it belongs to.
+        assert len({cells[pos]["room"] for pos in pts}) == 1
+        with sections.model(cells[x, y], "prop"):
+            if p["prefab"] == "TerrainWater":
+                if name == "sunken":
+                    pool(x, y, i)
+                else:
+                    pillar(x, y, 27.65, 0, 0.8, "pool", n=6, phase=tau / 12)
+                kind = "water"
+            elif p["kind"] == "loot":
+                coins(x, y)
+                light(x, y, 16, 85, "255 174 52")
+                kind = "coins"
+            elif p["prefab"] == "PressurePlate":
+                plate(x, y)
+                kind = "plate"
+            elif p["prefab"] == "TerrainThorns":
+                coast.thorns(x, y)
+                kind = "thorns"
+            elif p["kind"] == "obstacle" and name in coast.stone:
+                kind = coast.obstacle(x, y, i, name, cells[x, y]["room"])
+            elif p["kind"] == "trap":
+                jaws(x, y)
+                kind = "jaw"
+            elif p["kind"] == "chest":
+                chest(x, y)
+                box(x, y, 15.5, 10.5, 15, 16.5, "lamp")
+                light(x, y, 43, 208, "255 191 76")
+                kind = "chest"
+                if p["prefab"] == "GoalChest":
+                    kind = "goal"
+                    box(x, y, 6, 6, 24, 26, "inlay")
+                    pillar(x, y, 4, 26, 31, "lamp", taper=0.25, n=4)
+            elif len(pts) == 2:
+                u, v = pts[1]
+                assert abs(hypot(u - x, v - y) - 48) < 0.01
+                coffin(Frame((x + u) / 2, (y + v) / 2, (u - x) / 48, (v - y) / 48))
+                kind = "coffin"
             else:
-                pillar(x, y, 27.65, 0, 0.8, "pool", n=6, phase=tau / 12)
-            kind = "water"
-        elif p["kind"] == "loot":
-            coins(x, y)
-            light(x, y, 16, 85, "255 174 52")
-            kind = "coins"
-        elif p["prefab"] == "PressurePlate":
-            plate(x, y)
-            kind = "plate"
-        elif p["prefab"] == "TerrainThorns":
-            coast.thorns(x, y)
-            kind = "thorns"
-        elif p["kind"] == "obstacle" and name in coast.stone:
-            kind = coast.obstacle(x, y, i, name, cells[x, y]["room"])
-        elif p["kind"] == "trap":
-            jaws(x, y)
-            kind = "jaw"
-        elif p["kind"] == "chest":
-            chest(x, y)
-            box(x, y, 15.5, 10.5, 15, 16.5, "lamp")
-            light(x, y, 43, 208, "255 191 76")
-            kind = "chest"
-            if p["prefab"] == "GoalChest":
-                kind = "goal"
-                box(x, y, 6, 6, 24, 26, "inlay")
-                pillar(x, y, 4, 26, 31, "lamp", taper=0.25, n=4)
-        elif len(pts) == 2:
-            u, v = pts[1]
-            assert abs(hypot(u - x, v - y) - 48) < 0.01
-            coffin(Frame((x + u) / 2, (y + v) / 2, (u - x) / 48, (v - y) / 48))
-            kind = "coffin"
-        else:
-            obj = next(furniture)
-            obj(x, y)
-            kind = obj.__name__
+                obj = next(furniture)
+                obj(x, y)
+                kind = obj.__name__
         for pos in pts:
             assert cells[pos]["kind"] == "floor"
             cells[pos]["kind"] = kind
     data = list(cells.values())
-    sections = Sections()
     architecture(data, floors, doors, crypt, sections, name)
     for d in doors:
         sections.portal(d, name)

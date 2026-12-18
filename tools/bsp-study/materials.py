@@ -261,6 +261,16 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
         tiles.update(
             floor=sets["deck"]["deck"],
             pool=np.minimum(water.astype(float) * 1.38, 255).astype("uint8"),
+            scree=ramp(
+                mineral + 0.25 * chips - 0.16 * (grain > 0.43),
+                [(43, 39, 38), (124, 109, 86), (196, 166, 117)],
+            ),
+            shingle=ramp(leaf, [(30, 39, 43), (88, 81, 69), (156, 139, 110)]),
+            surf=ramp(
+                0.5 + noise(3, 23) * 0.48 + cloud * 0.32 + grain * 0.12,
+                [(14, 60, 73), (32, 128, 139), (169, 226, 202)],
+            ),
+            foam=ramp(f, [(55, 140, 147), (159, 214, 197), (241, 244, 215)]),
             sand=ramp(f, [(89, 64, 42), (192, 156, 94), (238, 216, 159)]),
         )
     path = root / name

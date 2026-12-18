@@ -3,7 +3,7 @@
 from contextlib import contextmanager, redirect_stdout
 from io import StringIO
 
-from brushes import Frame
+from brushes import Frame, prism
 
 
 class Sections:
@@ -33,13 +33,49 @@ class Sections:
         )
         trim = "bronze" if theme == "cove" else "brass"
         with self.model(d, "frame"):
-            if d["kind"] == "exit":
+            if d["kind"] == "exit" and theme != "vessel":
                 b(0, 0, 23, 7, 0, 5, "beam")
                 for side in [-1, 1]:
                     b(side * 19, 0, 4, 7, 5, 17, stone)
                     b(side * 19, 0, 4, 7, 17, 19, trim)
                 return
-            if theme in ("sunken", "vessel", "warehouse"):
+            if d["kind"] == "exit":
+                # The exterior entrance on the water is the party's skiff.
+                shape = [
+                    (-21, -7),
+                    (10, -9),
+                    (18, -6),
+                    (24, 0),
+                    (18, 6),
+                    (10, 9),
+                    (-21, 7),
+                ]
+                for scale, z, top, wall, lid in [
+                    (1, -1, 8, "hull", "deck"),
+                    (0.85, 8, 8.4, "iron", "dark"),
+                ]:
+                    prism(
+                        [p.at(u * scale, v * scale) for u, v in shape],
+                        z,
+                        top,
+                        wall,
+                        lid,
+                    )
+                for u in (-13, 5):
+                    b(u, 0, 2.8, 8, 8.4, 10, "stave")
+                b(-3, -6, 15, 0.85, 10, 11.6, "beam")
+                b(13, -6, 4, 2, 10, 11.7, "deck")
+                return
+            # A low driftwood gate marks the trailhead. Keep the same slide
+            # distance so either panel still disappears inside its own jamb.
+            if theme == "vessel" and d["room"] == 0:
+                for side in (-1, 1):
+                    b(side * 20, 0, 3.7, 5, 0, 38, "post")
+                    for h in (6, 10, 30):
+                        b(side * 20, 0, 4, 5.5, h, h + 2, "cord")
+                b(20, 0, 3, 4, 38, 46, "lamp")
+                b(20, 0, 4, 5, 46, 48, "iron")
+            elif theme in ("sunken", "vessel", "warehouse"):
                 # Mortised lintels, salt-stained feet and lashings on the wreck.
                 wreck = theme == "vessel"
                 for side in (-1, 1):
@@ -93,6 +129,13 @@ class Sections:
                 b(0, 0, 2, 8.5, 46, 50, "lamp")
         for side, part in [(-1, "left"), (1, "right")]:
             with self.model(d, part):
+                if theme == "vessel" and d["room"] == 0:
+                    for k, h in enumerate((28, 24, 25, 30)):
+                        b(side * (2 + k * 4), 0, 1.8, 1.75, 1, h, "stave")
+                    for h in (5, 18):
+                        b(side * 8, 0, 7.9, 2.5, h, h + 3, "beam")
+                    b(side * 2, 0, 1, 3, 16, 23, "brass")
+                    continue
                 if theme == "eclipse":
                     b(side * 8, 0, 7.95, 2, 0.1, 43, "marble")
                     b(side * 1, 0, 0.8, 2.6, 1, 43, "brass")

@@ -85,14 +85,19 @@ def architecture(result, floors, doors, sections, name):
     slabs, runs = outline(floors, doors)
     for r, polys in slabs.items():
         c = cell(r, [p for poly in polys for p in poly], "platform")
+        ground = coast.ground(r) if name == "vessel" else "floor"
+        if ground != "floor":
+            c["stone"] = "shingle"
         with sections.model(c, "base"):
             for poly in polys:
                 prism(
                     poly,
                     -32,
                     0,
-                    stone,
-                    "sand" if name == "vessel" and r == 0 else "floor",
+                    c["stone"],
+                    "surf"
+                    if name == "vessel" and r == 0 and max(y for x, y in poly) < 30
+                    else ground,
                 )
 
     for d in doors:
@@ -141,8 +146,15 @@ def architecture(result, floors, doors, sections, name):
                 "cove": (46, "bronze"),
                 "vessel": (31, "deck"),
             }[name]
+            if name == "vessel" and d["room"] == 0:
+                c.update(stone="shingle", miter=True)
+                with sections.model(c, "base"):
+                    f.block(23 + half, 0, half, 5, -31, 0.2, "shingle", "sand")
+                with sections.model(c, "wall"):
+                    coast.outcrop(f, 23 + half, half, 19)
+                continue
             with sections.model(c, "base"):
-                f.block(23 + half, 0, half, 5, -31, 7, stone)
+                f.block(23 + half, 0, half, 5, -31, 7.12, stone)
             with sections.model(c, "wall"):
                 f.block(23 + half, 0, half, 4, 7.25, h, stone)
                 f.block(23 + half, 0, half, 5, h, h + 4, cap)
@@ -153,7 +165,21 @@ def architecture(result, floors, doors, sections, name):
         return hypot(u - x, v - y) + (140 if x > u and abs(y - v) < 1 else 0)
 
     landmarks = {max((run for run in runs if run[0] == r), key=score) for r in slabs}
-    for run in runs:
+
+    # A pair of matching mitres replaces overlapping end caps. The signed
+    # tangent of half the turn gives the extension per unit of wall depth.
+    def tangent(run):
+        _, (x, y), (u, v) = run
+        k = hypot(u - x, v - y)
+        return (u - x) / k, (v - y) / k
+
+    def joint(prev, cur):
+        assert prev[2] == cur[1]
+        a, b = tangent(prev)
+        u, v = tangent(cur)
+        return (a * v - b * u) / (1 + a * u + b * v)
+
+    for index, run in enumerate(runs):
         r, (x, y), (u, v) = run
         length = hypot(u - x, v - y)
         a, b = (u - x) / length, (v - y) / length
@@ -161,6 +187,12 @@ def architecture(result, floors, doors, sections, name):
         half = length / 2
         c = cell(r, [f.at(i * half, j * 11) for i in [-1, 1] for j in [-1, 1]], "wall")
         c.update(axis=[a, b], half=[half, 11])
+        if name == "vessel":
+            start = joint(runs[index - 1], run)
+            end = joint(run, runs[(index + 1) % len(runs)])
+            c["miter"] = True
+            coast.edge(c, sections, r, f, half, start, end, run in landmarks)
+            continue
         with sections.model(c, "base"):
             f.block(0, 0, half, 11, -32, 7, stone)
             # Round corner stones close the outside of convex mitres.
@@ -168,12 +200,12 @@ def architecture(result, floors, doors, sections, name):
             pillar(*f.at(half, 0), 11.5, -31, 7.16, stone, n=8)
         with sections.model(c, "wall"):
             coast.wall(name, r, f, length, run in landmarks)
-            height = {"vessel": 29 if r == 0 else 43, "eclipse": 74, "cove": 56}[name]
+            height = {"eclipse": 74, "cove": 56}[name]
             pillar(
                 *f.at(-half, 4),
                 9,
                 7.2,
                 height,
-                "post" if name == "vessel" else stone,
+                stone,
                 n=8,
             )
