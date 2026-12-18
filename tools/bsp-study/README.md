@@ -272,3 +272,19 @@ orbit. Low removes all upper trunks and crowns independent of viewpoint.
 Baked shadows remain fixed in both modes. The foundation, landmarks and
 trunks are BSP geometry. Leaf clusters, mist, grid and miniature bases
 belong to the viewer. Sun flecks use a fixed world-space shader pattern.
+
+## Twin galleries
+
+Use a fresh private output directory and the woodland build steps with
+crypt.py, the crypt directory and basename, and the --crypt bundle flag.
+The input is three arrays of [north, firstX, string] rows, with even
+X + north. A dot is clear floor. Use H for a possible start, 1 and 2 for
+doorways from the central room, = for corridor, X for trap, R for rubble,
+V for altar, T for treasure and G for coins. Four-player previews use
+C/N/E/F/B for cultist, night, earth, frost and bones, lowercase for elite.
+The vestibule and crossing material boundaries assume the study origin.
+
+Press 1 or 2 to open either wing, then press its key again to inspect it.
+3 frames the altar. T frames the revealed board. With a local standee
+ZIP the viewer substitutes diamond counters for absent enemy models.
+In the woodland viewer 4 and 5 inspect the wreck and iron jaws.

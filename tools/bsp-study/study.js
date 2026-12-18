@@ -78,6 +78,7 @@ export function miniature(model, name) {
 }
 
 const names = {
+  altar: "Ritual altar",
   bush: "Bush",
   tree: "Tree",
   mast: "Mast",
@@ -139,6 +140,30 @@ export function passage(cells, tiles) {
     const { base, upper } = parts[i];
     grove(c, base, upper);
     if (c.crown) heights[i] = c.crown + 30;
+    if (c.kind === "altar") {
+      // An additive halo behind the opaque shard. Depth testing keeps its
+      // silhouette dark and lets figures pass in front of the effect.
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 96;
+      const ctx = canvas.getContext("2d");
+      const g = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+      g.addColorStop(0, "#f69aff");
+      g.addColorStop(0.25, "#a725efb0");
+      g.addColorStop(1, "#640abb00");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 96, 96);
+      const glow = new T.Sprite(
+        new T.SpriteMaterial({
+          map: new T.CanvasTexture(canvas),
+          opacity: 0.64,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        }),
+      );
+      glow.position.set(c.x, 33, c.z);
+      glow.scale.set(49, 69, 1);
+      base.add(glow);
+    }
     if (c.kind === "coins" && tiles.floor) {
       const stack = new T.Group();
       base.add(stack);
@@ -376,7 +401,11 @@ export function passage(cells, tiles) {
               text: c.mist ? "Enter mist" : "Open door",
             }
           : { text: "Open threshold" };
+      if (c.unit)
+        return { text: (c.elite ? "Elite " : "") + c.unit.replace("-", " ") };
       const description = {
+        rubble: "Rubble · Difficult terrain",
+        crossing: "Corridor",
         exit: "Entrance",
         goal: "Goal chest",
         thorns: "Thorns",

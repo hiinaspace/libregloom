@@ -7,10 +7,12 @@ from brushes import Frame, prism
 from rooms import light, pillar
 from warehouse import cask
 
-stone = {"eclipse": "marble", "vessel": "hull", "cove": "basalt"}
+stone = {"crypt": "ashlar", "eclipse": "marble", "vessel": "hull", "cove": "basalt"}
 
 
 def wall(name, room, run, length, landmark):
+    if name == "crypt":
+        return burial_bays(room, run, length)
     a, b = run.a, run.b
     cx, cy = run.x, run.y
     depth = 22
@@ -297,3 +299,61 @@ def thorns(x, y):
             n=5,
             offset=(dy * 0.48, -dx * 0.48),
         )
+
+
+def burial_bays(room, run, length):
+    # Recessed niches, arched by stepped voussoirs. Everything rides the cut.
+    count = max(1, round(length / 64))
+    w = length / (2 * count)
+    for j in range(count):
+        u = (2 * j + 1 - count) * w
+        f = Frame(*run.at(u, 0), run.a, run.b)
+        b = f.block
+        cap = ["slate", "ochre", "rime"][room]
+        variant = (round(abs(f.x) * 0.27 + abs(f.y) * 0.18) + j) % 4
+        b(0, -3, w, 5, 7.25, 54, "ashlar")
+        b(0, 1.5, w, 9.5, 54, 58, cap)
+        if w < 22:
+            b(0, 6, w, 4, 7.25, 54, "ashlar")
+            continue
+        b(0, 2.6, 13, 0.6, 11, 45, "dark")
+        b(0, 6, w, 4, 7.25, 12, "basalt")
+        for s in (-1, 1):
+            b(s * (w + 12) / 2, 6, (w - 12) / 2, 4, 12, 54, "ashlar")
+            b(s * 14, 9, 2.25, 3, 12, 37, cap)
+            b(s * 14, 9, 3.25, 3.6, 36, 39, "slate")
+            b(s * 10, 7, 2, 4.6, 38, 47, cap, lean=-s * 8)
+        b(0, 6, 12, 4, 47, 54, "ashlar")
+        b(0, 10, 2.6, 2.8, 47.5, 53, "bronze")
+        b(0, 8, 12, 5, 12, 15, cap)
+        if variant == 0:
+            for z in [16, 26, 36]:
+                b(0, 6, 10, 2.4, z, z + 2, "slate")
+                for s in [-6, 0, 6]:
+                    b(s, 6, 2.45, 2.2, z + 2, z + 6, "lid")
+                    b(s, 8.3, 1.8, 0.33, z + 3, z + 4, "dark")
+        elif variant == 1:
+            b(0, 6, 5.4, 2, 15, 33, "slate")
+            b(0, 7, 3.4, 2.1, 33, 40, "lid")
+            b(0, 9, 1, 1, 20, 33, "bronze")
+        else:
+            for k, h in [(-6, 23), (-2, 19), (4, 26), (8, 21)]:
+                pillar(*f.at(k, 9), 1.3, 15, h, "wax", n=6)
+                pillar(*f.at(k, 9), 1.02, h, h + 3.4, "lamp", taper=0.31, n=4)
+            light(*f.at(0, 20), 27, 148, "255 156 64")
+        if variant < 2:
+            for side in [-1, 1]:
+                b(side * (w - 3), 10, 2.25, 3, 8, 48, "basalt")
+                for h in (11, 43):
+                    b(side * (w - 3), 10, 2.7, 3.6, h, h + 3, cap)
+        if room == 2:
+            for k in range(-12, 13, 6):
+                pillar(
+                    *f.at(k, 13.5),
+                    0.52,
+                    48 - (k * 5 + j) % 11,
+                    54,
+                    "icicle",
+                    taper=3.6,
+                    n=5,
+                )

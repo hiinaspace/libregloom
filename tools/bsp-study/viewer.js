@@ -6,7 +6,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { unzipSync } from "fflate";
 const rooms = JSON.parse(document.querySelector("#room").textContent);
 const camp = !!rooms.camp;
-const chambers = !!rooms.sunken || camp;
+const crypt = !!rooms.crypt;
+const chambers = !!rooms.sunken || camp || crypt;
 const dock = !!rooms.warehouse;
 let border = true;
 let palette = "harbor",
@@ -57,6 +58,11 @@ if (camp) {
       "<button id=border data-key=b>Forest edge</button><button id=wreck data-key=4>Wagon</button><button id=jaws data-key=5>Trap</button>",
     );
   document.querySelector("#walls").firstChild.textContent = "Trees ";
+} else if (crypt) {
+  document.title = "Ruinous Crypt · Room study";
+  document.querySelector("h1").textContent = "Ruinous Crypt";
+  document.querySelector("nav").innerHTML =
+    "<button id=earth data-key=1>1 · Earth wing</button><button id=frost data-key=2>2 · Frost wing</button><button id=shrine data-key=3>3 · Altar</button>";
 } else if (chambers) {
   document.title = "Lowlands · Room studies";
   document.querySelector("h1").textContent = "Lowlands";
@@ -123,6 +129,7 @@ function makeRoom(room) {
       lamp: {
         value: [
           "lamp",
+          "vein",
           "skylight",
           "corona",
           "crescent",
@@ -133,21 +140,23 @@ function makeRoom(room) {
       tint: { value: new T.Vector3(1, 1, 1) },
       shine: {
         value:
-          camp && key === "heart"
-            ? 0.39
-            : key === "coin" && (dock || chambers)
-              ? 0.32
-              : key === "brass" && (dock || chambers)
-                ? chambers
-                  ? 0.19
-                  : 0.55
-                : 0,
+          crypt && key === "coin"
+            ? 0.13
+            : camp && key === "heart"
+              ? 0.39
+              : key === "coin" && (dock || chambers)
+                ? 0.32
+                : key === "brass" && (dock || chambers)
+                  ? chambers
+                    ? 0.19
+                    : 0.55
+                  : 0,
       },
       textile: { value: key === "pennant" },
     };
     const mat = (materials[key] ??= new T.ShaderMaterial({
       uniforms: uniforms[key],
-      defines: camp ? { FOREST: 1 } : {},
+      defines: camp ? { FOREST: 1 } : crypt ? { CRYPT: 1 } : {},
       side: route ? T.FrontSide : T.DoubleSide,
       vertexShader: `
       #ifdef SLIDING
@@ -199,6 +208,9 @@ function makeRoom(room) {
         float pool=noise2d(p*.019)*.55+noise2d(p*.093)*.3+noise2d(p*.28)*.15;
         if(lit && !lamp)surface*=mix(vec3(.71,.76,.83),vec3(1.35,1.24,1.06),smoothstep(.38,.64,pool));
         if(lit && !lamp) surface=pow(surface,vec3(.86));
+        #endif
+        #ifdef CRYPT
+        if (lit&&!lamp) surface=pow(surface,vec3(.79))*1.08;
         #endif
         gl_FragColor=vec4(surface+shine*rgb*vec3(1.,.86,.48),WALL_ALPHA);
       }`,
@@ -288,13 +300,15 @@ controls.addEventListener("end", () => {
 });
 let view = "table",
   variant = "rgb",
-  locationId = camp
-    ? "camp"
-    : chambers
-      ? "cove"
-      : dock
-        ? "warehouse"
-        : "crossing",
+  locationId = crypt
+    ? "crypt"
+    : camp
+      ? "camp"
+      : chambers
+        ? "cove"
+        : dock
+          ? "warehouse"
+          : "crossing",
   light = true;
 const framing = dock
   ? [
@@ -319,7 +333,7 @@ function frameFor(visible) {
   return [
     (x + u) / 2,
     (z + v) / 2,
-    (camp ? 0.91 : 1) *
+    (camp ? 0.91 : crypt ? (visible.size === 1 ? 0.83 : 0.88) : 1) *
       Math.max(520, 1.44 * d + 0.42 * w + 125, 1.05 * w + 0.31 * d + 85),
   ];
 }
@@ -361,6 +375,8 @@ function pose() {
         : view === "walk"
           ? [-0.38, 0.15, 0.22]
           : [0.19, 0.35, 0.17];
+    if (crypt && view === "table" && seen.size > 1)
+      offset.splice(0, 3, -0.56, 0.84, 0.19);
     if (dock && view === "table") offset.splice(0, 3, -0.68, 0.79, 0.31);
     eye.splice(0, 3, ...aim.map((a, i) => a + offset[i] * dist * fit));
     if (chambers && view !== "table") {
@@ -412,6 +428,11 @@ function pose() {
         wagon ? 126 : 49,
         z + (wagon ? 144 : 54),
       );
+    }
+    if (crypt && view === "shrine") {
+      const altar = rooms.crypt.cells.find((c) => c.kind === "altar");
+      aim.splice(0, 3, altar.x, 20, altar.z);
+      eye.splice(0, 3, altar.x - 127, 92, altar.z + 77);
     }
     if (dock && view !== "table") {
       const detail = view === "wall";
@@ -472,6 +493,7 @@ function sync() {
     : "Drag to orbit · Scroll to zoom";
   const counts = chambers
     ? {
+        crypt: [],
         camp: [],
         sunken: [6, 5, 5],
         barrow: [4, 8, 1, 1, 1, 1],
@@ -529,6 +551,9 @@ function sync() {
     b.setAttribute(
       "aria-pressed",
       (id === "cast" && party.visible) ||
+        (crypt &&
+          ((id === "earth" && seen.has(1)) ||
+            (id === "frost" && seen.has(2)))) ||
         (camp && id === ["approach", "hearth", "cache"][level]) ||
         (id === "border" && border) ||
         id === locationId ||
@@ -611,7 +636,18 @@ for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
     const id = b.id;
     if (busy) return;
-    if (camp && ["approach", "hearth", "cache"].includes(id)) {
+    if (crypt && (id === "earth" || id === "frost")) {
+      const room = id === "earth" ? 1 : 2;
+      view = "table";
+      showGrid = true;
+      pose();
+      if (!seen.has(room)) return openDoor(room);
+      const [x, z] = frameFor(new Set([room]));
+      controls.target.set(x, 12, z);
+      camera.position.set(x + 90, 375, z + (room === 1 ? 310 : -310));
+      controls.update();
+      settle();
+    } else if (camp && ["approach", "hearth", "cache"].includes(id)) {
       resetRooms();
       const last = ["approach", "hearth", "cache"].indexOf(id);
       for (const g of current.route.gates)
@@ -676,6 +712,22 @@ scene.add(party, new T.HemisphereLight(0xf9faff, 0xbab1a5, 2.15));
 const sun = new T.DirectionalLight(0xffebce, 2.6);
 sun.position.set(-1, 2, 1);
 scene.add(sun);
+// Abstract counters stand in for missing encounter models in the sightline test.
+function counter(id) {
+  const token = new T.Group();
+  const color =
+    { Night: 0x8645b1, Cultist: 0xb13132, Earth: 0xc4752d, Frost: 0x79e6ff }[
+      id
+    ] ?? 0xddd5bb;
+  const body = new T.Mesh(
+    new T.OctahedronGeometry(10),
+    new T.MeshStandardMaterial({ color, flatShading: true }),
+  );
+  body.scale.y = id === "Cultist" ? 1.3 : 1.8;
+  body.position.y = body.scale.y * 10;
+  token.add(body);
+  return miniature(token, id);
+}
 const upload = document.querySelector("input");
 const label = document.querySelector("label");
 const toggle = document.querySelector("#cast");
@@ -710,22 +762,22 @@ upload.onchange = async () => {
           throw Error("External files");
         const model = (await loader.parseAsync(buf.slice().buffer, "")).scene;
         model.scale.setScalar(17.2);
-        return camp ? { model, name } : miniature(model, name);
+        return camp || crypt ? { model, name } : miniature(model, name);
       }),
     );
     party.clear();
-    if (camp) {
+    if (camp || crypt) {
       const heroes = ["Bruiser", "Tinkerer", "Cragheart", "Spellweaver"];
-      for (const c of rooms.camp.cells) {
+      for (const c of rooms[locationId].cells) {
         const id = c.start
           ? heroes.shift()
           : c.unit
-            ? "Bandit-" + c.unit
+            ? (camp ? "Bandit-" : "") + c.unit
             : null;
         if (!id) continue;
         const f = figures.find((f) => f.name.endsWith("/" + id + ".glb"));
-        if (!f) continue;
-        const stand = miniature(f.model.clone(), f.name);
+        if (!f && (!crypt || !c.unit)) continue;
+        const stand = f ? miniature(f.model.clone(), f.name) : counter(c.unit);
         stand.userData.cell = c;
         stand.rotation.y = c.start ? 1.7 : -1.15;
         if (c.elite) {
@@ -751,7 +803,11 @@ upload.onchange = async () => {
     document.querySelector("#bases").hidden = false;
     label.hidden = true;
     toggle.hidden = false;
-    toggle.textContent = camp ? "Figures" : party.children.length + " figures";
+    toggle.textContent = crypt
+      ? "Figures + counters"
+      : camp
+        ? "Figures"
+        : party.children.length + " figures";
     party.visible = true;
     sync();
   } catch (e) {

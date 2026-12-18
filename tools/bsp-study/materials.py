@@ -210,7 +210,7 @@ for x, y in [(10, 31), (21, 22), (31, 28), (37, 18), (51, 13), (46, 34)]:
     ]
 inlay = marble.copy()
 inlay[(seal == 6) | (Y % 16 == 0)] = gold[(seal == 6) | (Y % 16 == 0)]
-for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp"]:
+for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp", "crypt"]:
     tiles = {
         **dock,
         "brick": brick,
@@ -247,6 +247,23 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp"]:
         canvas=limewash(0.45),
         thorn=sets["woods"]["red"],
     )
+    if name == "crypt":
+        slate = ramp(mineral, [(24, 24, 31), (96, 92, 103), (174, 164, 158)])
+        tile = slate.copy()
+        tile[seams] = tile[seams] * 0.80
+        span = ramp(f, [(32, 46, 49), (86, 111, 114), (142, 157, 158)])
+        span[(Y % 13 == 0) | ((X + Y // 13 * 10) % 32 == 0)] //= 2
+        tiles.update(
+            wax=limewash(0.35),
+            span=span,
+            icicle=ramp(f, [(38, 91, 133), (145, 207, 244), (211, 251, 253)]),
+            slate=slate,
+            floor=tile,
+            rime=ramp(f, [(32, 55, 78), (139, 185, 203), (234, 251, 253)]),
+            ochre=ramp(f, [(44, 29, 24), (152, 105, 76), (211, 175, 129)]),
+            vein=ramp(f, [(170, 4, 46), (252, 40, 67), (255, 113, 76)]),
+            void=ramp(f, [(1, 1, 2), (8, 2, 16), (54, 5, 63)]),
+        )
     if name == "camp":
         tiles["pan"] = ramp(f, [(60, 48, 39), (152, 128, 106), (210, 198, 175)])
         silk = ramp(f, [(42, 6, 16), (117, 21, 36), (192, 57, 59)])

@@ -73,6 +73,51 @@ try {
     assert.equal(await board.getAttribute("data-lowered"), "0");
     await page.click("#reset");
     assert.equal(await level(), "1");
+  } else if (await page.locator("#earth").count()) {
+    const layout = await page.locator("#room").evaluate((el) => {
+      const { cells, mesh } = JSON.parse(el.textContent).crypt;
+      const parts = new Set(
+        Object.keys(mesh).map((k) => k.slice(k.indexOf(":") + 1)),
+      );
+      return {
+        doors: cells
+          .filter((c) => c.kind === "door")
+          .map((c) => [c.room, c.to]),
+        owned: cells.every((c, i) =>
+          Object.keys(c.models ?? {}).every((part) =>
+            parts.has(i + ":" + part),
+          ),
+        ),
+      };
+    });
+    assert.deepEqual(layout, {
+      doors: [
+        [0, 1],
+        [0, 2],
+      ],
+      owned: true,
+    });
+    for (const path of [
+      [1, 2],
+      [2, 1],
+    ]) {
+      const visible = [0];
+      await page.click("#reset");
+      assert.equal(await board.getAttribute("data-shown"), "0");
+      for (const id of path) {
+        await page.click(id === 1 ? "#earth" : "#frost");
+        visible.push(id);
+        await page.waitForFunction(
+          (expected) =>
+            document.querySelector("main").dataset.shown === expected &&
+            !document.querySelector("#reset").disabled,
+          visible.join(","),
+        );
+      }
+      assert.ok(await page.isDisabled("#advance"));
+      await page.click("#shrine");
+      await page.click("#table");
+    }
   } else if (await page.locator("#sunken").count()) {
     // Every cut has an independently compiled base and upper solid.
     const boards = await page.locator("#room").evaluate((el) =>

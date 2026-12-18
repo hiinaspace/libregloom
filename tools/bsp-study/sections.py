@@ -28,9 +28,12 @@ class Sections:
         # Local U runs along the width of the opening.
         p = Frame(d["x"], -d["z"], *d.get("axis", (1, 0) if d["across"] else (0, 1)))
         b = p.block
-        stone = {"barrow": "cap", "eclipse": "marble", "cove": "basalt"}.get(
-            theme, "post"
-        )
+        stone = {
+            "crypt": "ashlar",
+            "barrow": "cap",
+            "eclipse": "marble",
+            "cove": "basalt",
+        }.get(theme, "post")
         trim = "bronze" if theme == "cove" else "brass"
         with self.model(d, "frame"):
             if d["kind"] == "exit" and theme != "vessel":
@@ -149,7 +152,9 @@ class Sections:
                     2,
                     0.1,
                     43,
-                    {"cove": "steel", "vessel": "stave"}.get(theme, "post"),
+                    {"crypt": "slate", "cove": "steel", "vessel": "stave"}.get(
+                        theme, "post"
+                    ),
                 )
                 for h in [5, 33]:
                     b(side * 8, 0, 7.9, 2.6, h, h + 3, "iron")

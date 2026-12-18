@@ -89,6 +89,11 @@ def architecture(result, floors, doors, sections, name):
             c["stone"] = "shingle"
         with sections.model(c, "base"):
             for poly in polys:
+                if name == "crypt":
+                    cx = sum(p[0] for p in poly) / len(poly)
+                    ground = (
+                        "brick" if cx < -178 else "basalt" if cx < -108 else "floor"
+                    )
                 prism(
                     poly,
                     -32,
@@ -142,6 +147,7 @@ def architecture(result, floors, doors, sections, name):
             c.update(axis=[a, b], half=[half, 5])
             h, cap = {
                 "eclipse": (51, "inlay"),
+                "crypt": (50, "slate"),
                 "cove": (43, "bronze"),
                 "vessel": (31, "deck"),
             }[name]
@@ -223,7 +229,11 @@ def masonry(c, sections, name, r, f, half, start, end, focal):
     with sections.model(c, "base"):
         course(left, right, -32, 7, stone)
     with sections.model(c, "wall"):
-        h, cap = {"eclipse": (58, "inlay"), "cove": (46, "bronze")}[name]
+        h, cap = {
+            "crypt": (54, "slate"),
+            "eclipse": (58, "inlay"),
+            "cove": (46, "bronze"),
+        }[name]
         lo = max(left) + 1
         hi = min(right) - 1
 
