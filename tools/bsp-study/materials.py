@@ -210,7 +210,7 @@ for x, y in [(10, 31), (21, 22), (31, 28), (37, 18), (51, 13), (46, 34)]:
     ]
 inlay = marble.copy()
 inlay[(seal == 6) | (Y % 16 == 0)] = gold[(seal == 6) | (Y % 16 == 0)]
-for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
+for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp"]:
     tiles = {
         **dock,
         "brick": brick,
@@ -247,6 +247,20 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
         canvas=limewash(0.45),
         thorn=sets["woods"]["red"],
     )
+    if name == "camp":
+        silk = ramp(f, [(42, 6, 16), (117, 21, 36), (192, 57, 59)])
+        braid = (X + 2 * np.abs(Y % 8 - 4)) % 24
+        silk[(braid < 2) | (Y % 24 < 2)] = [234, 166, 69]
+        tiles.update(sets["woods"])
+        tiles.update(
+            sail=ramp(
+                boards * 0.31 + f * 0.69,
+                [(55, 33, 23), (169, 123, 71), (227, 202, 145)],
+            ),
+            floor=loam,
+            silk=silk,
+            grass=ramp(leaf, [(34, 35, 17), (97, 99, 43), (162, 139, 63)]),
+        )
     if name == "cove":
         tiles.update(
             floor=ramp(mineral, [(27, 30, 35), (91, 107, 103), (171, 165, 137)]),

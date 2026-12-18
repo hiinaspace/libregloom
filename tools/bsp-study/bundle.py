@@ -4,7 +4,9 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 # Campaign layouts must never slip into a shareable study on directory reuse.
-if "--warehouse" in sys.argv[3:]:
+if "--camp" in sys.argv[3:]:
+    scenes = [root / "camp" / "room.json"]
+elif "--warehouse" in sys.argv[3:]:
     scenes = [root / "warehouse" / "room.json"]
 elif "--chambers" in sys.argv[3:]:
     scenes = [

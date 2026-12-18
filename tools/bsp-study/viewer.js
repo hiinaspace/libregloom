@@ -1,11 +1,14 @@
+import { dimensions } from "./grove.js";
 import { miniature, passage } from "./study.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { unzipSync } from "fflate";
 const rooms = JSON.parse(document.querySelector("#room").textContent);
-const chambers = !!rooms.sunken;
+const camp = !!rooms.camp;
+const chambers = !!rooms.sunken || camp;
 const dock = !!rooms.warehouse;
+let border = true;
 let palette = "harbor",
   stacked = false;
 const finishes = {
@@ -39,7 +42,22 @@ if (dock) {
   document.querySelector("nav").innerHTML =
     '<button id=harbor data-key="1">1 · Indigo</button><button id=customs data-key="2">2 · Madder</button><button id=salvage data-key="3">3 · Verdigris</button><button id=stacked data-key=m>Stack loot</button>';
 }
-if (chambers) {
+if (camp) {
+  document
+    .querySelector("footer")
+    .insertAdjacentHTML("afterbegin", '<span id="footprint"></span>');
+  document.title = "Bandit Camp · Forest study";
+  document.querySelector("h1").textContent = "Bandit Camp";
+  document.querySelector("nav").innerHTML =
+    "<button id=approach data-key=1>1 · Ambush</button><button id=hearth data-key=2>2 · Cookfire</button><button id=cache data-key=3>3 · Cache</button>";
+  document
+    .querySelector("nav")
+    .insertAdjacentHTML(
+      "beforeend",
+      "<button id=border data-key=b>Forest edge</button>",
+    );
+  document.querySelector("#walls").firstChild.textContent = "Trees ";
+} else if (chambers) {
   document.title = "Lowlands · Room studies";
   document.querySelector("h1").textContent = "Lowlands";
   document.querySelector("nav").innerHTML =
@@ -115,18 +133,21 @@ function makeRoom(room) {
       tint: { value: new T.Vector3(1, 1, 1) },
       shine: {
         value:
-          key === "coin" && (dock || chambers)
-            ? 0.32
-            : key === "brass" && (dock || chambers)
-              ? chambers
-                ? 0.19
-                : 0.55
-              : 0,
+          camp && key === "heart"
+            ? 0.39
+            : key === "coin" && (dock || chambers)
+              ? 0.32
+              : key === "brass" && (dock || chambers)
+                ? chambers
+                  ? 0.19
+                  : 0.55
+                : 0,
       },
       textile: { value: key === "pennant" },
     };
     const mat = (materials[key] ??= new T.ShaderMaterial({
       uniforms: uniforms[key],
+      defines: camp ? { FOREST: 1 } : {},
       side: route ? T.FrontSide : T.DoubleSide,
       vertexShader: `
       #ifdef SLIDING
@@ -134,17 +155,27 @@ function makeRoom(room) {
       uniform float pocket;
       varying float travel;
       #endif
+      varying vec3 world;
       attribute vec2 bakeUV;
       varying vec2 st, lm;
       void main(){
         #ifdef SLIDING
         travel=dot(slideAxis,(modelMatrix*vec4(position,1.)).xyz)-pocket;
         #endif
-        st=uv; lm=bakeUV;
+        world=position;st=uv; lm=bakeUV;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: `
       varying vec2 st,lm;
+      varying vec3 world;
+      #ifdef FOREST
+      float noise2d(vec2 p){
+        vec2 i=floor(p),f=smoothstep(0.,1.,fract(p));
+        vec4 n=dot(i,vec2(1.,113.))+vec4(0,1,113,114);
+        vec4 h=fract(sin(n)*43758.5453);
+        return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+      }
+      #endif
       #ifdef SLIDING
       varying float travel;
       #endif
@@ -163,6 +194,12 @@ function makeRoom(room) {
         #endif
         vec3 tintMask = textile && rgb.r>.44 ? vec3(1.) : tint;
         vec3 surface=rgb*tintMask*(lamp?vec3(1.25):lit?l:vec3(.85));
+        #ifdef FOREST
+        vec2 p=world.xz+world.y*vec2(.4,.2);
+        float pool=noise2d(p*.019)*.55+noise2d(p*.093)*.3+noise2d(p*.28)*.15;
+        if(lit && !lamp)surface*=mix(vec3(.71,.76,.83),vec3(1.35,1.24,1.06),smoothstep(.38,.64,pool));
+        if(lit && !lamp) surface=pow(surface,vec3(.86));
+        #endif
         gl_FragColor=vec4(surface+shine*rgb*vec3(1.,.86,.48),WALL_ALPHA);
       }`,
     }));
@@ -235,6 +272,7 @@ function draw() {
       showGrid,
       stacked,
       focusWall,
+      border,
     );
   }
   renderer.render(scene, camera);
@@ -250,7 +288,13 @@ controls.addEventListener("end", () => {
 });
 let view = "table",
   variant = "rgb",
-  locationId = chambers ? "cove" : dock ? "warehouse" : "crossing",
+  locationId = camp
+    ? "camp"
+    : chambers
+      ? "cove"
+      : dock
+        ? "warehouse"
+        : "crossing",
   light = true;
 const framing = dock
   ? [
@@ -275,7 +319,8 @@ function frameFor(visible) {
   return [
     (x + u) / 2,
     (z + v) / 2,
-    Math.max(520, 1.44 * d + 0.42 * w + 125, 1.05 * w + 0.31 * d + 85),
+    (camp ? 0.91 : 1) *
+      Math.max(520, 1.44 * d + 0.42 * w + 125, 1.05 * w + 0.31 * d + 85),
   ];
 }
 function frontier() {
@@ -310,7 +355,9 @@ function pose() {
     aim.splice(0, 3, cx, 10, cz);
     const offset =
       view === "table"
-        ? [-0.22, 0.8, 0.59]
+        ? camp
+          ? [0.17, 0.81, 0.59]
+          : [-0.22, 0.8, 0.59]
         : view === "walk"
           ? [-0.38, 0.15, 0.22]
           : [0.19, 0.35, 0.17];
@@ -385,20 +432,31 @@ function sync() {
   document.querySelector("#advance").disabled = next.length === 0 || busy;
   document.querySelector("#advance").textContent = chambers
     ? next.length
-      ? "Open next door"
+      ? camp
+        ? "Enter mist"
+        : "Open next door"
       : "All rooms open"
     : dock
       ? level
         ? "Room revealed"
         : "Open door"
       : ["Open door 1", "Open door 2", "All rooms open"][level];
+  if (camp)
+    document.querySelector("#footprint").textContent = dimensions(
+      rooms.camp.cells,
+      seen,
+      border,
+    );
   stage.dataset.rooms = level + 1;
   stage.dataset.shown = [...seen].join(",");
   hint.textContent = current.route
-    ? "Hover a hex · Click a door"
+    ? camp
+      ? "Hover a hex · Click the mist"
+      : "Hover a hex · Click a door"
     : "Drag to orbit · Scroll to zoom";
   const counts = chambers
     ? {
+        camp: [],
         sunken: [6, 5, 5],
         barrow: [4, 8, 1, 1, 1, 1],
         cove: [4, 2, 3, 3, 2, 1, 1],
@@ -424,7 +482,7 @@ function sync() {
   party.children.forEach((stand, i) => {
     const row = Math.floor(i / 4);
     const c = current.route
-      ? spots[i]
+      ? (stand.userData.cell ?? spots[i])
       : {
           room: 0,
           x: ((i % 4) - 1.5) * 48 + (row % 2 ? 24 : 0),
@@ -455,6 +513,8 @@ function sync() {
     b.setAttribute(
       "aria-pressed",
       (id === "cast" && party.visible) ||
+        (camp && id === ["approach", "hearth", "cache"][level]) ||
+        (id === "border" && border) ||
         id === locationId ||
         (id === "stacked" && stacked) ||
         id === palette ||
@@ -516,7 +576,9 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (!current.route || busy) return;
   const hit = current.route.pick(e, canvas, camera, seen);
-  hint.textContent = hit.text ?? "Hover a hex · Click a door";
+  hint.textContent =
+    hit.text ??
+    (camp ? "Hover a hex · Click the mist" : "Hover a hex · Click a door");
   canvas.style.cursor = hit.open ? "pointer" : "grab";
 });
 canvas.addEventListener("click", (e) => {
@@ -533,7 +595,18 @@ for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
     const id = b.id;
     if (busy) return;
-    if (id === "stacked") stacked = !stacked;
+    if (camp && ["approach", "hearth", "cache"].includes(id)) {
+      resetRooms();
+      const last = ["approach", "hearth", "cache"].indexOf(id);
+      for (const g of current.route.gates)
+        if (g.userData.to <= last) {
+          g.userData.open(1);
+          seen.add(g.userData.to);
+        }
+      view = "table";
+      pose();
+    } else if (id === "border") border = !border;
+    else if (id === "stacked") stacked = !stacked;
     else if (Object.hasOwn(finishes, id)) palette = id;
     else if (rooms[id]) {
       const change = chambers || !!current.route !== (id === "crossing");
@@ -621,21 +694,48 @@ upload.onchange = async () => {
           throw Error("External files");
         const model = (await loader.parseAsync(buf.slice().buffer, "")).scene;
         model.scale.setScalar(17.2);
-        return miniature(model, name);
+        return camp ? { model, name } : miniature(model, name);
       }),
     );
     party.clear();
-    // Spread the two sides across the revealed rooms, even with a partial roster.
-    const heroes = figures.filter((s) => s.userData.hero);
-    const enemies = figures.filter((s) => !s.userData.hero);
-    while (heroes.length || enemies.length) {
-      if (heroes.length) party.add(heroes.shift());
-      if (enemies.length) party.add(enemies.shift());
+    if (camp) {
+      const heroes = ["Bruiser", "Tinkerer", "Cragheart", "Spellweaver"];
+      for (const c of rooms.camp.cells) {
+        const id = c.start
+          ? heroes.shift()
+          : c.unit
+            ? "Bandit-" + c.unit
+            : null;
+        if (!id) continue;
+        const f = figures.find((f) => f.name.endsWith("/" + id + ".glb"));
+        if (!f) continue;
+        const stand = miniature(f.model.clone(), f.name);
+        stand.userData.cell = c;
+        stand.rotation.y = c.start ? 1.7 : -1.15;
+        if (c.elite) {
+          const rim = new T.Mesh(
+            new T.TorusGeometry(16, 1.25, 5, 32),
+            new T.MeshBasicMaterial({ color: 0xffc043 }),
+          );
+          rim.rotation.x = Math.PI / 2;
+          rim.position.y = 2.2;
+          stand.add(rim);
+        }
+        party.add(stand);
+      }
+    } else {
+      // Spread the two sides across the revealed rooms, even with a partial roster.
+      const heroes = figures.filter((s) => s.userData.hero);
+      const enemies = figures.filter((s) => !s.userData.hero);
+      while (heroes.length || enemies.length) {
+        if (heroes.length) party.add(heroes.shift());
+        if (enemies.length) party.add(enemies.shift());
+      }
     }
     document.querySelector("#bases").hidden = false;
     label.hidden = true;
     toggle.hidden = false;
-    toggle.textContent = figures.length + " figures";
+    toggle.textContent = camp ? "Figures" : party.children.length + " figures";
     party.visible = true;
     sync();
   } catch (e) {

@@ -238,3 +238,37 @@ types, which can hide several different objects. Figure placement counts
 include conditional variants. The broader Secretariat roster overlaps
 Digital and includes linked sections. Generated layouts cannot establish
 actual prop coverage for those campaigns.
+
+## Woodland tabletop study
+
+Build in a fresh private output folder. Keep book transcriptions, compiled
+boards and miniature packs out of source control. The local layout is an
+array of three rooms in reveal order. Each has a rows array of triples
+[north, firstX, string] in doubled coordinates. Characters advance X by
+two and X + north must be odd. Use a dot for floor, H for a possible
+hero start, S and A for scouts and archers (lowercase for elite), T for
+each cell of a tree, B for bush, J for jaws, C for chest and D for the
+mist passage to the next room. The four-player cast is illustrative.
+Each room also needs a landmark triple [style, X, north] on its outside
+ring, with style wagon, fire or tent. Shared rim cells belong to the first
+room that touches them. The first room owns the first passage.
+
+Run after the materials step above with LAYOUT pointing at the private JSON.
+
+```sh
+uv run python woodland.py "$LAYOUT" "$out/camp/cells.json" > "$out/camp/camp.map"
+(cd "$out/camp" && qbsp -threads 2 -bsp2 -nofill camp.map && light -threads 2 -extra -lit camp.bsp)
+uv run --with numpy --with pillow python pack.py "$out/camp" "$PALETTE"
+uv run --with numpy python coplanar.py "$out/camp/room.json"
+../../node_modules/.bin/esbuild viewer.js --bundle --minify --outfile="$out/viewer.js"
+uv run python bundle.py "$out" ../../node_modules/three/LICENSE --camp
+node verify.mjs "$out/index.html"
+```
+
+1–3 jump between reveal stages, O enters the mist, B toggles the one-cell
+forest edge. The size readout assumes 32 mm center spacing and measures
+the axis-aligned slab, excluding overhanging foliage. Cut samples after
+orbit. Low removes all upper trunks and crowns independent of viewpoint.
+Baked shadows remain fixed in both modes. The foundation, landmarks and
+trunks are BSP geometry. Leaf clusters, mist, grid and miniature bases
+belong to the viewer. Sun flecks use a fixed world-space shader pattern.

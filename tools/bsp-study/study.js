@@ -1,3 +1,4 @@
+import { grove, mist } from "./grove.js";
 import * as T from "three";
 
 function part(group, geometry, material, x, y, z) {
@@ -77,6 +78,8 @@ export function miniature(model, name) {
 }
 
 const names = {
+  bush: "Bush",
+  tree: "Tree",
   mast: "Mast",
   table: "Table",
   stove: "Stove",
@@ -133,7 +136,9 @@ export function passage(cells, tiles) {
   const coin = new T.CylinderGeometry(4, 4, 1.6, 8);
   const ray = new T.Raycaster();
   for (const [i, c] of cells.entries()) {
-    const { base } = parts[i];
+    const { base, upper } = parts[i];
+    grove(c, base, upper);
+    if (c.crown) heights[i] = c.crown + 30;
     if (c.kind === "coins" && tiles.floor) {
       const stack = new T.Group();
       base.add(stack);
@@ -179,7 +184,11 @@ export function passage(cells, tiles) {
             ? 0xffc45b
             : ["jaw", "trap"].includes(c.kind)
               ? 0xff5939
-              : 0x171416,
+              : c.north != null
+                ? 0xffe3a0
+                : 0x171416,
+        transparent: c.north != null,
+        opacity: c.north != null && c.kind !== "jaw" ? 0.3 : 1,
       }),
     );
     grids.push({ edge, reveal: c.to ?? c.room + Number(c.kind === "door") });
@@ -213,6 +222,7 @@ export function passage(cells, tiles) {
           leaf.position.set(a * 16 * t * sign, 0, -b * 16 * t * sign);
         }
       };
+      if (c.mist) gate.userData.open = mist(c, gate);
       base.add(gate);
       gate.userData.from = c.room;
       gate.userData.to = c.to ?? c.room + 1;
@@ -248,7 +258,7 @@ export function passage(cells, tiles) {
       x = -u;
       z = -v;
     }
-    const pad = p.kind === "door" ? 3 : 16;
+    const pad = (p.kind === "door" ? 3 : 16) + (wall.crown ? 6 : 0);
     let start = 0,
       end = cam.y > 0 ? Math.min(1, height / cam.y) : 1;
     for (const [a, b, o, d] of [
@@ -274,7 +284,7 @@ export function passage(cells, tiles) {
     if (!faded.has(mat)) {
       const m = mat.clone();
       m.uniforms = mat.uniforms;
-      m.defines = { WALL_ALPHA: "0.26" };
+      m.defines = { ...mat.defines, WALL_ALPHA: "0.26" };
       m.transparent = true;
       m.depthWrite = false;
       m.side = T.FrontSide;
@@ -282,7 +292,7 @@ export function passage(cells, tiles) {
     }
     return faded.get(mat);
   }
-  function update(cam, seen, mode, grid, stacked, focusWall) {
+  function update(cam, seen, mode, grid, stacked, focusWall, border = true) {
     for (const pile of piles) pile.visible = stacked;
     grids.forEach(
       ({ edge, reveal }) => (edge.visible = grid && seen.has(reveal)),
@@ -291,17 +301,21 @@ export function passage(cells, tiles) {
     let count = 0;
     for (const [i, c] of cells.entries()) {
       const { base, upper } = parts[i];
-      base.visible = seen.has(c.room);
+      base.visible = seen.has(c.room) && (border || !c.rim);
       if (!base.visible || c.kind !== "wall") continue;
       const cut =
         mode === "low" ||
         (i !== focusWall &&
           mode !== "full" &&
-          visible.some((p) => masks(cam, p, c, heights[i])));
+          visible.some(
+            (p) =>
+              !(c.crown && p.kind === "tree") && masks(cam, p, c, heights[i]),
+          ));
       upper.visible = !cut || mode === "fade";
       for (const mesh of upper.children) {
         const solid = mesh.userData.solid;
-        mesh.material = cut && mode === "fade" ? ghost(solid) : solid;
+        mesh.material =
+          cut && mode === "fade" ? (mesh.userData.fade ?? ghost(solid)) : solid;
       }
       if (cut) count++;
     }
@@ -357,7 +371,10 @@ export function passage(cells, tiles) {
       if (!c) return {};
       if (c.kind === "door")
         return !seen.has(c.to ?? c.room + 1)
-          ? { open: c.to ?? c.room + 1, text: "Open door" }
+          ? {
+              open: c.to ?? c.room + 1,
+              text: c.mist ? "Enter mist" : "Open door",
+            }
           : { text: "Open threshold" };
       const description = {
         exit: "Entrance",

@@ -34,7 +34,46 @@ try {
     }
     assert.equal(variants.size, 3);
   }
-  if (await page.locator("#sunken").count()) {
+  if (await page.locator("#approach").count()) {
+    const cells = await page
+      .locator("#room")
+      .evaluate((el) => JSON.parse(el.textContent).camp.cells);
+    const playable = cells.filter((c) => c.north != null);
+    const positions = playable
+      .map((c) => [c.x, -c.z])
+      .concat(cells.flatMap((c) => c.perimeter ?? []));
+    assert.equal(
+      new Set(positions.map((p) => p.join(","))).size,
+      positions.length,
+    );
+    assert.ok(cells.some((c) => c.meadow?.length));
+    for (const n of [2, 3]) {
+      await page.click("#advance");
+      await page.waitForFunction(
+        (n) =>
+          document.querySelector("main").dataset.rooms === String(n) &&
+          !document.querySelector("#reset").disabled,
+        n,
+      );
+    }
+    assert.ok(await page.isDisabled("#advance"));
+    const size = await page.textContent("#footprint");
+    await page.click("#low");
+    assert.equal(
+      Number(await board.getAttribute("data-lowered")),
+      cells.filter((c) => c.crown).length,
+    );
+    await page.click("#border");
+    assert.notEqual(await page.textContent("#footprint"), size);
+    assert.equal(
+      Number(await board.getAttribute("data-lowered")),
+      cells.filter((c) => c.crown && !c.rim).length,
+    );
+    await page.click("#full");
+    assert.equal(await board.getAttribute("data-lowered"), "0");
+    await page.click("#reset");
+    assert.equal(await level(), "1");
+  } else if (await page.locator("#sunken").count()) {
     // Every cut has an independently compiled base and upper solid.
     const boards = await page.locator("#room").evaluate((el) =>
       Object.values(JSON.parse(el.textContent)).map((room) => {
