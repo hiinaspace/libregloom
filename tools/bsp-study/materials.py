@@ -99,6 +99,7 @@ sets = {
 sets["crossing"] = {**sets["tomb"], **sets["landing"], **sets["cave"], **sets["deck"]}
 sets["crossing"]["steel"] = ramp(f, [(85, 85, 94), (192, 202, 207), (253, 247, 216)])
 sets["crossing"]["coin"] = ramp(f, [(159, 69, 6), (252, 178, 39), (255, 241, 135)])
+sets["crossing"]["post"] = common["timber"]
 for room, tiles in sets.items():
     path = root / room
     path.mkdir(parents=True, exist_ok=True)
@@ -175,7 +176,31 @@ pool = ramp(
     [(17, 34, 30), (46, 110, 93), (162, 198, 127)],
 )
 pool[(noise(5, 22) > 0.34) & (grain > 0.15)] = [154, 203, 166]
-for name in ["sunken", "barrow"]:
+# Use the same relief for the oxidized gear and bright eclipse rim.
+radius = np.hypot(xx, yy)
+angle = np.arctan2(yy, xx)
+bronze = ramp(f + cloud * 0.5, [(12, 49, 43), (83, 117, 88), (212, 141, 64)])
+wheel = basalt // 2
+gear = (radius < 25 + 4 * (np.cos(angle * 16) > 0.1)) & (
+    (radius > 18) | (abs(np.sin(angle * 3)) < 0.23) | (radius < 8)
+)
+wheel[gear] = gold[gear]
+wheel[(radius > 20) & (radius < 22)] = [205, 139, 65]
+marble = ramp(
+    f + np.sin(X * 0.21 + Y * 0.38 + cloud * 5) * 0.08,
+    [(26, 22, 48), (92, 83, 131), (175, 161, 192)],
+)
+dusk = ramp(Y / 64 + noise(4, 17) * 0.14, [(15, 12, 48), (61, 43, 103), (186, 95, 110)])
+dusk[(grain > 0.465) & (Y < 28)] = [196, 174, 217]
+dusk[Y > 53 + noise(8, 1) * 14] = [32, 24, 58]
+corona = dusk.copy()
+corona[radius < 16 + noise(17, 18) * 5] = [220, 116, 56]
+corona[radius < 14] = [255, 215, 140]
+corona[radius < 12] = [13, 10, 29]
+corona[(radius >= 16) & (radius < 25) & (np.cos(angle * 14) > 0.94)] = [229, 133, 71]
+inlay = marble.copy()
+inlay[(seal == 6) | (Y % 16 == 0)] = gold[(seal == 6) | (Y % 16 == 0)]
+for name in ["sunken", "barrow", "cove", "eclipse", "vessel"]:
     tiles = {
         **dock,
         "brick": brick,
@@ -196,6 +221,35 @@ for name in ["sunken", "barrow"]:
         tiles["vine"] = ramp(f, [(30, 6, 12), (120, 29, 25), (196, 64, 34)])
         tiles["floor"] = ramp(
             planks + cloud * 0.22, [(20, 22, 20), (109, 86, 56), (193, 164, 102)]
+        )
+    tiles.update(
+        ashlar=stone,
+        bronze=bronze,
+        basalt=basalt,
+        crag=sets["cave"]["shale"],
+        wheel=wheel,
+        marble=marble,
+        dusk=dusk,
+        corona=corona,
+        inlay=inlay,
+        canvas=limewash(0.45),
+        thorn=sets["woods"]["red"],
+    )
+    if name == "cove":
+        tiles.update(
+            floor=ramp(mineral, [(27, 30, 35), (91, 107, 103), (171, 165, 137)]),
+            pool=water,
+        )
+    if name == "eclipse":
+        tile = marble.copy()
+        tile[(X % 32 == 0) | (Y % 32 == 0)] //= 2
+        tile[(X % 32 < 3) & (Y % 32 < 3)] = [194, 154, 98]
+        tiles.update(floor=tile)
+    if name == "vessel":
+        tiles.update(
+            floor=sets["deck"]["deck"],
+            pool=np.minimum(water.astype(float) * 1.38, 255).astype("uint8"),
+            sand=ramp(f, [(89, 64, 42), (192, 156, 94), (238, 216, 159)]),
         )
     path = root / name
     path.mkdir(exist_ok=True)

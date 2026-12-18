@@ -5,33 +5,10 @@ import sys
 from math import hypot, sqrt
 from pathlib import Path
 
-from brushes import box, prism
+from brushes import Frame, box
 from fittings import chest, coins
 from rooms import light, lights, pillar
-
-
-# Local right/forward axes let the same planks follow all six hex directions.
-class Frame:
-    def __init__(self, x, y, a=1, b=0):
-        self.x, self.y, self.a, self.b = x, y, a, b
-
-    def at(self, u, v):
-        return self.x + self.a * u - self.b * v, self.y + self.b * u + self.a * v
-
-    def block(self, u, v, w, d, z, t, mat, lid=None, lean=0):
-        prism(
-            [
-                self.at(u + i * w, v + j * d)
-                for i, j in [(-1, -1), (1, -1), (1, 1), (-1, 1)]
-            ],
-            z,
-            t,
-            mat,
-            lid,
-            1,
-            (lean * self.a, lean * self.b),
-            (self.a, self.b, w) if mat == "pennant" else None,
-        )
+from sections import Sections
 
 
 def cask(x, y, r=15):
@@ -109,7 +86,7 @@ def bay(p, span, index, style):
             b(0, 10, 20, 2, 67, 69, "brass")
 
 
-def structure(cells, room, bounds, start, end, shared_end):
+def structure(cells, room, bounds, start, end, shared_end, sections):
     def slab(bounds, wall=False):
         x, y, u, v = bounds
         cx, cy = (x + u) / 2, (y + v) / 2
@@ -123,16 +100,17 @@ def structure(cells, room, bounds, start, end, shared_end):
                 "stone": "stone",
             }
         )
-        box(
-            cx,
-            cy,
-            (u - x) / 2,
-            (v - y) / 2,
-            -32,
-            7 if wall else 0,
-            "stone",
-            "stone" if wall else "floor",
-        )
+        with sections.model(cells[-1], "base"):
+            box(
+                cx,
+                cy,
+                (u - x) / 2,
+                (v - y) / 2,
+                -32,
+                7 if wall else 0,
+                "stone",
+                "stone" if wall else "floor",
+            )
 
     def run(x, y, a, b, length, feature=None):
         if length < 1:
@@ -141,23 +119,24 @@ def structure(cells, room, bounds, start, end, shared_end):
         cx, cy = center.at(length / 2, -12)
         w, d = (length / 2, 12) if a else (12, length / 2)
         slab([cx - w, cy - d, cx + w, cy + d], True)
-        n = max(1, round(length / 74))
-        for i in range(n):
-            style = "plain"
-            if i == 0 and feature:
-                style = feature
-            elif n >= 4 and i % 3 == 1 and i < n - 1:
-                style = "shutter"
-            elif n >= 5 and i == n - 2:
-                style = "lamp"
-            p = Frame(*center.at((i + 0.5) * length / n, -12), a, b)
-            bay(p, length / n, i + room, style)
-            if style == "shutter":
-                # Place slatted light on the floor even when this wall is cut.
-                cx, cy = p.at(0, 61)
-                cells[-1].setdefault("shutters", []).append(
-                    [cx, -cy, a, b, length / n - 13]
-                )
+        with sections.model(cells[-1], "wall"):
+            n = max(1, round(length / 74))
+            for i in range(n):
+                style = "plain"
+                if i == 0 and feature:
+                    style = feature
+                elif n >= 4 and i % 3 == 1 and i < n - 1:
+                    style = "shutter"
+                elif n >= 5 and i == n - 2:
+                    style = "lamp"
+                p = Frame(*center.at((i + 0.5) * length / n, -12), a, b)
+                bay(p, length / n, i + room, style)
+                if style == "shutter":
+                    # Place slatted light on the floor even when this wall is cut.
+                    cx, cy = p.at(0, 61)
+                    cells[-1].setdefault("shutters", []).append(
+                        [cx, -cy, a, b, length / n - 13]
+                    )
 
     x, y, u, v = bounds
     slab(bounds)
@@ -246,9 +225,12 @@ def build(s):
         for pos in pts:
             assert cells[pos]["kind"] == "floor"
             cells[pos]["kind"] = kind
+    sections = Sections()
     result = list(cells.values())
+    cells[dx, dy]["across"] = True
+    sections.portal(cells[dx, dy], "warehouse")
     for i, b in enumerate(bounds):
-        structure(result, i, b, dx - 24, dx + 24, bounds[0][2] + 24)
+        structure(result, i, b, dx - 24, dx + 24, bounds[0][2] + 24, sections)
         x, y, u, v = b
         for j in range(2):
             light(
@@ -260,6 +242,7 @@ def build(s):
             )
     light(dx, dy - 26, 66, 165, "253 156 72")
     print("}")
+    sections.emit()
     for x, y, z, p, c in lights:
         print(
             f'{{\n"classname" "light"\n"origin" "{x} {y} {z}"\n"light" "{p}"\n"_color" "{c}"\n}}'

@@ -35,6 +35,26 @@ try {
     assert.equal(variants.size, 3);
   }
   if (await page.locator("#sunken").count()) {
+    // Every cut has an independently compiled base and upper solid.
+    const boards = await page.locator("#room").evaluate((el) =>
+      Object.values(JSON.parse(el.textContent)).map((room) => {
+        const groups = new Set(
+          Object.keys(room.mesh).map((k) => k.slice(k.indexOf(":") + 1)),
+        );
+        return room.cells.every((c, i) => {
+          const expected =
+            c.kind === "wall"
+              ? ["base", "wall"]
+              : c.kind === "door"
+                ? ["frame", "left", "right"]
+                : c.kind === "platform"
+                  ? ["base"]
+                  : [];
+          return expected.every((part) => groups.has(i + ":" + part));
+        });
+      }),
+    );
+    assert.deepEqual(boards, [true, true, true, true, true]);
     const shown = () => board.getAttribute("data-shown");
     const finish = async (n) => {
       await page.waitForFunction(
@@ -45,10 +65,16 @@ try {
         { timeout: 5000 },
       );
     };
-    for (const name of ["sunken", "barrow"]) {
+    for (const [name, total] of Object.entries({
+      sunken: 3,
+      barrow: 6,
+      cove: 7,
+      eclipse: 3,
+      vessel: 4,
+    })) {
       await page.locator("#" + name).click();
       assert.equal(await shown(), "0");
-      const total = name === "sunken" ? 3 : 6;
+
       for (let n = 2; n <= total; n++) {
         if (name === "barrow" && n === 3) {
           // Click a right-hand branch before the earlier left-hand rooms.

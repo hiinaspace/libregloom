@@ -76,54 +76,8 @@ export function miniature(model, name) {
   return stand;
 }
 
-function door(cell, tiles) {
-  const frame = new T.Group();
-  frame.position.set(cell.x, 0, cell.z);
-  if (cell.across ?? cell.room === 0) frame.rotation.y = Math.PI / 2;
-  const wood = new T.MeshStandardMaterial({
-    map: tiles.post ?? tiles.timber ?? tiles.hull,
-    color: tiles.post || tiles.brick ? 0x804025 : 0xffffff,
-  });
-  const box = (parent, x, y, z, w, h, d, mat) =>
-    part(parent, new T.BoxGeometry(w, h, d), mat, x, y, z);
-  if (cell.kind === "exit") {
-    box(frame, 0, 3, 0, 16, 6, 48, wood);
-    for (const s of [-1, 1]) box(frame, 0, 9, 20 * s, 14, 18, 6, metal);
-    return frame;
-  }
-  const leaves = [];
-  if (tiles.post || tiles.brick) {
-    box(frame, 0, 48, 0, 15, 7, 50, wood);
-    box(frame, 0, 53, 0, 17, 3, 54, iron);
-    for (const x of [-1, 1]) box(frame, x * 8, 48, 0, 2, 9, 8, metal);
-  }
-  for (const s of [-1, 1]) {
-    box(frame, 0, 24, s * 21, 12, 48, 6, iron);
-    for (const y of [4, 43]) box(frame, 0, y, s * 21, 14, 5, 7, metal);
-    box(frame, 0, 50, s * 21, 7, 6, 6, glow);
-    const panel = new T.Group();
-    frame.add(panel);
-    leaves.push(panel);
-    box(panel, 0, 21, s * 9, 5, 42, 18, wood);
-    for (const y of [5, 34]) box(panel, 0, y, s * 9, 6, 2, 18, iron);
-    box(panel, 0, 21, s * 1.7, 6, 42, 2.5, metal);
-    for (const side of [-1, 1]) {
-      for (const y of [5, 34])
-        for (const z of [4, 14])
-          box(panel, side * 3, y, s * z, 1.5, 1.5, 1.5, metal);
-      box(panel, side * 3, 20, s * 5, 2, 8, 6, iron);
-      box(panel, side * 4, 20, s * 5, 1, 4, 3, glow);
-    }
-  }
-  frame.userData.open = (t) =>
-    leaves.forEach((leaf, i) => {
-      leaf.position.z = (i ? 1 : -1) * 18 * t;
-      leaf.visible = t < 1;
-    });
-  return frame;
-}
-
 const names = {
+  mast: "Mast",
   table: "Table",
   stove: "Stove",
   coffin: "Sarcophagus",
@@ -203,52 +157,7 @@ export function passage(cells, tiles) {
       }
     }
     if (c.bounds) {
-      // BSP compilers remove shared faces. A closed inset solid behind the
-      // baked skin seals each section even when its neighbor is unrevealed.
-      const [x, z, u, v] = c.bounds;
-      const wall = c.kind === "wall";
       for (const window of c.shutters ?? []) shutterLight(base, window);
-      const height = wall ? 39 : 32;
-      const tile = tiles[c.stone ?? ["ashlar", "basalt", "old"][c.room]];
-      const shell = new T.BoxGeometry(
-        u - x - 0.15,
-        height - 0.16,
-        v - z - 0.15,
-      );
-      const uv = shell.attributes.uv;
-      for (let j = 0; j < uv.count; j++) {
-        const face = Math.floor(j / 8);
-        uv.setXY(
-          j,
-          (uv.getX(j) * (face === 0 ? v - z : u - x)) / 64,
-          (uv.getY(j) * (face === 1 ? v - z : height)) / 64,
-        );
-      }
-      part(
-        base,
-        shell,
-        new T.MeshBasicMaterial({ map: tile, color: 0x363636 }),
-        c.x,
-        height / 2 - 32,
-        c.z,
-      );
-      if (wall) {
-        // A flat, stone-tiled section through the wall. The permanent
-        // plinth stays put in every mode, including the all-low view.
-        const surface = new T.PlaneGeometry(u - x, v - z);
-        const st = surface.attributes.uv;
-        for (let j = 0; j < st.count; j++)
-          st.setXY(j, (st.getX(j) * (u - x)) / 64, (st.getY(j) * (v - z)) / 64);
-        const lid = part(
-          base,
-          surface,
-          new T.MeshBasicMaterial({ map: tile, color: 0x939393 }),
-          c.x,
-          7.12,
-          c.z,
-        );
-        lid.rotation.x = -Math.PI / 2;
-      }
       continue;
     }
     const grid = [];
@@ -288,14 +197,26 @@ export function passage(cells, tiles) {
         ).rotation.y = a;
       }
     }
-    if (c.kind === "door" || c.kind === "exit") {
-      const gate = door(c, tiles);
+    if (c.kind === "door") {
+      const gate = new T.Group();
+      const left = new T.Group(),
+        right = new T.Group();
+      Object.assign(parts[i], { left, right });
+      gate.add(left, right);
+      gate.userData.open = (t) => {
+        for (const [leaf, sign] of [
+          [left, -1],
+          [right, 1],
+        ]) {
+          leaf.visible = t < 1;
+          if (c.across) leaf.position.x = 16 * t * sign;
+          else leaf.position.z = -16 * t * sign;
+        }
+      };
       base.add(gate);
-      if (c.kind === "door") {
-        gate.userData.from = c.room;
-        gate.userData.to = c.to ?? c.room + 1;
-        gates.push(gate);
-      }
+      gate.userData.from = c.room;
+      gate.userData.to = c.to ?? c.room + 1;
+      gates.push(gate);
     }
     const h = c.kind === "door" ? 53 : names[c.kind] ? 32 : 6;
     const hit = part(
@@ -347,7 +268,7 @@ export function passage(cells, tiles) {
     }
     return faded.get(mat);
   }
-  function update(cam, seen, mode, grid, stacked) {
+  function update(cam, seen, mode, grid, stacked, focusWall) {
     for (const pile of piles) pile.visible = stacked;
     grids.forEach(
       ({ edge, reveal }) => (edge.visible = grid && seen.has(reveal)),
@@ -360,7 +281,9 @@ export function passage(cells, tiles) {
       if (!base.visible || c.kind !== "wall") continue;
       const cut =
         mode === "low" ||
-        (mode !== "full" && visible.some((p) => masks(cam, p, c, heights[i])));
+        (i !== focusWall &&
+          mode !== "full" &&
+          visible.some((p) => masks(cam, p, c, heights[i])));
       upper.visible = !cut || mode === "fade";
       for (const mesh of upper.children) {
         const solid = mesh.userData.solid;
@@ -374,7 +297,26 @@ export function passage(cells, tiles) {
     group,
     gates,
     update,
-    mount(mesh, index, top) {
+    mount(mesh, index, section) {
+      if (section === "left" || section === "right") {
+        const cell = cells[index];
+        // Clip each sliding leaf at the inside edge of its pocket.
+        const sign = section === "left" ? -1 : 1;
+        const panel = mesh.material.clone();
+        panel.defines = { SLIDING: 1 };
+        const normal = cell.across
+          ? new T.Vector3(sign, 0, 0)
+          : new T.Vector3(0, 0, -sign);
+        panel.uniforms = {
+          ...mesh.material.uniforms,
+          slideAxis: { value: normal },
+          pocket: { value: 16.5 + normal.x * cell.x + normal.z * cell.z },
+        };
+        mesh.material = panel;
+        parts[index][section].add(mesh);
+        return;
+      }
+      const top = section === "wall" || section === "1";
       const { base, upper } = parts[index];
       (top ? upper : base).add(mesh);
       if (top) {
@@ -406,6 +348,8 @@ export function passage(cells, tiles) {
           : { text: "Open threshold" };
       const description = {
         exit: "Entrance",
+        goal: "Goal chest",
+        thorns: "Thorns",
         chest: "Treasure chest",
         coins: "Gold pile",
         trap: "Spike trap",

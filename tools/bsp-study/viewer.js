@@ -43,8 +43,8 @@ if (chambers) {
   document.title = "Lowlands · Room studies";
   document.querySelector("h1").textContent = "Lowlands";
   document.querySelector("nav").innerHTML =
-    '<button id=sunken data-key="1">1 · Sunken Tumor</button><button id=barrow data-key="2">2 · Barrow Lair</button>';
-  palette = "salvage";
+    '<button id=sunken data-key="1">1 · Sunken Tumor</button><button id=barrow data-key="2">2 · Barrow Lair</button><button id=cove data-key="3">3 · Clockwork Cove</button><button id=eclipse data-key="4">4 · Eclipse</button><button id=vessel data-key="5">5 · Sunken Vessel</button>';
+  palette = "harbor";
 }
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, chambers ? 10 : 1, 2800);
@@ -54,7 +54,7 @@ stage.append(renderer.domElement);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.minDistance = 12;
-controls.maxDistance = 1600;
+controls.maxDistance = chambers ? 2300 : 1600;
 controls.maxPolarAngle = Math.PI * 0.56;
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function texture(s, light = false) {
@@ -84,6 +84,7 @@ function makeRoom(room) {
   const route = room.cells.length ? passage(room.cells, maps.wad) : null;
   if (route) group.add(route.group);
   const materials = {};
+  const details = [];
   for (const [id, data] of Object.entries(room.mesh)) {
     const [key, index, top] = id.split(":");
     const geo = new T.BufferGeometry();
@@ -101,35 +102,51 @@ function makeRoom(room) {
       tile: { value: maps.wad[key] },
       atlas: { value: baked },
       lit: { value: true },
-      lamp: { value: key === "lamp" || key === "skylight" },
+      lamp: { value: ["lamp", "skylight", "corona", "dusk"].includes(key) },
       tint: { value: new T.Vector3(1, 1, 1) },
       shine: {
         value:
-          key === "coin" && dock
+          key === "coin" && (dock || chambers)
             ? 0.32
             : key === "brass" && (dock || chambers)
-              ? 0.55
+              ? chambers
+                ? 0.19
+                : 0.55
               : 0,
       },
       textile: { value: key === "pennant" },
     };
     const mat = (materials[key] ??= new T.ShaderMaterial({
       uniforms: uniforms[key],
-      side: T.DoubleSide,
+      side: route ? T.FrontSide : T.DoubleSide,
       vertexShader: `
+      #ifdef SLIDING
+      uniform vec3 slideAxis;
+      uniform float pocket;
+      varying float travel;
+      #endif
       attribute vec2 bakeUV;
       varying vec2 st, lm;
       void main(){
+        #ifdef SLIDING
+        travel=dot(slideAxis,(modelMatrix*vec4(position,1.)).xyz)-pocket;
+        #endif
         st=uv; lm=bakeUV;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: `
       varying vec2 st,lm;
+      #ifdef SLIDING
+      varying float travel;
+      #endif
       uniform sampler2D tile,atlas;
       uniform bool lit,lamp,textile;
       uniform vec3 tint;
       uniform float shine;
       void main(){
+        #ifdef SLIDING
+        if(travel>0.) discard;
+        #endif
         vec3 rgb=texture2D(tile,st).rgb;
         vec3 l=pow(max(vec3(.044),texture2D(atlas,lm).rgb*2.25),vec3(.69));
         #ifndef WALL_ALPHA
@@ -141,10 +158,23 @@ function makeRoom(room) {
       }`,
     }));
     const mesh = new T.Mesh(geo, mat);
-    if (route) route.mount(mesh, Number(index), Number(top));
+    if (route) route.mount(mesh, Number(index), top);
     else group.add(mesh);
+    if (chambers && ["wheel", "corona", "canvas"].includes(key)) {
+      const c = room.cells[index];
+      const [x, z, u, v] = c.bounds;
+      if (u - x > v - z) {
+        const point = geo.boundingBox.getCenter(new T.Vector3());
+        details.push({
+          index: Number(index),
+          room: c.room,
+          point,
+          span: u - x,
+        });
+      }
+    }
   }
-  return { group, maps, uniforms, route };
+  return { group, maps, uniforms, route, details };
 }
 let current;
 const lines = [];
@@ -182,6 +212,7 @@ let mode = "cut",
   busy = false;
 const hint = document.querySelector("output");
 const wallView = new T.Vector3();
+let focusWall = -1;
 function draw() {
   if (current?.route) {
     stage.dataset.lowered = current.route.update(
@@ -190,6 +221,7 @@ function draw() {
       mode,
       showGrid,
       stacked,
+      focusWall,
     );
   }
   renderer.render(scene, camera);
@@ -199,10 +231,13 @@ function settle() {
   draw();
 }
 controls.addEventListener("change", draw);
-controls.addEventListener("end", settle);
+controls.addEventListener("end", () => {
+  focusWall = -1;
+  settle();
+});
 let view = "table",
   variant = "rgb",
-  locationId = chambers ? "sunken" : dock ? "warehouse" : "crossing",
+  locationId = chambers ? "cove" : dock ? "warehouse" : "crossing",
   light = true;
 const framing = dock
   ? [
@@ -243,6 +278,7 @@ function resetRooms() {
   current?.route?.gates.forEach((g) => g.userData.open(0));
 }
 function pose() {
+  focusWall = -1;
   const fit = Math.max(1, 1.29 / camera.aspect);
   const [eye, aim] =
     view === "table"
@@ -269,13 +305,34 @@ function pose() {
     eye.splice(0, 3, ...aim.map((a, i) => a + offset[i] * dist * fit));
     if (chambers && view !== "table") {
       const latest = [...seen].at(-1);
-      const [x, z] = frameFor(new Set([latest]));
-      aim.splice(0, 3, x, 23, z - 32);
-      eye.splice(
-        0,
-        3,
-        ...(view === "walk" ? [x - 22, 40, z + 48] : [x + 95, 113, z + 82]),
+      let [x, z] = frameFor(new Set([latest]));
+      // The bounding-box center of an L-shaped chamber can be outside it.
+      const floor = rooms[locationId].cells.filter(
+        (c) => c.room === latest && c.kind === "floor",
       );
+      const nearest = floor.reduce((a, b) =>
+        Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
+      );
+      if (!["sunken", "barrow"].includes(locationId)) {
+        x = nearest.x;
+        z = nearest.z;
+      }
+      aim.splice(0, 3, x, 23, z - 32);
+      const face = locationId === "cove" ? -1 : 1;
+      if (view === "walk") {
+        aim.splice(0, 3, x + face * 22, 23, z - 88);
+        eye.splice(0, 3, x, 39, z);
+      } else {
+        const landmark = current.details
+          .filter((d) => d.room === latest && d.point.z < z)
+          .sort((a, b) => b.span - a.span)[0];
+        if (landmark) {
+          focusWall = landmark.index;
+          const p = landmark.point;
+          aim.splice(0, 3, p.x, 30, p.z);
+          eye.splice(0, 3, p.x + 48, 72, p.z + 145);
+        } else eye.splice(0, 3, x + 95 * face, 113, z + 82);
+      }
     }
     if (dock && view !== "table") {
       const detail = view === "wall";
@@ -325,9 +382,13 @@ function sync() {
     ? "Hover a hex · Click a door"
     : "Drag to orbit · Scroll to zoom";
   const counts = chambers
-    ? locationId === "sunken"
-      ? [6, 5, 5]
-      : [4, 8, 1, 1, 1, 1]
+    ? {
+        sunken: [6, 5, 5],
+        barrow: [4, 8, 1, 1, 1, 1],
+        cove: [4, 2, 3, 3, 2, 1, 1],
+        eclipse: [6, 6, 4],
+        vessel: [4, 5, 5, 2],
+      }[locationId]
     : dock
       ? [12, 4]
       : [6, 6, 4];
@@ -395,6 +456,7 @@ function openDoor(to) {
   if (busy || !current.route) return;
   const gate = frontier().find((g) => to === undefined || g.userData.to === to);
   if (!gate) return;
+  focusWall = -1;
   const dest = gate.userData.to;
   const start = performance.now();
   busy = true;

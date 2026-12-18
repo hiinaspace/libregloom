@@ -6,10 +6,12 @@ from math import cos, hypot, sin, sqrt, tau
 from pathlib import Path
 from random import Random
 
-from brushes import box, face
-from fittings import chest
+import coast
+from brushes import Frame, box, face
+from fittings import chest, coins, plate
 from rooms import light, lights, pillar
-from warehouse import Frame, bay
+from sections import Sections
+from warehouse import bay
 
 rng = Random(256)
 pitch = 24 * sqrt(3)
@@ -29,9 +31,19 @@ def layout(s):
     gates = {project(p["hex"]): [] for p in s["props"] if p["kind"] == "door"}
     cells = {}
     floors = []
-    for i, r in enumerate(
-        sorted(s["rooms"], key=lambda r: (not r["revealed"], r["id"]))
-    ):
+    # Traverse the room graph from the revealed root. Imported room numbers
+    # need not describe the order of exploration.
+    pending = sorted(s["rooms"], key=lambda r: r["id"])
+    reached = set()
+    while pending:
+        r = next(
+            r
+            for r in pending
+            if r["revealed"] or any(project(h) in reached for h in r["tiles"])
+        )
+        pending.remove(r)
+        i = len(floors)
+        reached.update(project(h) for h in r["tiles"])
         points = []
         for h in r["tiles"]:
             pos = project(h)
@@ -80,7 +92,7 @@ def rectangles(grid):
         yield kind, x, y, u, v
 
 
-def shell(floors, doors):
+def shell(floors, doors, shaped=False):
     # Plan the architecture on a four-unit lattice, independently of the hex overlay.
     snap = lambda n: 4 * round(n / 4)
 
@@ -92,7 +104,15 @@ def shell(floors, doors):
     plans = []
     for floor in floors:
         x, y, u, v = bounds(floor)
-        plans.append(set(area(x - 32, y - 32, u + 32, v + 32)))
+        if shaped:
+            # Split long bent rooms into runs of similar width.
+            plan = set()
+            for row in sorted({y for x, y in floor}):
+                xs = [x for x, y in floor if abs(y - row) < pitch * 1.1]
+                plan.update(area(min(xs) - 32, row - 28, max(xs) + 32, row + 28))
+            plans.append(plan)
+        else:
+            plans.append(set(area(x - 32, y - 32, u + 32, v + 32)))
     runs = {}
     for d in doors:
         a, b = d["room"], d["to"]
@@ -116,6 +136,8 @@ def shell(floors, doors):
         left, right = sorted(
             [a, b], key=lambda r: sum(p[axis] for p in floors[r]) / len(floors[r])
         )
+        if shaped:
+            lo, hi = -28, 24
         for t in range(lo, hi + 1, 4):
             # Leave the two far ends of offset rooms free to widen again.
             for k in range(-168, 168, 4):
@@ -134,6 +156,19 @@ def shell(floors, doors):
                         plans[a].add(p)
                     else:
                         runs[p] = a
+    if shaped:
+        for i, one in enumerate(plans):
+            for j, two in enumerate(plans[:i]):
+                for p in one & two:
+
+                    def distance(ps, p=p):
+                        return min(
+                            max(abs(p[0] + 2 - x), abs(p[1] + 2 - y)) for x, y in ps
+                        )
+
+                    (one if distance(floors[i]) > distance(floors[j]) else two).remove(
+                        p
+                    )
     floor = {}
     for i, plan in enumerate(plans):
         assert not plan.intersection(floor), (i, len(plan.intersection(floor)))
@@ -209,13 +244,13 @@ def grave_bay(p, span, i):
             pillar(x, y, 2, z + 10, z + 12, "brass", n=6)
 
 
-def architecture(result, floors, doors, crypt):
-    floor, walls = shell(floors, doors)
+def architecture(result, floors, doors, crypt, sections, name):
+    floor, walls = shell(floors, doors, name not in ("sunken", "barrow"))
     for wall, plan in [(False, floor), (True, walls)]:
         for r, x, y, u, v in rectangles(plan):
             cx, cy = (x + u) / 2, (y + v) / 2
             width, depth = u - x, v - y
-            stone = "brick" if crypt else "tide"
+            stone = coast.stone.get(name, "brick" if crypt else "tide")
             result.append(
                 {
                     "x": cx,
@@ -226,116 +261,128 @@ def architecture(result, floors, doors, crypt):
                     "stone": stone,
                 }
             )
-            box(
-                cx,
-                cy,
-                width / 2,
-                depth / 2,
-                -32,
-                7 if wall else 0,
-                stone,
-                stone if wall else "floor",
-            )
-            if not wall:
-                continue
-            span = max(width, depth)
-            if crypt and min(width, depth) == 8 and span >= 42:
-                p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
-                p.block(0, 0, span / 2, 2.5, 7.25, 58, "brick")
-                for h in (12, 53):
-                    p.block(0, 0, span / 2, 3.5, h, h + 4, "border")
-                for k in range(round(span / 58)):
-                    p.block(
-                        (k + 0.5) * span / round(span / 58) - span / 2,
-                        0,
-                        8,
-                        3.6,
-                        22,
-                        51,
-                        "standard",
-                    )
-                continue
-            if min(width, depth) in (16, 20) and span >= 42 and crypt:
-                p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
-                p.block(0, 0, span / 2, 5, 7.25, 55, "brick")
-                for h in [11, 49]:
-                    p.block(0, 0, span / 2, 6, h, h + 4, "border")
-                p.block(0, 0, span / 2, 7, 55, 60, "cap")
-                for j in range(round(span / 72)):
-                    off = (j + 0.5) * span / round(span / 72) - span / 2
-                    p.block(off, 0, 9, 6, 20, 48, "standard")
-                    for t, w in [(0, 2), (1, 4), (2, 6), (3, 4), (4, 2)]:
-                        p.block(off, 0, w, 7, 27 + t * 3, 30 + t * 3, "brass")
-                continue
-            if (
-                not crypt
-                and min(width, depth) >= 16
-                and min(width, depth) < 24
-                and span >= 40
-            ):
-                p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
-                p.block(0, 0, span / 2, 5, 7.25, 69, "flaked")
-                for h in (12, 61):
-                    p.block(0, 0, span / 2, 7, h, h + 7, "beam")
-                for k in (-1, 1):
-                    p.block(k * (span / 2 - 4), 0, 4, 7, 7.25, 70, "post")
-                continue
-            if min(width, depth) < (22 if crypt else 24) or span < 36:
+            with sections.model(result[-1], "base"):
                 box(
                     cx,
                     cy,
                     width / 2,
                     depth / 2,
-                    7.25,
-                    61 if crypt else 70,
-                    stone if crypt else "post",
-                    "cap" if crypt else "beam",
+                    -32,
+                    7 if wall else 0,
+                    stone,
+                    stone
+                    if wall
+                    else "sand"
+                    if name == "vessel" and r == 0
+                    else "floor",
                 )
+            if not wall:
                 continue
-            mx, my, ux, uy = bounds(floors[r])
-            if width > depth:
-                a, b = (1 if cy < (my + uy) / 2 else -1), 0
-            else:
-                a, b = 0, (1 if cx > (mx + ux) / 2 else -1)
-            n = max(1, round(span / 62))
-            for j in range(n):
-                delta = span * ((j + 0.5) / n - 0.5)
-                p = Frame(cx + a * delta, cy + b * delta, a, b)
-                if crypt:
-                    grave_bay(p, span / n, j + r + (1 if a else 0))
-                else:
-                    style = (
-                        "shutter"
-                        if j % 3 == 1 and r != 2
-                        else "lamp"
-                        if j == 0 and n >= 3
-                        else "plain"
+            with sections.model(result[-1], "wall"):
+                if name in coast.stone:
+                    x1, y1, x2, y2 = bounds(floors[r])
+                    coast.wall(
+                        name, r, cx, cy, width, depth, ((x1 + x2) / 2, (y1 + y2) / 2)
                     )
-                    bay(p, span / n, j + r, style)
-                    if r == 2 and style == "plain":
-                        u0 = rng.randint(-9, 9)
-                        for h in range(15, 68, 9):
-                            drift = rng.randint(-6, 6)
-                            if abs(u0 + drift) > 14:
-                                drift = -drift
-                            p.block(u0, 10, 2, 1, h, h + 9, "vine", lean=drift)
-                            if h in (24, 42, 60):
-                                p.block(
-                                    u0,
-                                    10,
-                                    1,
-                                    1,
-                                    h,
-                                    h + 10,
-                                    "vine",
-                                    lean=12 if u0 < 0 else -12,
-                                )
-                            u0 += drift
-                    if style == "shutter":
-                        xx, yy = p.at(0, 54)
-                        result[-1].setdefault("shutters", []).append(
-                            [xx, -yy, a, b, span / n - 12]
+                    continue
+                span = max(width, depth)
+                if crypt and min(width, depth) == 8 and span >= 42:
+                    p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
+                    p.block(0, 0, span / 2, 2.5, 7.25, 58, "brick")
+                    for h in (12, 53):
+                        p.block(0, 0, span / 2, 3.5, h, h + 4, "border")
+                    for k in range(round(span / 58)):
+                        p.block(
+                            (k + 0.5) * span / round(span / 58) - span / 2,
+                            0,
+                            8,
+                            3.6,
+                            22,
+                            51,
+                            "standard",
                         )
+                    continue
+                if min(width, depth) in (16, 20) and span >= 42 and crypt:
+                    p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
+                    p.block(0, 0, span / 2, 5, 7.25, 55, "brick")
+                    for h in [11, 49]:
+                        p.block(0, 0, span / 2, 6, h, h + 4, "border")
+                    p.block(0, 0, span / 2, 7, 55, 60, "cap")
+                    for j in range(round(span / 72)):
+                        off = (j + 0.5) * span / round(span / 72) - span / 2
+                        p.block(off, 0, 9, 6, 20, 48, "standard")
+                        for t, w in [(0, 2), (1, 4), (2, 6), (3, 4), (4, 2)]:
+                            p.block(off, 0, w, 7, 27 + t * 3, 30 + t * 3, "brass")
+                    continue
+                if (
+                    not crypt
+                    and min(width, depth) >= 16
+                    and min(width, depth) < 24
+                    and span >= 40
+                ):
+                    p = Frame(cx, cy, 1, 0) if width > depth else Frame(cx, cy, 0, 1)
+                    p.block(0, 0, span / 2, 5, 7.25, 69, "flaked")
+                    for h in (12, 61):
+                        p.block(0, 0, span / 2, 7, h, h + 7, "beam")
+                    for k in (-1, 1):
+                        p.block(k * (span / 2 - 4), 0, 4, 7, 7.25, 70, "post")
+                    continue
+                if min(width, depth) < (22 if crypt else 24) or span < 36:
+                    box(
+                        cx,
+                        cy,
+                        width / 2,
+                        depth / 2,
+                        7.25,
+                        61 if crypt else 70,
+                        stone if crypt else "post",
+                        "cap" if crypt else "beam",
+                    )
+                    continue
+                mx, my, ux, uy = bounds(floors[r])
+                if width > depth:
+                    a, b = (1 if cy < (my + uy) / 2 else -1), 0
+                else:
+                    a, b = 0, (1 if cx > (mx + ux) / 2 else -1)
+                n = max(1, round(span / 62))
+                for j in range(n):
+                    delta = span * ((j + 0.5) / n - 0.5)
+                    p = Frame(cx + a * delta, cy + b * delta, a, b)
+                    if crypt:
+                        grave_bay(p, span / n, j + r + (1 if a else 0))
+                    else:
+                        style = (
+                            "shutter"
+                            if j % 3 == 1 and r != 2
+                            else "lamp"
+                            if j == 0 and n >= 3
+                            else "plain"
+                        )
+                        bay(p, span / n, j + r, style)
+                        if r == 2 and style == "plain":
+                            u0 = rng.randint(-9, 9)
+                            for h in range(15, 68, 9):
+                                drift = rng.randint(-6, 6)
+                                if abs(u0 + drift) > 14:
+                                    drift = -drift
+                                p.block(u0, 10, 2, 1, h, h + 9, "vine", lean=drift)
+                                if h in (24, 42, 60):
+                                    p.block(
+                                        u0,
+                                        10,
+                                        1,
+                                        1,
+                                        h,
+                                        h + 10,
+                                        "vine",
+                                        lean=12 if u0 < 0 else -12,
+                                    )
+                                u0 += drift
+                        if style == "shutter":
+                            xx, yy = p.at(0, 54)
+                            result[-1].setdefault("shutters", []).append(
+                                [xx, -yy, a, b, span / n - 12]
+                            )
 
 
 def table(x, y):
@@ -436,8 +483,23 @@ def build(s, name, out):
         pts = list(map(project, p["hexes"]))
         x, y = pts[0]
         if p["prefab"] == "TerrainWater":
-            pool(x, y, i)
+            if name == "sunken":
+                pool(x, y, i)
+            else:
+                pillar(x, y, 27.65, 0, 0.8, "pool", n=6, phase=tau / 12)
             kind = "water"
+        elif p["kind"] == "loot":
+            coins(x, y)
+            light(x, y, 16, 85, "255 174 52")
+            kind = "coins"
+        elif p["prefab"] == "PressurePlate":
+            plate(x, y)
+            kind = "plate"
+        elif p["prefab"] == "TerrainThorns":
+            coast.thorns(x, y)
+            kind = "thorns"
+        elif p["kind"] == "obstacle" and name in coast.stone:
+            kind = coast.obstacle(x, y, i, name, cells[x, y]["room"])
         elif p["kind"] == "trap":
             jaws(x, y)
             kind = "jaw"
@@ -446,6 +508,10 @@ def build(s, name, out):
             box(x, y, 15.5, 10.5, 15, 16.5, "lamp")
             light(x, y, 43, 208, "255 191 76")
             kind = "chest"
+            if p["prefab"] == "GoalChest":
+                kind = "goal"
+                box(x, y, 6, 6, 24, 26, "inlay")
+                pillar(x, y, 4, 26, 31, "lamp", taper=0.25, n=4)
         elif len(pts) == 2:
             u, v = pts[1]
             assert abs(hypot(u - x, v - y) - 48) < 0.01
@@ -459,10 +525,17 @@ def build(s, name, out):
             assert cells[pos]["kind"] == "floor"
             cells[pos]["kind"] = kind
     data = list(cells.values())
-    architecture(data, floors, doors, crypt)
+    sections = Sections()
+    architecture(data, floors, doors, crypt, sections, name)
+    for d in doors:
+        sections.portal(d, name)
     for i, floor in enumerate(floors):
         x, y, u, v = bounds(floor)
-        color = (
+        color = {
+            "cove": "136 211 228",
+            "vessel": "255 223 169",
+            "eclipse": "161 136 253",
+        }.get(name) or (
             [
                 "250 166 105",
                 "194 190 228",
@@ -474,12 +547,28 @@ def build(s, name, out):
             if crypt
             else ["222 233 168", "115 187 184", "225 135 138"][i]
         )
-        light((x + u) / 2, (y + v) / 2, 121, 279, color)
+        if name in coast.stone:
+            centers = []
+            for px, py in floor:
+                if all(hypot(px - xx, py - yy) > 148 for xx, yy in centers):
+                    centers.append((px, py))
+                    light(px, py, 111, 247 if name == "vessel" else 216, color)
+        else:
+            light((x + u) / 2, (y + v) / 2, 121, 279, color)
         if crypt and i == 1:
             light((x + u) / 2, v - 20, 62, 220, "255 121 46")
     for d in doors:
-        light(d["x"], -d["z"], 75, 166, "255 154 67")
+        for side in [-1, 1]:
+            dx, dy = (0, side * 31) if d["across"] else (side * 31, 0)
+            light(
+                d["x"] + dx,
+                -d["z"] + dy,
+                45,
+                123,
+                "255 172 86" if name != "eclipse" else "206 170 255",
+            )
     print("}")
+    sections.emit()
     for x, y, z, p, c in lights:
         print(
             f'{{\n"classname" "light"\n"origin" "{x} {y} {z}"\n"light" "{p}"\n"_color" "{c}"\n}}'

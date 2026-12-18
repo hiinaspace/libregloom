@@ -58,9 +58,14 @@ preset changes. Fade (F) leaves a translucent outline instead. Low (K)
 keeps just the capped sills for every view. Full (U) keeps the enclosure.
 The bake stays fixed. Hidden rooms are bundled locally.
 
-Doubled coordinates in crossing.py keep one hex width at 48 units. Straight
-brush runs and platforms have independent rectangular bounds for assigning
-BSP faces in pack.py. The viewer fills exposed wall backs and caps the cut.
+Doubled coordinates in crossing.py keep one hex width at 48 units. The map
+compiler keeps each sill, upper wall, frame and door leaf as an independent
+brush model. This preserves the end faces when a neighbor is cut.
+The packer maps BSP model face ranges back to the owning section. The
+renderer reverses BSP winding for front-face culling. Each leaf keeps its
+closed-position lightmap during its short slide and clips at the jamb.
+Moving leaves do not cast baked shadows. There is no moving light probe
+or general-purpose dynamic relighting in this study.
 The entry has two floor neighbors on each side, the second door three.
 Run `node door-audit.mjs [scenario-directory]` to count immediate neighbors
 in a local Digital import. The second tally excludes listed obstacles
@@ -138,7 +143,7 @@ The default bundle excludes the warehouse even if its room.json exists.
   fitting kits together](https://www.gamedeveloper.com/design/skyrim-s-modular-approach-to-level-design)
   and [material masking in a modular streetscape](https://80.lv/articles/creating-a-stylized-barcelona-environment-using-a-modular-architecture-kit).
 
-## Lowlands · flooded houses and burial chambers
+## Lowlands · five private layouts
 
 Use the private Digital import and a fresh directory. Keep all outputs
 private. As with Old Docks, run from tools/bsp-study with PALETTE set.
@@ -150,7 +155,11 @@ cache="$HOME/.cache/libregloom/digital/scenarios"
 uv run --with numpy --with pillow python materials.py "$out" "$PALETTE"
 uv run python chambers.py "$cache"/*007_Sunken*.json sunken "$out/sunken/cells.json" > "$out/sunken/sunken.map"
 uv run python chambers.py "$cache"/*Campaign_002.json barrow "$out/barrow/cells.json" > "$out/barrow/barrow.map"
-for r in sunken barrow; do
+for pair in 066:cove 081:eclipse 093:vessel; do
+  r=${pair#*:}
+  uv run python chambers.py "$cache"/*Campaign_${pair%:*}.json "$r" "$out/$r/cells.json" > "$out/$r/$r.map"
+done
+for r in sunken barrow cove eclipse vessel; do
   (cd "$out/$r" && qbsp -bsp2 -threads 2 -nofill "$r.map" && light -threads 2 -extra -lit "$r.bsp")
   uv run --with numpy --with pillow python pack.py "$out/$r" "$PALETTE"
 done
@@ -159,12 +168,13 @@ uv run python bundle.py "$out" ../../node_modules/three/LICENSE --chambers
 node verify.mjs "$out/index.html"
 ```
 
-1 and 2 switch studies. Click a closed door to choose a branch. O opens
+Keys 1–5 select the houses, burial chambers, tidal works, eclipse temple
+and wreck. Click a closed door to choose a branch. O opens
 the next accessible door in room order. R resets discovery. E and W
 focus the latest revealed room. T frames all visible rooms.
 
-The generator expects these two tree-shaped layouts, with a single
-revealed root and parents preceding children. Shared threshold coordinates
+The generator expects these five tree-shaped layouts, each with one
+revealed root. It orders the rooms from that root. Shared threshold coordinates
 determine the edges. An exterior entry has no destination. Each imported
 cell keeps its original axial location. Room envelopes are squared off
 on a finer four-unit lattice, with a gap for each door and a capped return

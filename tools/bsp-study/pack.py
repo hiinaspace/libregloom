@@ -66,11 +66,24 @@ def owner(verts):
     return i, 0
 
 
-size = 768 if cells else 512
+models = {
+    model: (i, part)
+    for i, c in enumerate(cells)
+    for part, model in c.get("models", {}).items()
+}
+owners = {}
+if models:
+    bsp_models = list(struct.iter_unpack("<9f7i", lump(14)))
+    assert len(models) + 1 == len(bsp_models)
+    for model, (i, part) in models.items():
+        first, n = bsp_models[model][-2:]
+        assert n > 0
+        owners.update(dict.fromkeys(range(first, first + n), (i, part)))
+size = 1024 if models else 768 if cells else 512
 atlas = np.zeros((size, size, 3), "u1")
 x = y = row = 0
-for plane, side, start, count, info, styles, offset in struct.iter_unpack(
-    "<5i4si", lump(7)
+for fi, (plane, side, start, count, info, styles, offset) in enumerate(
+    struct.iter_unpack("<5i4si", lump(7))
 ):
     axes = struct.unpack_from("<8fii", lump(6), info * 40)
     pos = struct.unpack_from("<i", tex, 4 + axes[8] * 4)[0]
@@ -104,11 +117,21 @@ for plane, side, start, count, info, styles, offset in struct.iter_unpack(
     row = max(row, height + 2)
     # Convert Z-up Quake coordinates to Three's Y-up frame.
     verts = np.column_stack((xyz[:, 0], xyz[:, 2], -xyz[:, 1], uv / 64, lm))
-    if cells:
+    if fi in owners:
+        cell, part = owners[fi]
+        if part in ("wall", "base"):
+            # Pull coincident boundary planes slightly apart at the joins.
+            a, b, d, e = cells[cell]["bounds"]
+            for axis, lo, hi in [(0, a, d), (2, b, e)]:
+                verts[:, axis] = np.clip(verts[:, axis], lo + 0.055, hi - 0.055)
+        key = f"{key}:{cell}:{part}"
+    elif cells:
         cell, raised = owner(verts)
         key = f"{key}:{cell}:{raised}"
     for i in range(1, count - 1):
-        groups.setdefault(key, []).extend(verts[[0, i, i + 1]])
+        groups.setdefault(key, []).extend(
+            verts[[0, i + 1, i] if models else [0, i, i + 1]]
+        )
 print("Triangles", sum(len(v) // 3 for v in groups.values()))
 sets = {
     "rgb": {

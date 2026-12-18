@@ -9,6 +9,7 @@ from random import Random
 from brushes import box
 from fittings import bench, chest, coins, plate, trap
 from rooms import light, lights, pillar
+from sections import Sections
 
 rng = Random(341)
 # Doubled horizontal coordinates keep all six neighbor offsets integral.
@@ -77,7 +78,7 @@ for i, (q, r) in enumerate(doors):
 
 # Straight architectural runs are independent of the playable grid. Bounds
 # use viewer X,Z. The negative Z direction is north (Quake positive Y).
-def architecture(result):
+def architecture(result, sections):
     def rect(bounds, bottom, top, side, lid=None, inset=0):
         x, z, u, v = bounds
         box(
@@ -102,13 +103,14 @@ def architecture(result):
                 "kind": "platform",
             }
         )
-        rect(
-            bounds,
-            -32,
-            0,
-            ["ashlar", "basalt", "old"][room],
-            ["dust", "shale", "snow"][room],
-        )
+        with sections.model(result[-1], "base"):
+            rect(
+                bounds,
+                -32,
+                0,
+                ["ashlar", "basalt", "old"][room],
+                ["dust", "shale", "snow"][room],
+            )
 
     def wall(room, bounds, h):
         x, z, u, v = bounds
@@ -124,68 +126,70 @@ def architecture(result):
         stone = ["ashlar", "basalt", "old"][room]
         cap = ["dust", "shale", "snow"][room]
         # A short permanent curb with its own cut face sits below each removable section.
-        rect(bounds, -32, 7, stone, cap)
-        rect(bounds, 7.25, h - 9, stone, None, 3)
-        rect(bounds, h - 9, h - 5, ["carving", "timber", "ice"][room])
-        rect(bounds, h - 5, h, stone, cap)
-        # Buttresses subdivide long runs without tying the spacing to hex vertices.
-        extent = max(u - x, v - z)
-        for i in range(int(extent // 64)):
-            t = (i + 0.5) / int(extent // 64)
-            cx = x + (u - x) * t if u - x > v - z else (x + u) / 2
-            cz = z + (v - z) * t if v - z > u - x else (z + v) / 2
-            if room == 2:
-                pillar(
-                    cx,
-                    -cz,
-                    6.8,
-                    h,
-                    h + 12 + int(cx) % 17,
-                    "ice",
-                    "snow",
-                    0.19,
-                    5,
-                    (1, 1),
-                )
-            else:
-                # Dressed piers and lintel bands fit inside the wall envelope.
-                sx, sy = (7, (v - z) / 2) if u - x > v - z else ((u - x) / 2, 7)
-                trim = "carving" if room == 0 else "timber"
-                box(cx, -cz, sx, sy, 7.25, h - 16, stone if room == 0 else "timber")
-                box(cx, -cz, sx, sy, h - 16, h - 9, trim)
-                box(cx, -cz, 7, 7, h, h + 5, stone, cap)
-                if room == 0:
-                    box(cx, -cz, 5, 5, h + 5, h + 7, "carving")
-
-        # Recessed standards and lamp niches, attached to the upper wall.
-        horizontal = u - x > v - z
-        for i in range(int(extent // 64) - 1):
-            frac = (i + 1) / int(extent // 64)
-            ax = x + frac * (u - x) if horizontal else (u + x) / 2
-            az = (z + v) / 2 if horizontal else z + frac * (v - z)
-
-            def strip(a, b, w, d, low, high, t, ax=ax, az=az):
-                if horizontal:
-                    box(ax + a, -az + b, w, d, low, high, t)
+        with sections.model(result[-1], "base"):
+            rect(bounds, -32, 7, stone, cap)
+        with sections.model(result[-1], "wall"):
+            rect(bounds, 7.25, h - 9, stone, None, 3)
+            rect(bounds, h - 9, h - 5, ["carving", "timber", "ice"][room])
+            rect(bounds, h - 5, h, stone, cap)
+            # Buttresses subdivide long runs without tying the spacing to hex vertices.
+            extent = max(u - x, v - z)
+            for i in range(int(extent // 64)):
+                t = (i + 0.5) / int(extent // 64)
+                cx = x + (u - x) * t if u - x > v - z else (x + u) / 2
+                cz = z + (v - z) * t if v - z > u - x else (z + v) / 2
+                if room == 2:
+                    pillar(
+                        cx,
+                        -cz,
+                        6.8,
+                        h,
+                        h + 12 + int(cx) % 17,
+                        "ice",
+                        "snow",
+                        0.19,
+                        5,
+                        (1, 1),
+                    )
                 else:
-                    box(ax + b, -az + a, d, w, low, high, t)
+                    # Dressed piers and lintel bands fit inside the wall envelope.
+                    sx, sy = (7, (v - z) / 2) if u - x > v - z else ((u - x) / 2, 7)
+                    trim = "carving" if room == 0 else "timber"
+                    box(cx, -cz, sx, sy, 7.25, h - 16, stone if room == 0 else "timber")
+                    box(cx, -cz, sx, sy, h - 16, h - 9, trim)
+                    box(cx, -cz, 7, 7, h, h + 5, stone, cap)
+                    if room == 0:
+                        box(cx, -cz, 5, 5, h + 5, h + 7, "carving")
 
-            if room == 0:
-                strip(0, 0, 13, 7.3, 16, h - 12, "dark")
-                strip(0, 0, 10, 8, 19, h - 14, "cloth")
-                strip(0, 0, 6, 8, 15, 19, "cloth")
-                strip(0, 0, 14, 9, h - 14, h - 11, "brass")
-                strip(0, 0, 2, 8.6, 24, 41, "carving")
-                strip(0, 0, 6, 8.6, 31, 35, "brass")
-            if room == 1 and extent > 120 and min(u - x, v - z) >= 19:
-                strip(0, 0, 22, 7.3, 10, h - 12, "hull")
-                for a in (-16, -8, 0, 8, 16):
-                    strip(a, 0, 1.5, 8, 10, h - 12, "iron")
-                strip(0, 0, 22, 9, 10, 14, "moss")
-                strip(0, 0, 22, 9, h - 16, h - 12, "timber")
-        if room == 1:
-            for z0 in (20, 32):
-                rect(bounds, z0, z0 + 4, "brass", None, 1.8)
+            # Recessed standards and lamp niches, attached to the upper wall.
+            horizontal = u - x > v - z
+            for i in range(int(extent // 64) - 1):
+                frac = (i + 1) / int(extent // 64)
+                ax = x + frac * (u - x) if horizontal else (u + x) / 2
+                az = (z + v) / 2 if horizontal else z + frac * (v - z)
+
+                def strip(a, b, w, d, low, high, t, ax=ax, az=az):
+                    if horizontal:
+                        box(ax + a, -az + b, w, d, low, high, t)
+                    else:
+                        box(ax + b, -az + a, d, w, low, high, t)
+
+                if room == 0:
+                    strip(0, 0, 13, 7.3, 16, h - 12, "dark")
+                    strip(0, 0, 10, 8, 19, h - 14, "cloth")
+                    strip(0, 0, 6, 8, 15, 19, "cloth")
+                    strip(0, 0, 14, 9, h - 14, h - 11, "brass")
+                    strip(0, 0, 2, 8.6, 24, 41, "carving")
+                    strip(0, 0, 6, 8.6, 31, 35, "brass")
+                if room == 1 and extent > 120 and min(u - x, v - z) >= 19:
+                    strip(0, 0, 22, 7.3, 10, h - 12, "hull")
+                    for a in (-16, -8, 0, 8, 16):
+                        strip(a, 0, 1.5, 8, 10, h - 12, "iron")
+                    strip(0, 0, 22, 9, 10, 14, "moss")
+                    strip(0, 0, 22, 9, h - 16, h - 12, "timber")
+            if room == 1:
+                for z0 in (20, 32):
+                    rect(bounds, z0, z0 + 4, "brass", None, 1.8)
 
     # Align the first gate to a pair of tile corners and the second to a shared edge.
     platform(0, [-151, -115, 151, 115])
@@ -312,7 +316,12 @@ def build():
                 box(x + dx, y + dy, 3, 3, 8, 16, "lamp")
                 box(x + dx, y + dy, 4, 4, 16, 18, "brass")
                 light(x + dx, y + dy, 32, 136, "255 152 60")
-    architecture(result)
+    sections = Sections()
+    for c in result:
+        if c["kind"] == "door":
+            c["across"] = c["room"] == 0
+            sections.portal(c, "crossing")
+    architecture(result, sections)
     for x, y, z, p, c in [
         (0, 0, 135, 265, "255 212 174"),
         (-50, 202, 140, 235, "135 192 213"),
@@ -323,6 +332,7 @@ def build():
     ]:
         light(x, y, z, p, c)
     print("}")
+    sections.emit()
     for x, y, z, p, c in lights:
         print(
             f'{{\n"classname" "light"\n"origin" "{x} {y} {z}"\n"light" "{p}"\n"_color" "{c}"\n}}'

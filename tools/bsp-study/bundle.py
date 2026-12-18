@@ -7,7 +7,10 @@ root = Path(sys.argv[1])
 if "--warehouse" in sys.argv[3:]:
     scenes = [root / "warehouse" / "room.json"]
 elif "--chambers" in sys.argv[3:]:
-    scenes = [root / name / "room.json" for name in ("sunken", "barrow")]
+    scenes = [
+        root / name / "room.json"
+        for name in ("sunken", "barrow", "cove", "eclipse", "vessel")
+    ]
 else:
     public = {"crossing", "tomb", "deck", "landing", "woods", "cave"}
     scenes = sorted(p for p in root.glob("*/room.json") if p.parent.name in public)
