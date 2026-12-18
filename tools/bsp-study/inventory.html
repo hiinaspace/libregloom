@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LibreGloom · Campaign art inventory</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #10171c;
+      color: #e5e8de;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      max-width: 1450px;
+      margin: auto;
+      padding: 32px 4%;
+    }
+    header,
+    section,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    small,
+    th,
+    .kicker {
+      font:
+        600 12px/1.4 ui-monospace,
+        monospace;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #8acac0;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1,
+    h2 {
+      font-family: Georgia, serif;
+      font-weight: 400;
+      line-height: 1.2;
+    }
+    h1 {
+      font-size: clamp(31px, 4vw, 46px);
+      margin: 6px 0;
+    }
+    h2 {
+      font-size: 30px;
+    }
+    h3 {
+      color: #f2c47a;
+      font-size: 18px;
+    }
+    p {
+      color: #b5c2c9;
+      max-width: 100ch;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    nav {
+      gap: 6px;
+      border-block: 1px solid #38444a;
+      padding: 12px 0;
+      margin-bottom: 25px;
+    }
+    button,
+    input {
+      font: inherit;
+      font-size: 14px;
+      padding: 8px 13px;
+      color: inherit;
+      border-radius: 5px;
+      background: #1e2a31;
+      border: 1px solid transparent;
+    }
+    input {
+      border-color: #516067;
+      width: min(300px, 75vw);
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus-visible {
+      border-color: #88caba;
+    }
+    button[aria-pressed="true"] {
+      background: #8acac0;
+      color: #102326;
+    }
+    article {
+      flex: 1 1 420px;
+      background: #182229;
+      padding: 20px 23px;
+      border: 1px solid #30404a;
+      border-radius: 8px;
+      align-self: stretch;
+    }
+    section {
+      margin: 20px 0;
+    }
+    article p {
+      font-size: 14px;
+      margin: 7px 0 14px;
+    }
+    .bar {
+      display: grid;
+      grid-template-columns: 100px 1fr 32px;
+      gap: 13px;
+      align-items: center;
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .bar b {
+      text-align: right;
+    }
+    .track {
+      background: #2b3940;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .fill {
+      height: 9px;
+      background: #79bfb3;
+    }
+    .progress .fill {
+      background: #e4b76d;
+    }
+    .progress .bar {
+      grid-template-columns: 1fr 48px;
+    }
+    .progress label {
+      display: block;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    #caption {
+      margin: 10px 0 19px;
+    }
+    #counter {
+      color: #e4b76d;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 68vh;
+      border: 1px solid #34434a;
+      border-radius: 6px;
+      margin: 12px 0;
+    }
+    table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+      text-align: left;
+      font-size: 14px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #23323a;
+      z-index: 2;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    td,
+    th {
+      padding: 12px 14px;
+      border-bottom: 1px solid #28363d;
+      vertical-align: top;
+    }
+    td:first-child {
+      font-weight: 600;
+      color: #f3ca87;
+      min-width: 130px;
+    }
+    tr:hover td {
+      background: #22313a;
+    }
+    .long {
+      min-width: 220px;
+      max-width: 440px;
+    }
+    .text {
+      max-height: 4.5em;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    .open .text {
+      max-height: none;
+    }
+    tr.expand {
+      cursor: pointer;
+    }
+    footer {
+      color: #96a5ac;
+      font-size: 13px;
+      margin-top: 22px;
+    }
+    strong {
+      color: #e9eae4;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 680px) {
+      main {
+        padding: 19px 12px;
+      }
+      article {
+        padding: 14px;
+      }
+      .bar {
+        margin: 5px 0;
+      }
+      td,
+      th {
+        padding: 9px;
+      }
+      nav button {
+        font-size: 13px;
+        padding: 7px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>LibreGloom &nbsp; / &nbsp; Art direction</small>
+        <h1>Campaign art inventory</h1>
+        <p id="scope"></p>
+      </div>
+      <small>Local copy · Includes spoilers</small>
+    </header>
+    <nav aria-label="Inventory"></nav>
+    <div class="row">
+      <h2></h2>
+      <div>
+        <input aria-label="Filter rows" placeholder="Filter this table" />
+        &nbsp; <span id="counter"></span>
+      </div>
+    </div>
+    <p id="caption"></p>
+    <section>
+      <article>
+        <h3>Starting kits for the remaining maps</h3>
+        <p>
+          Proposed primary environment per unstudied Digital map. A mixed map
+          can draw from several kits.
+        </p>
+        <div id="kit"></div>
+      </article>
+      <article class="progress">
+        <h3>Maps with every prop type accounted for</h3>
+        <p>
+          Cumulative design targets out of 114. This measures prefab types,
+          before placement, visual variants or special rules.
+        </p>
+        <div id="plan"></div>
+      </article>
+    </section>
+    <div class="scroll">
+      <table>
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <footer>
+      Click a heading to sort or a long row to expand. The detailed tables
+      include locked characters and scenario objectives. Counts describe the
+      imported data and proposed art reuse. The BSP studies are separate from
+      the playable renderer.
+    </footer>
+  </main>
+  <script type="application/json" id="data">
+    /* INVENTORY */
+  </script>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const data = JSON.parse($("#data").textContent);
+    const add = (el, tag, text, cls) => {
+      let e = document.createElement(tag);
+      if (text != null) e.textContent = text;
+      if (cls) e.className = cls;
+      el.append(e);
+      return e;
+    };
+    $("#scope").textContent =
+      data.total +
+      " scenario records across five campaigns · " +
+      data.maps +
+      " Digital maps · " +
+      data.rooms +
+      " rooms · " +
+      data.models +
+      " standees";
+    function bar(parent, label, n, max) {
+      const r = add($(parent), "div", null, "bar");
+      if (label) add(r, "span", label);
+      add(add(r, "div", null, "track"), "div", null, "fill").style.width =
+        (n / max) * 100 + "%";
+      add(r, "b", n);
+    }
+    let kits = data.pages
+      .find((p) => p.name === "Environments")
+      .rows.slice()
+      .sort((a, b) => b[4] - a[4]);
+    for (let [name, , , , n] of kits) bar("#kit", name, n, kits[0][4]);
+    for (let [label, n] of data.plans) {
+      add($("#plan"), "label", label);
+      bar("#plan", "", n, 114);
+    }
+    let index = 0,
+      column = -1,
+      dir = 1;
+    function render() {
+      const p = data.pages[index],
+        q = $("input").value.toLowerCase().trim();
+      const rows = p.rows.filter((row) =>
+        row.join(" ").toLowerCase().includes(q),
+      );
+      if (column >= 0)
+        rows.sort(
+          (a, b) =>
+            dir *
+            String(a[column]).localeCompare(String(b[column]), "en", {
+              numeric: true,
+            }),
+        );
+      $("#counter").textContent = rows.length + " rows";
+      $("thead").replaceChildren();
+      $("tbody").replaceChildren();
+      const h = add($("thead"), "tr");
+      p.headers.forEach((t, i) => {
+        let th = add(
+          h,
+          "th",
+          t + (column === i ? (dir > 0 ? " ↑" : " ↓") : ""),
+        );
+        th.tabIndex = 0;
+        th.onclick = () => {
+          dir =
+            column === i ? -dir : typeof p.rows[0]?.[i] === "number" ? -1 : 1;
+          column = i;
+          render();
+        };
+        th.onkeydown = (e) => {
+          if (e.key === "Enter") th.click();
+        };
+      });
+      for (const row of rows) {
+        const tr = add($("tbody"), "tr");
+        for (const value of row) {
+          const long = String(value).length > 38;
+          const td = add(tr, "td", null, long ? "long" : "");
+          add(td, "div", value, long ? "text" : "");
+          if (long) tr.className = "expand";
+        }
+        if (tr.className) {
+          tr.tabIndex = 0;
+          tr.onclick = () => tr.classList.toggle("open");
+          tr.onkeydown = (e) => {
+            if (e.key === "Enter") tr.click();
+          };
+        }
+      }
+      $(".scroll").scrollTop = 0;
+      $(".scroll").scrollLeft = 0;
+    }
+    function select(i) {
+      index = i;
+      column = -1;
+      $("input").value = "";
+      $("section").hidden = i !== 0;
+      const p = data.pages[i];
+      $("h2").textContent = p.name;
+      $("#caption").textContent = p.caption;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b, j) => b.setAttribute("aria-pressed", i === j));
+      render();
+    }
+    data.pages.forEach(
+      (p, i) => (add($("nav"), "button", p.name).onclick = () => select(i)),
+    );
+    $("input").oninput = render;
+    select(0);
+  </script>
+</html>

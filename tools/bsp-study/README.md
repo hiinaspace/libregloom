@@ -209,3 +209,32 @@ another room through overlapping rectangular bounds. The Vessel study uses
 sand and open surf, a scree path, then two shipboard rooms. Its perimeter
 strips share mitred ends. Preserve those points during export, including
 vertices outside the rectangular picking bounds.
+
+## Campaign art inventory
+
+Run from tools/bsp-study with a local Secretariat checkout (gh, jotl,
+gh2e, fh and fc), Digital imports and the local standee manifest.
+The standalone report contains spoilers. Keep it in ignored output.
+
+```sh
+mkdir -p ../../dist/inventory
+../../node_modules/.bin/tsx inventory.mjs > ../../dist/inventory/index.html
+```
+
+Optional positional paths in order are the Secretariat data directory,
+Digital directory, standee pack.json and imported cache root. Defaults
+under ~/.cache/libregloom are src/ghs/data, digital, standees/pack.json
+and the cache root itself. Only the manifest is needed for pack matching.
+
+Use Pilot maps to pick one example per starting kit. Keep floor fills,
+straight runs with mitred ends, open banks, door sockets, capped cutaways
+and baked lighting independent of obstacle footprints. Try reusing each
+layout with a second palette and a different landmark before making a
+scenario-specific piece. Check closed and opened doors, ownership of
+hidden rooms, hex readability and the depth audit in both palettes.
+
+Kit assignments are art direction estimates. Prop counts measure prefab
+types, which can hide several different objects. Figure placement counts
+include conditional variants. The broader Secretariat roster overlaps
+Digital and includes linked sections. Generated layouts cannot establish
+actual prop coverage for those campaigns.
