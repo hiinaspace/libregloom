@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Libregloom · XR table</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101719;
+        color: #f6e6c5;
+        font: 14px system-ui;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      header,
+      footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        padding: 18px 24px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        pointer-events: none;
+      }
+      header {
+        top: 0;
+        background: linear-gradient(#091011, transparent);
+      }
+      footer {
+        bottom: 0;
+        background: linear-gradient(transparent, #091011);
+        color: #c7cbc3;
+      }
+      b {
+        font: 24px Georgia;
+        letter-spacing: 1px;
+      }
+      small {
+        font: 11px system-ui;
+        letter-spacing: 3px;
+        color: #edbf81;
+      }
+      button,
+      select {
+        pointer-events: auto;
+        font: inherit;
+        color: inherit;
+        background: #192628;
+        border: 1px solid #53605d;
+        border-radius: 6px;
+        padding: 9px 13px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: #efc68e;
+      }
+      button:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      #ar:enabled {
+        background: #f1c384;
+        color: #151d1e;
+      }
+      #status {
+        margin-right: auto;
+        font-size: 13px;
+        color: #9dbbb3;
+      }
+      #stats {
+        margin-left: auto;
+        color: #e6bc83;
+      }
+      @media (max-width: 800px) {
+        header,
+        footer {
+          padding: 8px;
+          gap: 4px;
+        }
+        button,
+        select {
+          padding: 6px;
+        }
+        footer {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>Libregloom</b><small>XR STUDY</small><span id="status">Checking browser…</span>
+      <select id="map" aria-label="Scene">
+        <option value="crypt">Crypt</option>
+        <option value="camp">Camp</option>
+        <option value="study">Study</option>
+      </select>
+      <button id="rooms">Reveal all</button
+      ><select id="walls" aria-label="Walls">
+        <option>Cut</option>
+        <option>Ghost</option>
+        <option>Focus</option>
+        <option>Full</option>
+        <option>Low</option>
+      </select>
+      <button id="reset">Reset</button><button id="vr" disabled>Enter VR</button
+      ><button id="ar" disabled>Passthrough</button>
+    </header>
+    <footer>
+      Drag to orbit · Scroll to zoom · Select a hex to focus · Pick two cards<span id="stats"></span>
+    </footer>
+    <script type="module" src="/src/xr/main.ts"></script>
+  </body>
+</html>
