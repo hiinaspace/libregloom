@@ -305,3 +305,5 @@ into the art.
 
 After opening a wing, B temporarily places one demon per open wing on
 difficult terrain to check base clearance. The layout stays unchanged.
+
+For the live GH2e play table, see the [integration handoff](../../docs/gh2e-art-integration.md).
