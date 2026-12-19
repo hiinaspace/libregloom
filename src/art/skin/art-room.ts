@@ -314,17 +314,33 @@ export class ArtRoom {
    * how many walls are lowered.
    */
   settle(cam: T.Vector3, seen: ReadonlySet<number>, mode: 'cut' | 'fade' | 'low' | 'full' = 'cut', focusWall = -1) {
-    const visible = this.cells.filter(c => seen.has(c.room) && !c.bounds);
+    const hidden = this.obstructions([cam], seen, mode, focusWall);
+    return this.applyCuts(hidden, mode === 'fade');
+  }
+
+  /** Decide once for the whole stereo pair. Optional targets restrict the cut to a point of interest. */
+  obstructions(eyes: readonly T.Vector3[], seen: ReadonlySet<number>, mode: 'cut' | 'fade' | 'low' | 'full' = 'cut', focusWall = -1, targets?: readonly ArtCell[]) {
+    const visible = targets ?? this.cells.filter(c => seen.has(c.room) && !c.bounds);
+    const hidden = new Set<number>();
+    for (const [i, c] of this.cells.entries()) {
+      if (!this.parts[i].base.visible || c.kind !== 'wall') continue;
+      if (mode === 'low' || (i !== focusWall && mode !== 'full' && visible.some(p =>
+        !(c.crown && p.kind === 'tree') && eyes.some(eye => this.masks(eye, p, c, this.heights[i]))))) hidden.add(i);
+    }
+    return hidden;
+  }
+
+  applyCuts(hidden: ReadonlySet<number>, fade = false) {
     let count = 0;
     for (const [i, c] of this.cells.entries()) {
       const { base, upper } = this.parts[i];
       if (!base.visible || c.kind !== 'wall') continue;
-      const cut = mode === 'low' || (i !== focusWall && mode !== 'full' && visible.some(p => !((c.crown as number | undefined) && p.kind === 'tree') && this.masks(cam, p, c, this.heights[i])));
-      upper.visible = !cut || mode === 'fade';
+      const cut = hidden.has(i);
+      upper.visible = !cut || fade;
       for (const mesh of upper.children as T.Mesh[]) {
         const solid = mesh.userData.solid as T.Material | undefined;
         if (!solid) continue;
-        mesh.material = cut && mode === 'fade' ? ((mesh.userData.fade as T.Material | undefined) ?? this.ghost(solid)) : solid;
+        mesh.material = cut && fade ? ((mesh.userData.fade as T.Material | undefined) ?? this.ghost(solid)) : solid;
       }
       if (cut) count++;
     }
