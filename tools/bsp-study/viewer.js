@@ -1,3 +1,4 @@
+import { cutout, loadTurnaround } from "./impostor.js";
 import { dimensions } from "./grove.js";
 import { miniature, passage } from "./study.js";
 import * as T from "three";
@@ -7,6 +8,8 @@ import { unzipSync } from "fflate";
 const rooms = JSON.parse(document.querySelector("#room").textContent);
 const camp = !!rooms.camp;
 const crypt = !!rooms.crypt;
+let flat = false;
+const sprites = new T.Group();
 const chambers = !!rooms.sunken || camp || crypt;
 const dock = !!rooms.warehouse;
 let border = true;
@@ -62,7 +65,7 @@ if (camp) {
   document.title = "Ruinous Crypt · Room study";
   document.querySelector("h1").textContent = "Ruinous Crypt";
   document.querySelector("nav").innerHTML =
-    "<button id=earth data-key=1>1 · Earth wing</button><button id=frost data-key=2>2 · Frost wing</button><button id=shrine data-key=3>3 · Altar</button>";
+    "<button id=earth data-key=1>1 · Earth wing</button><button id=frost data-key=2>2 · Frost wing</button><button id=shrine data-key=3>3 · Altar</button><button id=ritualist data-key=4>4 · Cultist</button><button id=turn data-key=5>5 · Turn 45°</button><button id=paper data-key=p>Cardboard</button>";
 } else if (chambers) {
   document.title = "Lowlands · Room studies";
   document.querySelector("h1").textContent = "Lowlands";
@@ -287,6 +290,12 @@ function draw() {
       border,
     );
   }
+  if (crypt) {
+    const frames = sprites.children.map((s) =>
+      s.userData.face(s, camera, flat),
+    );
+    stage.dataset.frames = frames.join(",");
+  }
   renderer.render(scene, camera);
 }
 function settle() {
@@ -429,6 +438,11 @@ function pose() {
         z + (wagon ? 144 : 54),
       );
     }
+    if (crypt && view === "ritualist") {
+      const c = rooms.crypt.cells.find((c) => c.unit === "Cultist" && c.z > 0);
+      aim.splice(0, 3, c.x, 22, c.z);
+      eye.splice(0, 3, c.x - 79, 49, c.z + 46);
+    }
     if (crypt && view === "shrine") {
       const altar = rooms.crypt.cells.find((c) => c.kind === "altar");
       aim.splice(0, 3, altar.x, 20, altar.z);
@@ -517,6 +531,10 @@ function sync() {
       (_, j) => list[Math.floor(((j + 0.5) * list.length) / count)],
     );
   });
+  for (const stand of sprites.children) {
+    stand.userData.style(style, maps[variant].floor ?? maps.wad.floor);
+    stand.visible = seen.has(stand.userData.cell.room);
+  }
   party.children.forEach((stand, i) => {
     const row = Math.floor(i / 4);
     const c = current.route
@@ -555,6 +573,7 @@ function sync() {
           ((id === "earth" && seen.has(1)) ||
             (id === "frost" && seen.has(2)))) ||
         (camp && id === ["approach", "hearth", "cache"][level]) ||
+        (id === "paper" && flat) ||
         (id === "border" && border) ||
         id === locationId ||
         (id === "stacked" && stacked) ||
@@ -636,7 +655,11 @@ for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
     const id = b.id;
     if (busy) return;
-    if (crypt && (id === "earth" || id === "frost")) {
+    if (id === "turn") {
+      for (const stand of sprites.children) stand.rotation.y += Math.PI / 4;
+    } else if (id === "paper") {
+      flat = !flat;
+    } else if (crypt && (id === "earth" || id === "frost")) {
       const room = id === "earth" ? 1 : 2;
       view = "table";
       showGrid = true;
@@ -675,6 +698,8 @@ for (const b of document.querySelectorAll("button")) {
     } else if (id === "advance") return openDoor();
     else if (id === "reset") {
       resetRooms();
+      for (const stand of sprites.children)
+        stand.rotation.y = stand.userData.heading;
       view = "table";
       pose();
     } else if (["cut", "fade", "low", "full"].includes(id)) mode = id;
@@ -716,17 +741,34 @@ scene.add(sun);
 function counter(id) {
   const token = new T.Group();
   const color =
-    { Night: 0x8645b1, Cultist: 0xb13132, Earth: 0xc4752d, Frost: 0x79e6ff }[
-      id
-    ] ?? 0xddd5bb;
+    { Night: 0x8645b1, Earth: 0xc4752d, Frost: 0x79e6ff }[id] ?? 0xddd5bb;
   const body = new T.Mesh(
     new T.OctahedronGeometry(10),
     new T.MeshStandardMaterial({ color, flatShading: true }),
   );
-  body.scale.y = id === "Cultist" ? 1.3 : 1.8;
+  body.scale.y = 1.8;
   body.position.y = body.scale.y * 10;
   token.add(body);
   return miniature(token, id);
+}
+if (crypt) {
+  scene.add(sprites);
+  const materials = loadTurnaround(
+    document.querySelector("#turnaround").src,
+    () => {
+      for (const c of rooms.crypt.cells.filter((c) => c.unit === "Cultist")) {
+        const sprite = cutout(materials);
+        const stand = miniature(sprite, c.unit);
+        stand.position.set(c.x, 0, c.z);
+        stand.rotation.y = c.z > 0 ? -Math.PI / 3 : (-Math.PI * 2) / 3;
+        stand.userData.cell = c;
+        stand.userData.face = sprite.userData.face;
+        stand.userData.heading = stand.rotation.y;
+        sprites.add(stand);
+      }
+      sync();
+    },
+  );
 }
 const upload = document.querySelector("input");
 const label = document.querySelector("label");
@@ -769,6 +811,7 @@ upload.onchange = async () => {
     if (camp || crypt) {
       const heroes = ["Bruiser", "Tinkerer", "Cragheart", "Spellweaver"];
       for (const c of rooms[locationId].cells) {
+        if (crypt && c.unit === "Cultist") continue;
         const id = c.start
           ? heroes.shift()
           : c.unit
@@ -804,7 +847,7 @@ upload.onchange = async () => {
     label.hidden = true;
     toggle.hidden = false;
     toggle.textContent = crypt
-      ? "Figures + counters"
+      ? "Other figures"
       : camp
         ? "Figures"
         : party.children.length + " figures";

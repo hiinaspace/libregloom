@@ -74,6 +74,23 @@ try {
     await page.click("#reset");
     assert.equal(await level(), "1");
   } else if (await page.locator("#earth").count()) {
+    await page.waitForFunction(
+      () =>
+        document.querySelector("main").dataset.frames?.split(",").length === 2,
+    );
+    await page.click("#ritualist");
+    const angles = new Set();
+    for (let i = 0; i < 8; i++) {
+      angles.add((await board.getAttribute("data-frames")).split(",")[1]);
+      await page.click("#turn");
+    }
+    assert.equal(angles.size, 8);
+    await page.click("#paper");
+    for (let i = 0; i < 8; i++) {
+      assert.match(await board.getAttribute("data-frames"), /^[04],[04]$/);
+      await page.click("#turn");
+    }
+    await page.click("#paper");
     const layout = await page.locator("#room").evaluate((el) => {
       const { cells, mesh } = JSON.parse(el.textContent).crypt;
       const parts = new Set(

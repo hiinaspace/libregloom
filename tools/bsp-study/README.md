@@ -288,3 +288,17 @@ Press 1 or 2 to open either wing, then press its key again to inspect it.
 3 frames the altar. T frames the revealed board. With a local standee
 ZIP the viewer substitutes diamond counters for absent enemy models.
 In the woodland viewer 4 and 5 inspect the wreck and iron jaws.
+
+### Cultist turnaround
+
+The crypt bundle embeds ritualist.png, an original transparent five-view
+ImageGen sheet. Both cultists appear without a ZIP. Press 4 to frame
+one, drag to orbit, 5 to turn both figures one eighth turn, P to compare
+a fixed two-sided card, and R to reset their headings. The optional local
+pack adds the other figures.
+
+impostor.js samples the boot-aligned front, quarter, profile, rear
+quarter and back views as five shared 80 × 140 textures. The opposite
+three views use horizontal reflection. The direction selector has a small
+dead band. Tilt is partial so high viewpoints can still see a silhouette.
+The art carries its own shading. The viewer does not relight the cards.
