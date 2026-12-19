@@ -5,8 +5,20 @@ import { build, modes, type Mode } from './board';
 import { tray } from './tray';
 
 const el = (id: string) => document.getElementById(id)!;
-const map = el('map') as HTMLSelectElement,
-  walls = el('walls') as HTMLSelectElement;
+const map = el('map') as HTMLSelectElement;
+let wallMode: Mode = 'Cut';
+const radios = modes.map((mode) => {
+  const label = document.createElement('label'),
+    input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'walls';
+  input.value = mode;
+  input.checked = mode === wallMode;
+  input.onchange = () => action(mode);
+  label.append(input, mode);
+  el('walls').append(label);
+  return input;
+});
 // Frame Chromium can submit black eyes with mismatched multisample attachments. Keep native scale and single sampling.
 const renderer = new T.WebGLRenderer({ antialias: false, alpha: true });
 document.body.append(renderer.domElement);
@@ -32,7 +44,7 @@ sun.position.set(2, 5, 2);
 const table = new T.Group(),
   board = new T.Group(),
   ui = tray(action);
-scene.add(new T.HemisphereLight(0xf3fcff, 0x79544c, 1.7), sun, table);
+scene.add(new T.HemisphereLight(0xf3fcff, 0xb2a193, 2.45), sun, table);
 table.add(board, ui.root);
 ui.root.position.set(0, 0.055, 0.365);
 ui.root.rotation.x = -0.99;
@@ -51,6 +63,8 @@ let generation = 0,
 const state = {
   build: ENGINE_VERSION,
   cards: ui.selected,
+  looks: [] as string[],
+  mode: 'Cut',
   callbacks: 0,
   visibility: '',
   frames: 0,
@@ -74,7 +88,9 @@ function reveal() {
   el('rooms').textContent = all ? 'One room' : 'Reveal all';
 }
 function labels() {
-  ui.update(walls.value, map.selectedOptions[0].text);
+  ui.update(wallMode, map.selectedOptions[0].text, all);
+  state.mode = wallMode;
+  for (const r of radios) r.checked = r.value === wallMode;
 }
 async function load() {
   const id = ++revision;
@@ -86,6 +102,7 @@ async function load() {
   }
   model?.dispose();
   model = current;
+  state.looks = current.looks;
   board.add(current.group);
   all = false;
   if (current.fallback && map.value !== 'study') {
@@ -112,26 +129,32 @@ function reset() {
   table.position.set(0, 0, 0);
   table.quaternion.identity();
   if (!session) {
-    camera.position.set(0.03, 0.78, 0.78);
-    orbit.target.set(0, 0.025, 0.135);
+    camera.position.set(0.01, 0.815, 0.835);
+    orbit.target.set(0, 0.025, 0.166);
     orbit.update();
     resize();
   }
   ui.note(session ? 'Trigger selects · Grip moves · Two grips turn and scale' : 'Select two cards');
 }
 function action(id: string) {
-  switch (id) {
-    case 'Scene':
-      map.selectedIndex = (map.selectedIndex + 1) % map.length;
+  const choice = modes.find((m) => m === id);
+  if (choice) {
+    wallMode = choice;
+    labels();
+    return;
+  }
+  if (['Crypt', 'Camp', 'Study'].includes(id)) {
+    if (map.value !== id.toLowerCase()) {
+      map.value = id.toLowerCase();
       void load();
-      break;
-    case 'Walls':
-      walls.selectedIndex = (walls.selectedIndex + 1) % modes.length;
-      labels();
-      break;
+    }
+    return;
+  }
+  switch (id) {
     case 'Rooms':
       all = !all;
       reveal();
+      labels();
       break;
     case 'Reset':
       reset();
@@ -148,7 +171,7 @@ function action(id: string) {
   }
 }
 map.onchange = () => void load();
-walls.onchange = labels;
+
 el('rooms').onclick = () => action('Rooms');
 el('reset').onclick = reset;
 reset();
@@ -158,7 +181,7 @@ const ray = new T.Raycaster();
 function hit() {
   const key = ray.intersectObjects(ui.hand.parent === ui.root ? [ui.root] : [ui.root, ui.hand], true)[0];
   if (key) return key;
-  if (model) return ray.intersectObjects([model.picks, model.tokens], true)[0];
+  if (model) return ray.intersectObjects([model.picks], true)[0];
 }
 function choose(wrist?: T.Object3D) {
   const target = hit()?.object;
@@ -308,7 +331,7 @@ let lastStats = 0;
 renderer.setAnimationLoop((t, frame) => {
   const eyes = frame ? xrFrame(frame) : [camera.position];
   if (!eyes.length) return;
-  if (model) state.cuts = model.update(t, eyes, walls.value as Mode);
+  if (model) state.cuts = model.update(t, eyes, wallMode);
   renderer.render(scene, camera);
   if (frame && frames === 100 && location.search.includes('captureEyes')) {
     const gl = renderer.getContext();

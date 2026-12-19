@@ -68,6 +68,27 @@
         opacity: 0.48;
         cursor: default;
       }
+      #walls {
+        display: flex;
+        gap: 3px;
+        pointer-events: auto;
+      }
+      #walls label {
+        cursor: pointer;
+        border-radius: 5px;
+        padding: 9px 7px;
+        background: #1b3032;
+      }
+      #walls input {
+        margin: 0 5px 0 0;
+        accent-color: #142829;
+        vertical-align: middle;
+      }
+      #walls label:has(:checked) {
+        background: #f1c384;
+        color: #152928;
+        font-weight: bold;
+      }
       #ar:enabled {
         background: #f1c384;
         color: #151d1e;
@@ -80,6 +101,21 @@
       #stats {
         margin-left: auto;
         color: #e6bc83;
+      }
+      @media (max-width: 1260px) {
+        #status {
+          display: none;
+        }
+        header {
+          gap: 6px;
+        }
+        small {
+          margin-right: auto;
+        }
+        button,
+        select {
+          padding: 9px;
+        }
       }
       @media (max-width: 800px) {
         header,
@@ -105,14 +141,8 @@
         <option value="camp">Camp</option>
         <option value="study">Study</option>
       </select>
-      <button id="rooms">Reveal all</button
-      ><select id="walls" aria-label="Walls">
-        <option>Cut</option>
-        <option>Ghost</option>
-        <option>Focus</option>
-        <option>Full</option>
-        <option>Low</option>
-      </select>
+      <button id="rooms">Reveal all</button>
+      <div id="walls" role="radiogroup" aria-label="Wall visibility"></div>
       <button id="reset">Reset</button><button id="vr" disabled>Enter VR</button
       ><button id="ar" disabled>Passthrough</button>
     </header>

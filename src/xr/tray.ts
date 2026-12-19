@@ -1,3 +1,4 @@
+import { modes } from './board';
 import * as T from 'three';
 
 const cards = [
@@ -15,6 +16,7 @@ export function tray(action: (id: string) => void) {
   const labels = new Map<string, () => void>();
   let mode = 'Cut',
     scene = 'Crypt',
+    allRooms = false,
     status = 'Select two cards',
     fan = false;
   function panel(
@@ -73,11 +75,50 @@ export function tray(action: (id: string) => void) {
       text(c, b, 171, 49);
     }),
   );
-  const keys = ['Walls', 'Scene', 'Rooms', 'Fan', 'Place', 'Reset', 'Exit'];
+  // Each choice keeps its own label and location, even while another is active.
+  function radio(c: CanvasRenderingContext2D, id: string, on: boolean, explanation?: string) {
+    const ink = on ? '#152627' : '#fff0d4';
+    back(c, on ? '#ffd38a' : '#1b3032', on ? '#fff0cb' : '#728d86');
+    c.strokeStyle = c.fillStyle = ink;
+    c.lineWidth = 6;
+    const x = -c.canvas.width / 2 + 39;
+    c.beginPath();
+    c.arc(x, 0, 19, 0, Math.PI * 2);
+    c.stroke();
+    if (on) {
+      c.beginPath();
+      c.arc(x, 0, 10, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.translate(27, 0);
+    c.font = 'bold 62px system-ui';
+    c.fillText(id, 0, explanation ? -37 : 0, c.canvas.width - 92);
+    if (explanation) {
+      c.font = '44px system-ui';
+      c.fillText(explanation, 0, 40, c.canvas.width - 86);
+    }
+  }
+  modes.forEach((id, i) =>
+    panel(root, id, (i - 2) * 0.098, 0.083, 0.094, 0.048, (c) =>
+      radio(
+        c,
+        id,
+        mode === id,
+        { Cut: 'Hide blockers', Ghost: 'Fade blockers', Focus: 'Selected hex', Full: 'All up', Low: 'All down' }[
+          id
+        ],
+      ),
+    ),
+  );
+  const keys = ['Crypt', 'Camp', 'Study', 'Rooms', 'Fan', 'Place', 'Reset', 'Exit'];
   keys.forEach((id, i) =>
-    panel(root, id, (i - 3) * 0.071, 0.08, 0.067, 0.04, (c) => {
-      back(c, '#1b3032', '#748f88');
-      text(c, id === 'Walls' ? mode : id === 'Scene' ? scene : id, 0, 47);
+    panel(root, id, (i - 3.5) * 0.061, -0.078, 0.058, 0.04, (c) => {
+      if (i < 3) {
+        radio(c, id, id === scene);
+        return;
+      }
+      back(c, id === 'Fan' && fan ? '#226458' : '#1b3032', '#748f88');
+      text(c, id === 'Rooms' ? (allRooms ? 'Hide' : 'Reveal') : id === 'Fan' && fan ? 'Dock' : id, 0, 46);
     }),
   );
   for (const i of [0, 1])
@@ -87,9 +128,9 @@ export function tray(action: (id: string) => void) {
       text(c, card ? card[0] : i ? 'II' : 'I', -45, 84);
       text(c, card ? card[1] : 'Empty', 49, 51);
     });
-  panel(root, 'info', 0, -0.075, 0.48, 0.034, (c) => {
+  panel(root, 'info', 0, -0.116, 0.48, 0.029, (c) => {
     back(c, '#142124', '#425655');
-    text(c, status, 0, 46);
+    text(c, mode + ' walls   ·   ' + status, 0, 44);
   });
   function paint() {
     labels.forEach((draw) => draw());
@@ -137,7 +178,8 @@ export function tray(action: (id: string) => void) {
       selected.length = 0;
       paint();
     },
-    update(m: string, s: string) {
+    update(m: string, s: string, all: boolean) {
+      allRooms = all;
       mode = m;
       scene = s;
       paint();

@@ -32,10 +32,17 @@ createServer((req, res) => {
     res.end(file);
     return;
   }
-  const match = path.match(/^\/private\/gh2e-art\/(camp|crypt)\.json$/);
-  if (!match || !process.argv.includes('--art')) return missing();
-  res.setHeader('Content-Type', 'application/json');
-  createReadStream(join(root, 'gh2e-art', match[1] + '.json'))
+  const sheet = path.match(/^\/art\/standees\/(night|earth|frost|ritualist)\.png$/);
+  const match = path.match(/^\/private\/gh2e-art\/(camp\.json|crypt\.json|standees\.zip)$/);
+  let filePath: string;
+  if (sheet) {
+    res.setHeader('Content-Type', 'image/png');
+    filePath = join('public', 'art', 'standees', sheet[1] + '.png');
+  } else if (match && process.argv.includes('--art')) {
+    res.setHeader('Content-Type', match[1].endsWith('.zip') ? 'application/zip' : 'application/json');
+    filePath = join(root, 'gh2e-art', match[1]);
+  } else return missing();
+  createReadStream(filePath)
     .on('error', () => {
       if (res.headersSent) res.destroy();
       else missing();

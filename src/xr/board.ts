@@ -1,3 +1,4 @@
+import { cast } from './cast';
 import * as T from 'three';
 import { ArtRoom, isRoomData } from '../art/skin/art-room';
 import type { ArtCell } from '../art/skin/mapping';
@@ -17,6 +18,8 @@ export async function build(name: string) {
   }
   const fallback = !isRoomData(data);
   const room = new ArtRoom(fallback ? study() : data, name === 'camp' ? 'forest' : 'crypt');
+  const actors = await cast(name, room.floorTile);
+  const proxy = new T.CylinderGeometry(15, 15, 1, 10);
   const group = room.group,
     seen = new Set<number>(),
     expiry = new Map<number, number>();
@@ -75,6 +78,17 @@ export async function build(name: string) {
     paints.forEach((paint, i) => {
       const c = choices[i * 2];
       if (!c) return;
+      const actor = actors.figures[i];
+      if (actor) {
+        actor.stand.position.set(c.x, 0, c.z);
+        tokens.add(actor.stand);
+        const target = new T.Mesh(proxy, clear);
+        target.scale.y = actor.height + 3;
+        target.position.set(c.x, target.scale.y / 2, c.z);
+        target.userData.cell = c;
+        picks.add(target);
+        return;
+      }
       for (const [geo, y] of [
         [base, 3],
         [body, 16],
@@ -83,7 +97,7 @@ export async function build(name: string) {
         const m = new T.Mesh(geo, geo === base ? brass : paint);
         m.position.set(c.x, y, c.z);
         m.userData.cell = c;
-        tokens.add(m);
+        picks.add(m);
       }
     });
     return Math.min(
@@ -95,6 +109,7 @@ export async function build(name: string) {
   function update(now: number, eyes: T.Vector3[], mode: Mode) {
     group.updateWorldMatrix(true, false);
     const inverse = room.studyFromWorld.value.copy(group.matrixWorld).invert();
+    actors.face(eyes, inverse);
     if (mode !== last) {
       expiry.clear();
       next = 0;
@@ -119,14 +134,16 @@ export async function build(name: string) {
   return {
     group,
     picks,
-    tokens,
+    looks: actors.figures.map((f) => f?.look ?? 'Pawn'),
     reveal,
     select,
     update,
     fallback,
     dispose() {
       room.dispose();
-      [hex, clear, base, head, body, brass, ...paints, ring.geometry, ring.material].forEach((x) => x.dispose());
+      [proxy, hex, clear, base, head, body, brass, ...paints, ring.geometry, ring.material].forEach((x) =>
+        x.dispose(),
+      );
     },
   };
 }

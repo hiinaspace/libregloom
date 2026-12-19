@@ -6,11 +6,13 @@ This standalone viewer has no game state, networking or saved placements. With t
 node --import tsx tools/xr-viewer.ts --art
 ```
 
-Open http://127.0.0.1:19322/xr.html. The server builds once in memory. Omit --art for the procedural public study. With --art it also serves just camp.json and crypt.json under the normal LIBREGLOOM_CACHE/gh2e-art directory. No private assets are built into the viewer. For a standalone headset, forward the same loopback port over SSH with `ssh -N -R 127.0.0.1:19322:127.0.0.1:19322 HEADSET`. Use the existing WebXR-enabled browser. A sleeping headset can leave an apparently successful session at one frame.
+Open http://127.0.0.1:19322/xr.html. The server builds once in memory. Omit --art for the procedural public study. It serves the four public turnaround sheets. With --art it also serves camp.json, crypt.json and standees.zip under the normal LIBREGLOOM_CACHE/gh2e-art directory. No private assets are built into the viewer. For a standalone headset, forward the same loopback port over SSH with `ssh -N -R 127.0.0.1:19322:127.0.0.1:19322 HEADSET`. Use the existing WebXR-enabled browser. A sleeping headset can leave an apparently successful session at one frame.
+
+The crypt pairs Bruiser and Spellweaver models with Cultist and Night standees. Camp pairs Cragheart and Silent Knife with Earth and Frost. Missing models fall back to directional standees and missing sheets to pawns. Both eyes share a standee heading.
 
 ## Controls
 
-- Desktop drag orbits, scroll zooms and click selects. In XR, use the trigger and controller ray. The first two buttons cycle the wall treatment and scene. Rooms toggles the whole map.
+- Desktop drag orbits, scroll zooms and click selects. In XR, use the trigger and controller ray. The gold radio buttons show the selected wall mode and scene. Pick any option directly. Reveal or Hide toggles the whole map.
 - Cut removes the union of both eyes' blocking wall tops. Ghost fades those same parts. Focus restricts the test to the selected floor point. Full and Low are comparison extremes. The cut stays for 200 ms after both views clear. All changes are visual.
 - Select up to two sample cards. Select a filled slot to clear it. Fan moves cards to the opposite grip and back.
 - Hold one grip to move the board or two to turn and scale it. The tray keeps its size. Place takes the next trigger's grip position as table center. Reset brings it back in front of the viewer. Exit ends XR.
