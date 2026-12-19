@@ -279,7 +279,8 @@ const grid = new T.LineSegments(
 );
 scene.add(grid);
 const seen = new Set([0]);
-let mode = "cut",
+let placement = "spread",
+  mode = "cut",
   showGrid = true,
   style = "brass",
   busy = false;
@@ -362,6 +363,7 @@ function frontier() {
   );
 }
 function resetRooms() {
+  current?.route?.restoreProps();
   seen.clear();
   seen.add(0);
   current?.route?.gates.forEach((g) => g.userData.open(0));
@@ -487,6 +489,17 @@ function resize() {
   pose();
   draw();
 }
+// Alternate the two approaches so a pair of figures straddles an open
+// gate. Reserve far-side slots while closed to keep the near side still.
+function gateSlots(floor, door) {
+  const neighbors = floor.filter(
+    (c) => Math.abs(Math.hypot(c.x - door.x, c.z - door.z) - 48) < 0.01,
+  );
+  const near = neighbors.filter((c) => c.room === door.room);
+  const far = neighbors.filter((c) => c.room !== door.room);
+  return near.flatMap((c, i) => [c, far[i]]);
+}
+
 function sync() {
   if (!loaded.has(locationId))
     loaded.set(locationId, makeRoom(rooms[locationId]));
@@ -570,10 +583,20 @@ function sync() {
       target ? target.z : c.z,
     );
   }
+  const staging = locationId === "crossing" && party.visible;
+  document.querySelector("#placement").hidden = !staging;
+  document.querySelector("#gate2").disabled = !seen.has(1);
+  const gate =
+    staging && placement !== "spread"
+      ? rooms.crossing.cells.find(
+          (c) => c.kind === "door" && c.room === (placement === "gate1" ? 0 : 1),
+        )
+      : null;
+  const lineup = gate ? gateSlots(walkable, gate) : spots;
   party.children.forEach((stand, i) => {
     const row = Math.floor(i / 4);
     const c = current.route
-      ? (stand.userData.cell ?? spots[i])
+      ? (stand.userData.cell ?? lineup[i])
       : {
           room: 0,
           x: ((i % 4) - 1.5) * 48 + (row % 2 ? 24 : 0),
@@ -583,6 +606,8 @@ function sync() {
       stand.visible = false;
       return;
     }
+    if (!stand.userData.cell)
+      stand.rotation.y = gate ? Math.atan2(gate.x - c.x, gate.z - c.z) : 0;
     stand.position.set(c.x, 0, c.z);
     stand.visible = seen.has(c.room);
     const tile = current.route
@@ -598,6 +623,9 @@ function sync() {
         }[locationId];
     stand.userData.style(style, maps[variant][tile] ?? maps.wad[tile]);
   });
+  if (staging)
+    stage.dataset.figures = party.children.filter((s) => s.visible).length;
+  else delete stage.dataset.figures;
   for (const [key, u] of Object.entries(uniforms)) {
     u.tile.value = maps[variant][key] ?? maps.wad[key];
     u.lit.value = light;
@@ -615,6 +643,7 @@ function sync() {
         (id === "paper" && flat) ||
         (id === "onRubble" && previewRubble) ||
         (id === "border" && border) ||
+        id === placement ||
         id === locationId ||
         (id === "stacked" && stacked) ||
         id === palette ||
@@ -679,17 +708,22 @@ canvas.addEventListener("pointermove", (e) => {
   hint.textContent =
     hit.text ??
     (camp ? "Hover a hex · Click the mist" : "Hover a hex · Click a door");
-  canvas.style.cursor = hit.open ? "pointer" : "grab";
+  canvas.style.cursor = hit.open || hit.item ? "pointer" : "grab";
 });
 canvas.addEventListener("click", (e) => {
   if (
     !current.route ||
+    busy ||
     !down ||
     Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 5
   )
     return;
   const hit = current.route.pick(e, canvas, camera, seen);
-  if (hit.open) openDoor(hit.open);
+  if (hit.item) {
+    hit.item.visible = !hit.item.visible;
+    hint.textContent = current.route.pick(e, canvas, camera, seen).text;
+    draw();
+  } else if (hit.open) openDoor(hit.open);
 });
 for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
@@ -739,6 +773,7 @@ for (const b of document.querySelectorAll("button")) {
       }
     } else if (id === "advance") return openDoor();
     else if (id === "reset") {
+      placement = "spread";
       previewRubble = false;
       resetRooms();
       for (const stand of sprites.children)
@@ -747,6 +782,7 @@ for (const b of document.querySelectorAll("button")) {
       pose();
     } else if (["cut", "fade", "low", "full"].includes(id)) mode = id;
     else if (["bare", "brass", "plain"].includes(id)) style = id;
+    else if (["spread", "gate1", "gate2"].includes(id)) placement = id;
     else if (id === "cast") {
       party.visible = !party.visible;
     } else if (id === "rgb" || id === "wad") variant = id;

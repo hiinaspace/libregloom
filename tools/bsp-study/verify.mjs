@@ -315,6 +315,36 @@ try {
       await page.mouse.move(x, y);
       assert.match(await status.textContent(), pattern);
     }
+    const { hasLoot, hasBench } = await page.locator("#room").evaluate((el) => {
+      const { cells } = JSON.parse(el.textContent).crossing;
+      return {
+        hasLoot: cells.some((c) => c.models?.loot),
+        hasBench: cells.some((c) => c.kind === "bench" && c.models?.obstacle),
+      };
+    });
+    if (hasLoot) {
+      for (const [x, y] of [[476, 532], [827, 546]]) {
+        await page.mouse.move(x, y);
+        assert.match(await status.textContent(), /Click to collect/);
+        const before = await board.screenshot();
+        await page.mouse.click(x, y);
+        assert.match(await status.textContent(), /Click to restore/);
+        assert.ok(!before.equals(await board.screenshot()));
+        await page.mouse.click(x, y);
+        assert.ok(before.equals(await board.screenshot()));
+      }
+      await page.mouse.click(476, 532);
+    }
+    const roster = process.argv[3]
+      ? parseInt(await page.textContent("#cast"), 10)
+      : 0;
+    const visible = () => board.getAttribute("data-figures");
+    assert.equal(await page.isVisible("#placement"), roster > 0);
+    if (roster) {
+      assert.ok(await page.isDisabled("#gate2"));
+      await page.click("#gate1");
+      assert.equal(await visible(), String(Math.min(2, Math.ceil(roster / 2))));
+    }
     for (const [x, y, n] of [
       [593, 322, 2],
       [758, 289, 3],
@@ -329,10 +359,48 @@ try {
         n,
         { timeout: 6000 },
       );
+      if (n === 2 && hasBench) {
+        const left = [577, 392];
+        const right = [623, 376];
+        await page.mouse.move(...left);
+        assert.match(await status.textContent(), /bench · Click to clear/);
+        const before = await board.screenshot();
+        await page.mouse.click(...left);
+        assert.match(await status.textContent(), /Clear floor/);
+        await page.mouse.move(...right);
+        assert.match(await status.textContent(), /Click to restore bench/);
+        assert.ok(!before.equals(await board.screenshot()));
+        await page.mouse.click(...right);
+        await page.mouse.move(...left);
+        assert.match(await status.textContent(), /bench · Click to clear/);
+        assert.ok(before.equals(await board.screenshot()));
+        await page.mouse.click(480, 410);
+        assert.match(await status.textContent(), /Click to restore rock/);
+        assert.ok(!before.equals(await board.screenshot()));
+        await page.mouse.click(480, 410);
+        assert.match(await status.textContent(), /Boulders · Click to clear/);
+        assert.ok(before.equals(await board.screenshot()));
+      }
+      if (roster) {
+        assert.equal(await visible(), String(Math.min(n * 2, roster)));
+        if (n === 2) {
+          await page.click("#gate2");
+          assert.equal(await visible(), String(Math.min(3, Math.ceil(roster / 2))));
+        }
+      }
     }
     assert.ok(await page.locator("#advance").isDisabled());
     await page.locator("#reset").click();
     assert.equal(await level(), "1");
+    if (hasLoot) {
+      await page.mouse.move(476, 532);
+      assert.match(await status.textContent(), /Click to collect/);
+    }
+    if (roster) {
+      assert.equal(await page.getAttribute("#spread", "aria-pressed"), "true");
+      assert.equal(await visible(), String(Math.min(6, roster)));
+      assert.ok(await page.isDisabled("#gate2"));
+    }
     await page.mouse.move(540, 490);
     await page.mouse.down();
     await page.mouse.move(925, 495, { steps: 8 });

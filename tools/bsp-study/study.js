@@ -132,6 +132,7 @@ export function passage(cells, tiles) {
     targets = [];
   const grids = [];
   const piles = [];
+  const removable = new Map();
   const doubloon = new T.MeshBasicMaterial({ color: 0xffcc4a });
   const rim = new T.MeshBasicMaterial({ color: 0xb36c1e });
   const coin = new T.CylinderGeometry(4, 4, 1.6, 8);
@@ -350,7 +351,21 @@ export function passage(cells, tiles) {
     group,
     gates,
     update,
+    restoreProps() {
+      for (const item of removable.values()) item.visible = true;
+    },
     mount(mesh, index, section) {
+      if (section === "loot" || section === "obstacle") {
+        const cell = cells[index];
+        if (!removable.has(cell)) {
+          const item = new T.Group();
+          parts[index].base.add(item);
+          for (const i of cell.footprint ?? [index])
+            removable.set(cells[i], item);
+        }
+        removable.get(cell).add(mesh);
+        return;
+      }
       if (section === "left" || section === "right") {
         const cell = cells[index];
         // Clip each sliding leaf at the inside edge of its pocket.
@@ -416,6 +431,19 @@ export function passage(cells, tiles) {
         plate: "Pressure plate",
         water: "Water",
       }[c.kind];
+      const item = removable.get(c);
+      if (item && names[c.kind])
+        return {
+          item,
+          text: item.visible
+            ? names[c.kind] + " · Click to clear"
+            : "Clear floor · Click to restore " + c.kind,
+        };
+      if (item)
+        return {
+          item,
+          text: description + (item.visible ? " · Click to collect" : " · Click to restore"),
+        };
       if (description) return { text: description };
       if (names[c.kind]) return { text: names[c.kind] + " · Blocked" };
       return {

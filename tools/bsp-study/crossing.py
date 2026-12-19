@@ -10,6 +10,7 @@ from brushes import box
 from fittings import bench, chest, coins, plate, trap
 from rooms import light, lights, pillar
 from sections import Sections
+from sluice import arcade, corner
 
 rng = Random(341)
 # Doubled horizontal coordinates keep all six neighbor offsets integral.
@@ -78,7 +79,7 @@ for i, (q, r) in enumerate(doors):
 
 # Straight architectural runs are independent of the playable grid. Bounds
 # use viewer X,Z. The negative Z direction is north (Quake positive Y).
-def architecture(result, sections):
+def architecture(result, sections, sluice=False):
     def rect(bounds, bottom, top, side, lid=None, inset=0):
         x, z, u, v = bounds
         box(
@@ -112,7 +113,7 @@ def architecture(result, sections):
                 ["dust", "shale", "snow"][room],
             )
 
-    def wall(room, bounds, h):
+    def wall(room, bounds, h, *, socket=False, valve=False):
         x, z, u, v = bounds
         result.append(
             {
@@ -127,8 +128,27 @@ def architecture(result, sections):
         cap = ["dust", "shale", "snow"][room]
         # A short permanent curb with its own cut face sits below each removable section.
         with sections.model(result[-1], "base"):
-            rect(bounds, -32, 7, stone, cap)
+            if sluice and valve:
+                # One owner for the diagonal joint and the projecting wheel.
+                # Skip the packer's rectangular clipping on this run.
+                result[-1]["miter"] = True
+                corner(bounds, -32, 7, stone, cap)
+                rect([x + v - z, z, u, v], -32, 7, stone, cap)
+            else:
+                rect(bounds, -32, 7, stone, cap)
         with sections.model(result[-1], "wall"):
+            if sluice and room < 2:
+                # The second door is centered on the hex, 0.415 units
+                # north of the rounded socket. Leave its full 48 units free.
+                run = bounds
+                if valve:
+                    corner(bounds, 7.25, h - 6, stone, cap)
+                    corner(bounds, h - 6, h, cap, stone)
+                    run = [x + v - z, z, u, v]
+                if socket:
+                    run = [x, z, u, doors[1][1] * 24 * sqrt(3) - 24]
+                arcade(run, h, room, valve=valve)
+                return
             rect(bounds, 7.25, h - 9, stone, None, 3)
             rect(bounds, h - 9, h - 5, ["carving", "timber", "ice"][room])
             rect(bounds, h - 5, h, stone, cap)
@@ -207,9 +227,9 @@ def architecture(result, sections):
     wall(1, [-171, -301, -151, -134], 61)
     wall(1, [-151, -301, -6, -281], 61)
     wall(1, [-26, -363, -6, -301], 64)
-    wall(1, [-26, -383, 232, -363], 65)
+    wall(1, [-26, -383, 232, -363], 65, valve=True)
     wall(1, [171, -115, 232, -95], 49)
-    wall(1, [232, -383, 248, -273], 57)
+    wall(1, [232, -383, 248, -273], 57, socket=True)
     wall(1, [232, -225, 248, -95], 57)
 
     platform(2, [248, -363, 535, -135])
@@ -222,6 +242,9 @@ def build():
     print(
         '{\n"classname" "worldspawn"\n"mapversion" "220"\n"wad" "crossing.wad"\n"_minlight" "65"\n"_dirt" "1"\n"_dirtscale" "1.3"'
     )
+    sluice = "--sluice" in sys.argv[2:]
+    rocks = {}
+    loot = {"chest": chest, "coins": coins}
     result = []
     for (q, r), (room, kind) in cells.items():
         x, y = q * 24, -r * 24 * sqrt(3)
@@ -230,15 +253,13 @@ def build():
         cap = ["carving", "moss", "snow"][room]
 
         result.append({"x": x, "z": -y, "room": room, "kind": kind})
-        if kind == "chest":
-            chest(x, y)
-        if kind == "coins":
-            coins(x, y)
+        if not sluice and kind in loot:
+            loot[kind](x, y)
         if kind in ("trap", "jaw"):
             trap(x, y, kind == "jaw")
         if kind == "plate":
             plate(x, y)
-        if kind == "bench" and q == 1:
+        if not sluice and kind == "bench" and q == 1:
             bench(x + 24, y)
         if kind == "water":
             pillar(x, y, 27.6, -0.5, 1.2, "pool", n=6, phase=tau / 12)
@@ -262,7 +283,7 @@ def build():
                 box(x + u, y, 2, 14, 0, 28, "iron")
         if kind in ("rock", "ice"):
             for i in [-1, 0, 1]:
-                pillar(
+                args = (
                     x + i * 10,
                     y + abs(i) * 6,
                     10,
@@ -274,6 +295,10 @@ def build():
                     5,
                     (i * 3, 0),
                 )
+                if sluice and kind == "rock":
+                    rocks.setdefault(len(result) - 1, []).append(args)
+                else:
+                    pillar(*args)
         if kind == "rough":
             pillar(
                 x, y, 25, 0, 0.9, ["stone", "moss", "ice"][room], n=6, phase=tau / 12
@@ -321,7 +346,27 @@ def build():
         if c["kind"] == "door":
             c["across"] = c["room"] == 0
             sections.portal(c, "crossing")
-    architecture(result, sections)
+    architecture(result, sections, sluice)
+    if sluice:
+        # Keep low coin faces off the permanent platform. Append after
+        # architecture to preserve the indices of every existing model.
+        for c in result:
+            if c["kind"] in loot:
+                with sections.model(c, "loot"):
+                    loot[c["kind"]](c["x"], -c["z"])
+
+        # Both floor proxies address one assembly, including its feet and jars.
+        footprint = [i for i, c in enumerate(result) if c["kind"] == "bench"]
+        left, right = [result[i] for i in footprint]
+        assert left["room"] == right["room"] and left["z"] == right["z"]
+        assert right["x"] - left["x"] == 48
+        left["footprint"] = footprint
+        with sections.model(left, "obstacle"):
+            bench((left["x"] + right["x"]) / 2, -left["z"])
+        for index, pieces in rocks.items():
+            with sections.model(result[index], "obstacle"):
+                for args in pieces:
+                    pillar(*args)
     for x, y, z, p, c in [
         (0, 0, 135, 265, "255 212 174"),
         (-50, 202, 140, 235, "135 192 213"),
