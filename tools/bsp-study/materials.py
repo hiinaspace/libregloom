@@ -251,6 +251,15 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp", "crypt"]:
         tiles["scree"] = ramp(
             mineral + chips * 0.35, [(27, 22, 18), (93, 81, 73), (178, 159, 136)]
         )
+        # Sparse mortar chips and buried fragments between the larger pieces.
+        rubble = np.random.default_rng(55)
+        for x, y in rubble.integers(0, 64, (126, 2)):
+            dx, dy = (X - x + 32) % 64 - 32, (Y - y + 32) % 64 - 32
+            mask = abs(dx + 0.35 * dy) + abs(dy) < rubble.uniform(1.25, 3.4)
+            tiles["scree"][mask] = rubble.choice(
+                [[57, 44, 45], [150, 127, 106], [159, 98, 61], [118, 115, 108]]
+            )
+            tiles["scree"][mask & (dy < 0)] //= 2
         slate = ramp(mineral, [(24, 24, 31), (96, 92, 103), (174, 164, 158)])
         tile = slate.copy()
         tile[seams] = tile[seams] * 0.80

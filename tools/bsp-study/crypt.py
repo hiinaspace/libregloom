@@ -51,52 +51,60 @@ def spikes(x, y):
 
 
 def debris(x, y, room, sections, cell):
+    # Walkable scatter. A 16.5-unit base clears the loose wood and
+    # broken brick. Keep the center flush enough for path highlights.
     rng = Random(round(x + 3 * y))
-    # Bury the edges in scree. A high, split chunk rises above smaller
-    # angular stones. Keep the entire silhouette within the hex.
     a = rng.uniform(0, tau)
     f = Frame(x, y, cos(a), sin(a))
-    crust = "rime" if room == 2 else "ochre"
-    pillar(x, y, 21, 0, 2.3, "crag", "scree", 0.88, 9, phase=a)
-    for i, (u, v, r, h) in enumerate(
-        [
-            (-5, 3, 11, 16),
-            (7, 4, 9, 13),
-            (-2, -8, 8, 11),
-            (11, -7, 6, 7),
-            (-13, -6, 6, 7),
-            (-5, 14, 5, 6),
-            (6, 14, 5, 7),
-            (16, 0, 3, 5),
-            (5, -16, 3, 5),
-            (-16, 6, 3, 5),
-        ]
-    ):
-        # Asymmetric convex shards with a chipped bedding plane.
-        b = a + rng.uniform(-1, 1)
-        block = Frame(*f.at(u, v), cos(b), sin(b))
-        shape = [
-            block.at(r * du, r * dv)
-            for du, dv in [
-                (-1, -0.3),
-                (-0.55, -0.87),
-                (0.72, -0.72),
-                (1, 0.11),
-                (0.28, 0.84),
-                (-0.82, 0.59),
-            ]
-        ]
-        # Interlocking brush planes make paper-thin BSP slivers. Keep
-        # independent solids parented to the same removable obstacle.
-        with sections.model(cell, f"shard{i}"):
-            prism(
-                shape,
-                0.6 + i * 0.12,
-                h + rng.uniform(-0.5, 1.2),
-                "ashlar" if i == 0 else "crag",
-                crust if i in (0, 3, 5, 8) else "lid",
-                rng.uniform(0.42, 0.71),
-                (r * 0.23 * cos(b), r * 0.26 * sin(b)),
+    with sections.model(cell, "gravel"):
+        pillar(x, y, 22.5, 0, 0.48, "scree", "scree", 1, 8, phase=a)
+    for u, v, length in [(0, 19, 9), (-3, -19, 6)]:
+        # A splintered end and a short iron binding.
+        prism(
+            [
+                f.at(u + i, v + j)
+                for i, j in [
+                    (-length, -1.55),
+                    (length, -1.55),
+                    (length - 2, 1.55),
+                    (-length, 1.55),
+                ]
+            ],
+            0.48,
+            2,
+            "beam",
+            "deck",
+        )
+        f.block(u - length + 3, v, 0.72, 1.58, 2, 2.42, "iron")
+    for i in [-3, -2, -1, 0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13]:
+        angle = a + tau * (i + rng.uniform(-0.1, 0.1)) / 20
+        radius = rng.uniform(19.65, 20.65)
+        b = Frame(
+            x + radius * cos(angle), y + radius * sin(angle), -sin(angle), cos(angle)
+        )
+        if i in (-2, 1, 8, 12):
+            b.block(
+                0,
+                0,
+                2.65,
+                1.65,
+                0.48,
+                rng.uniform(2.5, 3.6),
+                "brick",
+                "ochre" if room == 1 else "lid",
+            )
+        else:
+            pillar(
+                b.x,
+                b.y,
+                rng.uniform(1.55, 2.15),
+                0.48,
+                rng.uniform(1.2, 2.8),
+                "crag",
+                "rime" if room == 2 and i % 2 else "slate",
+                0.8,
+                4,
+                phase=angle,
             )
 
 

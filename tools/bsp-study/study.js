@@ -205,7 +205,7 @@ export function passage(cells, tiles) {
       new T.BufferGeometry().setFromPoints(grid),
       new T.LineBasicMaterial({
         color:
-          c.kind === "rough"
+          c.kind === "rough" || c.kind === "rubble"
             ? 0xffc45b
             : ["jaw", "trap"].includes(c.kind)
               ? 0xff5939
@@ -218,16 +218,16 @@ export function passage(cells, tiles) {
     );
     grids.push({ edge, reveal: c.to ?? c.room + Number(c.kind === "door") });
     base.add(edge);
-    if (c.kind === "rough") {
+    if (c.kind === "rough" || c.kind === "rubble") {
       for (let j = 0; j < 6; j++) {
         const a = ((j + 0.5) * Math.PI) / 3;
         part(
           base,
-          new T.BoxGeometry(9, 0.8, 1.65),
+          new T.BoxGeometry(c.kind === "rubble" ? 6 : 9, 0.8, 1.65),
           glow,
-          c.x + 22 * Math.sin(a),
+          c.x + (c.kind === "rubble" ? 23 : 22) * Math.sin(a),
           1.5,
-          c.z + 22 * Math.cos(a),
+          c.z + (c.kind === "rubble" ? 23 : 22) * Math.cos(a),
         ).rotation.y = a;
       }
     }
