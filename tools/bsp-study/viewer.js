@@ -8,7 +8,8 @@ import { unzipSync } from "fflate";
 const rooms = JSON.parse(document.querySelector("#room").textContent);
 const camp = !!rooms.camp;
 const crypt = !!rooms.crypt;
-let flat = false;
+let flat = false,
+  previewRubble = false;
 const sprites = new T.Group();
 const chambers = !!rooms.sunken || camp || crypt;
 const dock = !!rooms.warehouse;
@@ -65,7 +66,13 @@ if (camp) {
   document.title = "Ruinous Crypt · Room study";
   document.querySelector("h1").textContent = "Ruinous Crypt";
   document.querySelector("nav").innerHTML =
-    "<button id=earth data-key=1>1 · Earth wing</button><button id=frost data-key=2>2 · Frost wing</button><button id=shrine data-key=3>3 · Altar</button><button id=ritualist data-key=4>4 · Cultist</button><button id=turn data-key=5>5 · Turn 45°</button><button id=paper data-key=p>Cardboard</button>";
+    "<button id=earth data-key=1>1 · Earth wing</button><button id=frost data-key=2>2 · Frost wing</button><button id=shrine data-key=3>3 · Altar</button><button id=ritualist data-key=4>4 · Cultist</button><button id=demon data-key=d>D · Demon</button><button id=turn data-key=5>5 · Turn 45°</button><button id=paper data-key=p>Cardboard</button>";
+  document
+    .querySelector("#routeTools")
+    .insertAdjacentHTML(
+      "beforeend",
+      "<button id=onRubble data-key=b hidden>Stand on rubble</button>",
+    );
 } else if (chambers) {
   document.title = "Lowlands · Room studies";
   document.querySelector("h1").textContent = "Lowlands";
@@ -438,6 +445,19 @@ function pose() {
         z + (wagon ? 144 : 54),
       );
     }
+    if (crypt && view === "demon") {
+      const stand = sprites.children.find(
+        (s) =>
+          s.userData.cell.room === [...seen].at(-1) &&
+          s.userData.cell.unit !== "Cultist",
+      );
+      if (stand) {
+        const { x, z } = stand.position;
+        aim.splice(0, 3, x, 25, z);
+        const a = stand.userData.heading;
+        eye.splice(0, 3, x + 112 * Math.sin(a), 63, z + 112 * Math.cos(a));
+      }
+    }
     if (crypt && view === "ritualist") {
       const c = rooms.crypt.cells.find((c) => c.unit === "Cultist" && c.z > 0);
       aim.splice(0, 3, c.x, 22, c.z);
@@ -498,6 +518,7 @@ function sync() {
       seen,
       border,
     );
+  if (crypt) document.querySelector("#onRubble").hidden = level === 0;
   stage.dataset.rooms = level + 1;
   stage.dataset.shown = [...seen].join(",");
   hint.textContent = current.route
@@ -533,7 +554,14 @@ function sync() {
   });
   for (const stand of sprites.children) {
     stand.userData.style(style, maps[variant].floor ?? maps.wad.floor);
-    stand.visible = seen.has(stand.userData.cell.room);
+    const c = stand.userData.cell;
+    stand.visible = seen.has(c.room);
+    const target = previewRubble && stand.userData.trial;
+    stand.position.set(
+      target ? target.x : c.x,
+      target ? 0.48 : 0,
+      target ? target.z : c.z,
+    );
   }
   party.children.forEach((stand, i) => {
     const row = Math.floor(i / 4);
@@ -574,6 +602,7 @@ function sync() {
             (id === "frost" && seen.has(2)))) ||
         (camp && id === ["approach", "hearth", "cache"][level]) ||
         (id === "paper" && flat) ||
+        (id === "onRubble" && previewRubble) ||
         (id === "border" && border) ||
         id === locationId ||
         (id === "stacked" && stacked) ||
@@ -655,7 +684,9 @@ for (const b of document.querySelectorAll("button")) {
   b.onclick = () => {
     const id = b.id;
     if (busy) return;
-    if (id === "turn") {
+    if (id === "onRubble") {
+      previewRubble = !previewRubble;
+    } else if (id === "turn") {
       for (const stand of sprites.children) stand.rotation.y += Math.PI / 4;
     } else if (id === "paper") {
       flat = !flat;
@@ -697,6 +728,7 @@ for (const b of document.querySelectorAll("button")) {
       }
     } else if (id === "advance") return openDoor();
     else if (id === "reset") {
+      previewRubble = false;
       resetRooms();
       for (const stand of sprites.children)
         stand.rotation.y = stand.userData.heading;
@@ -737,38 +769,53 @@ scene.add(party, new T.HemisphereLight(0xf9faff, 0xbab1a5, 2.15));
 const sun = new T.DirectionalLight(0xffebce, 2.6);
 sun.position.set(-1, 2, 1);
 scene.add(sun);
-// Abstract counters stand in for missing encounter models in the sightline test.
-function counter(id) {
-  const token = new T.Group();
-  const color =
-    { Night: 0x8645b1, Earth: 0xc4752d, Frost: 0x79e6ff }[id] ?? 0xddd5bb;
-  const body = new T.Mesh(
-    new T.OctahedronGeometry(10),
-    new T.MeshStandardMaterial({ color, flatShading: true }),
-  );
-  body.scale.y = 1.8;
-  body.position.y = body.scale.y * 10;
-  token.add(body);
-  return miniature(token, id);
+function markElite(stand, c) {
+  if (c.elite) {
+    const rim = new T.Mesh(
+      new T.TorusGeometry(16, 1.25, 5, 32),
+      new T.MeshBasicMaterial({ color: 0xffc043 }),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 2.2;
+    stand.add(rim);
+  }
 }
 if (crypt) {
   scene.add(sprites);
-  const materials = loadTurnaround(
-    document.querySelector("#turnaround").src,
-    () => {
-      for (const c of rooms.crypt.cells.filter((c) => c.unit === "Cultist")) {
-        const sprite = cutout(materials);
-        const stand = miniature(sprite, c.unit);
-        stand.position.set(c.x, 0, c.z);
-        stand.rotation.y = c.z > 0 ? -Math.PI / 3 : (-Math.PI * 2) / 3;
-        stand.userData.cell = c;
-        stand.userData.face = sprite.userData.face;
-        stand.userData.heading = stand.rotation.y;
-        sprites.add(stand);
+  const images = [...document.querySelectorAll("img[data-unit]")];
+  Promise.all(
+    images.map(async (img) => [img.dataset.unit, await loadTurnaround(img)]),
+  ).then((entries) => {
+    const atlas = Object.fromEntries(entries);
+    const cells = rooms.crypt.cells;
+    const assigned = new Set();
+    for (const c of cells.filter((c) => atlas[c.unit])) {
+      const sprite = cutout(atlas[c.unit]);
+      const stand = miniature(sprite, c.unit);
+      stand.position.set(c.x, 0, c.z);
+      stand.rotation.y =
+        c.room === 0
+          ? c.z > 0
+            ? -Math.PI / 3
+            : (-Math.PI * 2) / 3
+          : c.room === 1
+            ? 0.4
+            : Math.PI - 0.4;
+      if (c.room && assigned.has(c.room)) stand.rotation.y += 0.23 * c.q;
+      stand.userData.cell = c;
+      stand.userData.face = sprite.userData.face;
+      stand.userData.heading = stand.rotation.y;
+      if (c.room && !assigned.has(c.room)) {
+        stand.userData.trial = cells.find(
+          (p) => p.room === c.room && p.kind === "rubble",
+        );
+        assigned.add(c.room);
       }
-      sync();
-    },
-  );
+      markElite(stand, c);
+      sprites.add(stand);
+    }
+    sync();
+  });
 }
 const upload = document.querySelector("input");
 const label = document.querySelector("label");
@@ -811,7 +858,7 @@ upload.onchange = async () => {
     if (camp || crypt) {
       const heroes = ["Bruiser", "Tinkerer", "Cragheart", "Spellweaver"];
       for (const c of rooms[locationId].cells) {
-        if (crypt && c.unit === "Cultist") continue;
+        if (crypt && c.unit && c.unit !== "Living-Bones") continue;
         const id = c.start
           ? heroes.shift()
           : c.unit
@@ -819,19 +866,11 @@ upload.onchange = async () => {
             : null;
         if (!id) continue;
         const f = figures.find((f) => f.name.endsWith("/" + id + ".glb"));
-        if (!f && (!crypt || !c.unit)) continue;
-        const stand = f ? miniature(f.model.clone(), f.name) : counter(c.unit);
+        if (!f) continue;
+        const stand = miniature(f.model.clone(), f.name);
         stand.userData.cell = c;
         stand.rotation.y = c.start ? 1.7 : -1.15;
-        if (c.elite) {
-          const rim = new T.Mesh(
-            new T.TorusGeometry(16, 1.25, 5, 32),
-            new T.MeshBasicMaterial({ color: 0xffc043 }),
-          );
-          rim.rotation.x = Math.PI / 2;
-          rim.position.y = 2.2;
-          stand.add(rim);
-        }
+        markElite(stand, c);
         party.add(stand);
       }
     } else {
@@ -859,6 +898,18 @@ upload.onchange = async () => {
   }
   upload.value = "";
 };
+// Wrapping controls can change the viewport even without a window resize.
+new ResizeObserver(() => {
+  if (
+    canvas.clientWidth === stage.clientWidth &&
+    canvas.clientHeight === stage.clientHeight
+  )
+    return;
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  camera.aspect = stage.clientWidth / Math.max(1, stage.clientHeight);
+  camera.updateProjectionMatrix();
+  draw();
+}).observe(stage);
 window.onresize = resize;
 sync();
 resize();

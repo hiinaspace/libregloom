@@ -21,11 +21,17 @@ else:
     scenes = sorted(p for p in root.glob("*/room.json") if p.parent.name in public)
 template = Path("template.html").read_text()
 if "--crypt" in sys.argv[3:]:
-    data = base64.b64encode(Path("ritualist.png").read_bytes()).decode("ascii")
-    template = template.replace(
-        "<script>VIEWER_JS",
-        f'<img hidden id="turnaround" src="data:image/png;base64,{data}"><script>VIEWER_JS',
-    )
+    for unit, file in [
+        ("Cultist", "ritualist"),
+        ("Night", "night"),
+        ("Earth", "earth"),
+        ("Frost", "frost"),
+    ]:
+        data = base64.b64encode(Path(file + ".png").read_bytes()).decode("ascii")
+        template = template.replace(
+            "<script>VIEWER_JS",
+            f'<img hidden data-unit="{unit}" src="data:image/png;base64,{data}"><script>VIEWER_JS',
+        )
 template += "\n<!--\n" + Path(sys.argv[2]).read_text() + "\n-->\n"
 bundle = (root / "viewer.js").read_text().replace("</script>", r"<\/script>")
 (root / "index.html").write_text(

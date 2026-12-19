@@ -76,18 +76,23 @@ try {
   } else if (await page.locator("#earth").count()) {
     await page.waitForFunction(
       () =>
-        document.querySelector("main").dataset.frames?.split(",").length === 2,
+        document.querySelector("main").dataset.frames?.split(",").length === 13,
     );
     await page.click("#ritualist");
-    const angles = new Set();
+    const angles = Array.from({ length: 13 }, () => new Set());
     for (let i = 0; i < 8; i++) {
-      angles.add((await board.getAttribute("data-frames")).split(",")[1]);
+      (await board.getAttribute("data-frames"))
+        .split(",")
+        .forEach((angle, k) => angles[k].add(angle));
       await page.click("#turn");
     }
-    assert.equal(angles.size, 8);
+    assert.deepEqual(angles.map((frames) => frames.size), Array(13).fill(8));
     await page.click("#paper");
     for (let i = 0; i < 8; i++) {
-      assert.match(await board.getAttribute("data-frames"), /^[04],[04]$/);
+      assert.match(
+        await board.getAttribute("data-frames"),
+        /^[04](,[04]){12}$/,
+      );
       await page.click("#turn");
     }
     await page.click("#paper");
@@ -132,6 +137,13 @@ try {
         );
       }
       assert.ok(await page.isDisabled("#advance"));
+      await page.click("#demon");
+      await page.click("#onRubble");
+      assert.equal(
+        await page.getAttribute("#onRubble", "aria-pressed"),
+        "true",
+      );
+      await page.click("#onRubble");
       await page.click("#shrine");
       await page.click("#table");
     }
