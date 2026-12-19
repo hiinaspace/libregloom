@@ -248,6 +248,9 @@ for name in ["sunken", "barrow", "cove", "eclipse", "vessel", "camp", "crypt"]:
         thorn=sets["woods"]["red"],
     )
     if name == "crypt":
+        tiles["scree"] = ramp(
+            mineral + chips * 0.35, [(27, 22, 18), (93, 81, 73), (178, 159, 136)]
+        )
         slate = ramp(mineral, [(24, 24, 31), (96, 92, 103), (174, 164, 158)])
         tile = slate.copy()
         tile[seams] = tile[seams] * 0.80

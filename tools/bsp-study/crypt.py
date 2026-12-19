@@ -50,35 +50,54 @@ def spikes(x, y):
     light(x, y, 22, 115, "255 92 37")
 
 
-def debris(x, y, room):
+def debris(x, y, room, sections, cell):
     rng = Random(round(x + 3 * y))
-    # A snapped lintel and uneven chips, with walkable space between them.
+    # Bury the edges in scree. A high, split chunk rises above smaller
+    # angular stones. Keep the entire silhouette within the hex.
     a = rng.uniform(0, tau)
     f = Frame(x, y, cos(a), sin(a))
-    stone = "rime" if room == 2 else "ochre"
-    f.block(-1, 0, 12, 4.1, 0, 6, "crag", stone, lean=1.5)
-    f.block(-4, 0, 6, 3.5, 6, 10, stone, "slate", lean=-1.8)
-    for u, v, r in [
-        (-9, 10, 5),
-        (2, 12, 6),
-        (11, 8, 3),
-        (-14, -8, 3),
-        (-5, -11, 5),
-        (6, -11, 4),
-        (15, -6, 3),
-    ]:
-        pillar(
-            *f.at(u, v),
-            r,
-            0,
-            rng.uniform(4, 11),
-            "crag",
-            stone,
-            0.58,
-            4,
-            (0, 0),
-            a + tau / 8,
-        )
+    crust = "rime" if room == 2 else "ochre"
+    pillar(x, y, 21, 0, 2.3, "crag", "scree", 0.88, 9, phase=a)
+    for i, (u, v, r, h) in enumerate(
+        [
+            (-5, 3, 11, 16),
+            (7, 4, 9, 13),
+            (-2, -8, 8, 11),
+            (11, -7, 6, 7),
+            (-13, -6, 6, 7),
+            (-5, 14, 5, 6),
+            (6, 14, 5, 7),
+            (16, 0, 3, 5),
+            (5, -16, 3, 5),
+            (-16, 6, 3, 5),
+        ]
+    ):
+        # Asymmetric convex shards with a chipped bedding plane.
+        b = a + rng.uniform(-1, 1)
+        block = Frame(*f.at(u, v), cos(b), sin(b))
+        shape = [
+            block.at(r * du, r * dv)
+            for du, dv in [
+                (-1, -0.3),
+                (-0.55, -0.87),
+                (0.72, -0.72),
+                (1, 0.11),
+                (0.28, 0.84),
+                (-0.82, 0.59),
+            ]
+        ]
+        # Interlocking brush planes make paper-thin BSP slivers. Keep
+        # independent solids parented to the same removable obstacle.
+        with sections.model(cell, f"shard{i}"):
+            prism(
+                shape,
+                0.6 + i * 0.12,
+                h + rng.uniform(-0.5, 1.2),
+                "ashlar" if i == 0 else "crag",
+                crust if i in (0, 3, 5, 8) else "lid",
+                rng.uniform(0.42, 0.71),
+                (r * 0.23 * cos(b), r * 0.26 * sin(b)),
+            )
 
 
 def build(rows):
@@ -132,7 +151,7 @@ def build(rows):
                 if k in "XVTRG":
                     with sections.model(c, "prop"):
                         if k == "R":
-                            debris(x, y, room)
+                            debris(x, y, room, sections, c)
                         else:
                             {"X": spikes, "V": altar, "T": chest, "G": coins}[k](x, y)
     architecture(cells, floors, doors, sections, "crypt")
