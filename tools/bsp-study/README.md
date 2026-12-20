@@ -7,7 +7,7 @@ to table, eye or detail. G toggles the grid and L toggles the lightmaps.
 RGB uses the source tiles for each biome. WAD uses the palette-indexed BSP
 textures. Browser mipmaps are rebuilt from mip zero in both modes.
 
-Optional **Load standee ZIP** reads up to 16 static self-contained GLBs from
+Optional **Load standee ZIP** reads up to 32 self-contained GLBs (static or rigged) from
 models/ in a trusted local ZIP. They stay in the page until reload. The
 standees are a scale reference, with a fixed key and fill light. The room
 lighting is baked separately. The viewer makes no network requests.
@@ -308,3 +308,70 @@ After opening a wing, B temporarily places one demon per open wing on
 difficult terrain to check base clearance. The layout stays unchanged.
 
 For the live GH2e play table, see the [art guide](../../docs/art/README.md).
+
+## Sluice arcade study
+
+For the optional masonry variant, substitute this line in the Build recipe
+before compiling the maps. The default Crossing stays unchanged.
+
+```sh
+uv run python crossing.py "$out/crossing/cells.json" --sluice > "$out/crossing/crossing.map"
+```
+
+Room 0 is a dry memorial hall. Red hangings mark the recesses behind the
+paired coffins. Room 1 turns around a flooded work area. Iron grilles and
+moss replace the hangings on the short return and long gallery. Both use
+fixed-width piers with sloping supports over variable bays. A diagonal
+corner joins the north grille to the return. Low keeps a capped sill
+along the same profile. Floor geometry, obstacle positions, door frames
+and moving leaves stay in place. Room 2 keeps its ice walls.
+
+The viewer uses the original `crossing` ID. Gate 1 links rooms 0 and 1,
+and Gate 2 links rooms 1 and 2. This fixture has no campaign ID or live
+registration.
+
+![Dry hall with first gate shut](../../docs/art/sluice-closed.webp)
+![Filter gallery after opening the first gate](../../docs/art/sluice-open.webp)
+
+The new geometry is procedural Python authored with Codex using existing
+Passages materials. The previews use ericw-tools 2.0.0-alpha11 and the
+Three.js viewer in Chromium. No private maps or model pack are required.
+
+The wheel on the north grille is decorative. Its entire assembly cuts
+away with the wall. The second gate uses its exact hex center to keep the
+lintel clear of the end pier.
+
+Use your local model ZIP to test scale and gate clearances. The viewer
+accepts embedded textures and skinned models. It does not upload the file.
+
+```sh
+uv run --with numpy python -m unittest test_sluice test_coplanar
+uv run --with numpy python coplanar.py "$out/crossing/room.json"
+node verify.mjs "$out/index.html"
+node verify.mjs "$out/index.html" "$HOME/.cache/libregloom/gh2e-art/standees.zip"
+```
+
+Choose **Load standee ZIP** to add the figures. Press O to reveal the
+gallery and E for eye level. Compare the base styles, then use R to close
+the gate again.
+
+In Crossing, select **Gate 1** or **Gate 2** in the footer to face the
+figures toward a doorway. Open the first door to enable Gate 2. The two
+approaches alternate through the roster, so even a two-model pack puts
+one figure on either side when open. Figures behind a closed gate stay
+hidden. With the study pack, opening Gate 1 takes the count from two to
+four and opening Gate 2 takes it from three to six. **Spread** restores
+the normal placement without closing doors. **Reset** also closes them.
+
+In the Sluice variant, click a chest or gold pile to collect it. Click
+the same hex to restore it, or use **Reset** to return all four items.
+The two chests and two piles have separate brush models so even the lowest
+coins disappear while the hex and continuous floor stay in place. Baked
+shadows and warm light remain. This preview changes no campaign state.
+
+Open the first gate and click either hex of the apothecary bench to clear
+both spaces. Click either space to restore the complete bench. The first
+cell owns one brush model centered between the cells. Its footprint lists
+both cell indices so the viewer can pick either end. Reset restores the
+bench along with the treasure. Each of the two boulder clusters in the
+gallery also clears and restores independently.
