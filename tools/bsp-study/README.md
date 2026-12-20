@@ -341,17 +341,14 @@ The wheel on the north grille is decorative. Its entire assembly cuts
 away with the wall. The second gate uses its exact hex center to keep the
 lintel clear of the end pier.
 
-The optional scale figures are Kay Lousberg's CC0 KayKit Adventurers and
-Skeletons from [the public kit](../../public/models/kit/CREDITS.md).
-Blender 5.2 freezes their idle poses into eight static models. The names
-are for the study viewer only. Use a new output path for each ZIP.
+Use your local model ZIP to test scale and gate clearances. The viewer
+accepts embedded textures and skinned models. It does not upload the file.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P study_cast.py -- "$out/study.zip"
 uv run --with numpy python -m unittest test_sluice test_coplanar
 uv run --with numpy python coplanar.py "$out/crossing/room.json"
 node verify.mjs "$out/index.html"
-node verify.mjs "$out/index.html" "$out/study.zip"
+node verify.mjs "$out/index.html" "$HOME/.cache/libregloom/gh2e-art/standees.zip"
 ```
 
 Choose **Load standee ZIP** to add the figures. Press O to reveal the
