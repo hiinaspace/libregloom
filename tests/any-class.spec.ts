@@ -1,0 +1,99 @@
+// Whole GH2E games in the real page with every starting class, one player holding all characters and choosing at random: what the
+// table offers must always lead somewhere. Fails on a table with no way forward and on a button in the bar that is refused.
+// The rules-only version, which plays far more games, is tools/class-survey.ts. Needs the private import; skips without it.
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { newCampaignKind, recruitParty } from '../src/camp/new-campaign';
+import { importedJournal, seatMembers } from '../src/camp/table';
+import { importRules } from '../tools/lib/campaign-table';
+import { ready } from './play-helpers';
+
+const IMPORT = join(process.env.LIBREGLOOM_CACHE ?? join(homedir(), '.cache/libregloom'), 'gh2e');
+const seconds = Number(process.env.ANY_CLASS_SECONDS ?? 20);
+const salt = Number(process.env.ANY_CLASS_SEED ?? 1);
+const parties = [['tinkerer', 'mindthief', 'cragheart'], ['spellweaver', 'cragheart', 'silent-knife'], ['mindthief', 'bruiser', 'spellweaver'], ['tinkerer', 'silent-knife', 'bruiser']];
+
+test.describe('any starting class', () => {
+  test.skip(!existsSync(join(IMPORT, 'manifest.json')), 'no private GH2E import');
+  for (const [i, party] of parties.entries()) for (const scenario of ['1', '2']) {
+    test(`${party.join(', ')} in scenario ${scenario}: every offer leads somewhere`, async ({ page }, info) => {
+      test.setTimeout((seconds + 60) * 1000);
+      const seed = salt * 100 + i * 10 + Number(scenario);
+      const rules = await importRules(IMPORT);
+      const { state } = recruitParty(rules, newCampaignKind('gh2e')!, party.map((classId, n) => ({ name: `P${n + 1}`, classId })));
+      const ids = state.members.map(m => m.id);
+      // Three times the hit points, so random play lives long enough to use the cards and meet the later rooms.
+      const members = seatMembers(state, rules, ids).map(m => ({ ...m, maxHp: (m.maxHp ?? 10) * 3 }));
+      const journal = importedJournal({ scenario, members: ids, assign: Object.fromEntries(ids.map(id => [id, 0])) }, members, 'gh2e', seed);
+      await page.goto('/zoo.html');
+      await page.evaluate(j => localStorage.setItem('libregloom-play:any', JSON.stringify(j)), journal);
+      await page.goto('/play.html?monsterDelay=0#host=any');
+      await ready(page);
+      const out = await page.evaluate(async ([ms, s0]) => {
+        type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const w = window as Any; let r = s0 * 7919 + 1;
+        const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
+        const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+        const tick = (n = 0) => new Promise(done => setTimeout(done, n));
+        const bar = () => [...document.querySelectorAll<HTMLButtonElement>('#decision button')].filter(b => !b.disabled && !/GM mode|undo|propose/i.test(b.textContent ?? ''));
+        const look = () => `${w.playView().revision}|${document.querySelector('#decision')?.innerHTML}`; // the markup, since picking a card only changes its highlight
+        const refused: Record<string, number> = {}; const pressed: Record<string, number> = {};
+        const send = (a: Any) => { w.playSubmit(a); };
+        /** A pick on the board for what the table asks now. */
+        const answer = (c: Any): Any => {
+          const step = (x: Any) => ({ type: 'hero', step: x });
+          if (c.kind === 'move' && c.hexes.length) { const x = pick(c.hexes) as Any; return step({ kind: 'move', hex: x.hex, ...(c.mode === 'teleport' ? {} : { route: x.path }) }); }
+          if (c.kind === 'attack' && c.area?.anchors.length) { const a = pick(c.area.anchors) as Any; return step({ kind: 'attack', anchor: a.hex, orient: pick(a.orients) }); }
+          if (c.kind === 'attack' && !c.area && c.targets.length) return step(c.every ? { kind: 'attack' } : { kind: 'attack', targets: [...c.targets].sort(() => rnd() - .5).slice(0, c.count === 'all' ? c.targets.length : c.count) });
+          if (c.kind === 'targets' && c.targets.length) return step({ kind: 'targets', targets: c.targets.slice(0, c.count === 'all' ? c.targets.length : c.count) });
+          if (c.kind === 'force' && c.hexes.length) return step({ kind: 'force', hex: (pick(c.hexes) as Any).hex });
+          if (c.kind === 'summon' && c.hexes.length) return step({ kind: 'summon', hex: pick(c.hexes) });
+          if (c.kind === 'hexes' && c.hexes.length) return step({ kind: 'hexes', hexes: [pick(c.hexes)] });
+          return null;
+        };
+        const until = Date.now() + ms; let same = 0, last = -1, summonRests = 0;
+        while (Date.now() < until) {
+          const v = w.playView();
+          if (v.result) break;
+          if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > 60) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, summonRests, result: null };
+          if (v.phase === 'select') {
+            const h = v.heroes.find((x: Any) => !x.ready && !x.exhausted);
+            if (h) {
+              const hand = [...(h.hand ?? [])].sort(() => rnd() - .5);
+              if (hand.length < 2 || (h.discard.length >= 2 && rnd() < .3)) send({ type: 'plan', hero: h.id, plan: { rest: true } });
+              else send({ type: 'plan', hero: h.id, plan: { cards: [hand[0].id, hand[1].id], lead: hand[0].id } });
+            }
+            await tick(); continue;
+          }
+          const c = v.hero?.choice; const me = v.current?.kind === 'hero' ? v.heroes.find((x: Any) => x.id === v.current.id) : null;
+          if (me && v.hero && me.plan && 'rest' in me.plan) summonRests++;
+          if (!v.pendingDefence && same < 40) {
+            const a = c && rnd() < .8 ? answer(c) : null;
+            if (a) { send(a); await tick(); continue; }
+            if (me && !v.hero && me.plan && 'cards' in me.plan && me.used.length < 2 && rnd() < .9) {
+              const left = me.plan.cards.filter((x: Any) => !me.used.some((u: Any) => u.card === x.id)); const taken = me.used[0]?.half;
+              if (left.length) { send({ type: 'use', card: (pick(left) as Any).id, half: taken === 'top' ? 'bottom' : taken === 'bottom' ? 'top' : rnd() < .5 ? 'top' : 'bottom' }); await tick(); continue; }
+            }
+          }
+          const b = pick(bar());
+          if (!b) { await tick(20); continue; }
+          const before = look(); const label = (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\d+/g, 'N').slice(0, 60); const asked = (document.querySelector('#decision')?.textContent ?? '').slice(0, 120);
+          pressed[label] = (pressed[label] ?? 0) + 1;
+          const wasMine = v.current?.kind === 'hero' || v.pendingDefence;
+          b.click(); await tick();
+          if (wasMine && look() === before) { await tick(60); if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
+        }
+        const v = w.playView();
+        return { stuck: null, revision: v.revision, round: v.round, refused, pressed, summonRests, result: v.result };
+      }, [seconds * 1000, seed] as const);
+      const dir = process.env.ANY_CLASS_OUT;
+      if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${party.join('+')}-s${scenario}-${seed}.json`), JSON.stringify({ out, journal: await page.evaluate(() => JSON.parse(localStorage.getItem('libregloom-play:any')!)) })); }
+      await info.attach('journal', { body: await page.evaluate(() => localStorage.getItem('libregloom-play:any')!), contentType: 'application/json' });
+      expect(out.stuck, `the table stopped at revision ${out.revision}, round ${out.round}`).toBeNull();
+      expect(out.refused, 'buttons in the bar that did nothing').toEqual({});
+      expect(out.revision).toBeGreaterThan(20);
+    });
+  }
+});

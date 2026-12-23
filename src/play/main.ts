@@ -1592,7 +1592,8 @@ function heroTurnDecision(v: PlayView): Decision {
   const buttons: DecisionButton[] = [];
   const staged = handDrawParts(v);
   buttons.push(...staged.buttons);
-  if (x.used.length) buttons.push({ label: 'Take back last half', run: () => submit({ type: 'unuse' }) });
+  // Only while the half has done nothing yet: after that the rules refuse it, and the way back is the game log.
+  if (x.used.length && !x.used.at(-1)!.applied) buttons.push({ label: 'Take back last half', run: () => submit({ type: 'unuse' }) });
   buttons.push({ label: 'End turn', primary: true, run: () => { const zones: Record<string, Zone> = {}; for (const card of plan) zones[card.id] = zoneFor(card); submit({ type: 'end-turn', zones }); } });
   const hint = hintText(v);
   const prompt = x.used.length === 2 ? (v.heroMode ? 'Both halves played. End your turn.' : 'Both halves played. Resolve them on the board, then end your turn.') : `${x.name}'s turn · ${c.initiative}: play one top half and one bottom half from your cards.`;
