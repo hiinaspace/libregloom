@@ -77,18 +77,20 @@ function grove(c: ArtCell, base: T.Object3D, upper: T.Object3D, piece: T.Object3
   const crownHeight = (c.crown as number | undefined) ?? 0;
   const crown = !!crownHeight;
   const pos: number[] = [], uv: number[] = [], rgb: number[] = [];
+  // Each tree has its own green, from olive to blue-green, so a row of them does not read as one mass.
+  const own = rand() * .085;
   function spray(x: number, y: number, z: number, r: number, n: number, bush: boolean) {
     for (let i = 0; i < n; i++) {
       const a = i * 2.4, u = Math.cos(a), v = Math.sin(a), d = r * rand() * 0.77;
       const px = x + u * d, py = y + r * (1 - d / r) * (0.2 + rand() * 0.65), pz = z + v * d;
       const w = r * (0.43 + rand() * 0.27), h = w * (0.48 + rand() * 0.5);
-      const tone = new T.Color().setHSL((bush ? 0.226 : 0.139) + rand() * 0.065, 0.65 + rand() * 0.33, 0.29 + rand() * 0.22 + ((py - y) / r) * 0.12);
+      const tone = new T.Color().setHSL((bush ? 0.245 : 0.2) + own + rand() * 0.05, 0.4 + rand() * 0.24, 0.29 + rand() * 0.22 + ((py - y) / r) * 0.12);
       const pitch = rand() * 1.15;
       for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [1, 1], [-1, 1], [-1, -1]]) {
         const s = h * dv * Math.cos(pitch);
         pos.push(px + du * w * v - s * u, py + dv * h * Math.sin(pitch), pz - du * w * u - s * v);
         uv.push((du + 1) / 2, (dv + 1) / 2);
-        const f = (dv < 0 ? 0.13 : 0.52) * (crown ? 1 : 0.72);
+        const f = (dv < 0 ? 0.2 : 0.54) * (crown ? 1 : 0.72);
         rgb.push(tone.r * f, tone.g * f, tone.b * f);
       }
     }
@@ -130,7 +132,7 @@ function mist(c: ArtCell, gate: T.Object3D, disposables: { dispose(): void }[]) 
     vertexShader: 'varying vec2 p; void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float time; varying vec2 p; void main(){
       float f=length(p)+.09*sin(7.*p.x+4.*p.y+time)+.06*cos(11.*p.y-6.*p.x-time*.6);
-      gl_FragColor=vec4(.79,.88,.95,.48*(1.-smoothstep(.09,.95,f)));}`,
+      gl_FragColor=vec4(.6,.71,.8,.2*(1.-smoothstep(.09,.95,f)));}`,
   });
   const plane = new T.PlaneGeometry(44, 34);
   disposables.push(mat, plane);
@@ -145,6 +147,18 @@ function mist(c: ArtCell, gate: T.Object3D, disposables: { dispose(): void }[]) 
     group.add(m);
   }
   return (t: number) => { group.visible = t < 1; group.scale.y = 1 - t; };
+}
+
+/** The forest's bakes lean orange; these bring the grass back to green and the dirt to brown. */
+const FOREST_TINT: Record<string, [number, number, number]> = { grass: [.74, .96, 1.05], moss: [.8, 1, 1.15], floor: [.95, .98, 1.06], lamp: [1.12, .72, .3] };
+let ember: T.CanvasTexture | undefined;
+function emberMap() {
+  if (ember) return ember;
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.25, '#ffffff80'); g.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  return ember = new T.CanvasTexture(canvas);
 }
 
 // ---- the room -----------------------------------------------------------------
@@ -275,7 +289,7 @@ export class ArtRoom {
       geo.computeBoundingBox();
       this.disposables.push(geo);
       uniforms[key] ??= {
-        tile: { value: maps.wad[key] }, atlas: { value: baked }, lit: { value: true }, lamp: { value: lamps.includes(key) }, tint: { value: new T.Vector3(1, 1, 1) },
+        tile: { value: maps.wad[key] }, atlas: { value: baked }, lit: { value: true }, lamp: { value: lamps.includes(key) }, tint: { value: forest && FOREST_TINT[key] ? new T.Vector3(...FOREST_TINT[key]) : new T.Vector3(1, 1, 1) },
         shine: { value: crypt && key === 'coin' ? 0.13 : forest && key === 'heart' ? 0.39 : key === 'coin' ? 0.32 : key === 'brass' ? 0.19 : 0 },
         textile: { value: key === 'pennant' },
       };
@@ -294,9 +308,30 @@ export class ArtRoom {
         mesh.position.set(-cell.x, 0, -cell.z).applyAxisAngle(new T.Vector3(0,1,0), mesh.rotation.y);
         mesh.position.x += cell.x; mesh.position.z += cell.z;
       }
+      if (forest && key === 'lamp') this.kindle(mesh);
       this.mount(mesh, Number(index), section);
     }
     this.disposables.push(...Object.values(materials));
+  }
+
+  /** A warm glow around each flame of a baked lamp mesh (torch heads, a campfire). */
+  private kindle(mesh: T.Mesh) {
+    const at = mesh.geometry.getAttribute('position');
+    const flames: { sum: T.Vector3; n: number }[] = [];
+    const p = new T.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      p.fromBufferAttribute(at, i);
+      const near = flames.find(f => Math.hypot(f.sum.x / f.n - p.x, f.sum.z / f.n - p.z) < 14);
+      if (near) { near.sum.add(p); near.n++; } else flames.push({ sum: p.clone(), n: 1 });
+    }
+    for (const f of flames) {
+      const material = new T.SpriteMaterial({ map: emberMap(), color: '#ff9a3c', opacity: .62, depthWrite: false, blending: T.AdditiveBlending });
+      const halo = new T.Sprite(material);
+      halo.position.copy(f.sum).divideScalar(f.n); halo.position.y += 3;
+      halo.scale.setScalar(38);
+      halo.raycast = () => {};
+      mesh.add(halo); this.disposables.push(material);
+    }
   }
 
   /** Puts a baked mesh where its cell part belongs: a sliding leaf, the lowerable upper wall, a removable piece, or the floor. */
@@ -449,7 +484,7 @@ void main(){
   #ifdef FOREST
   vec2 p=world.xz+world.y*vec2(.4,.2);
   float pool=noise2d(p*.019)*.55+noise2d(p*.093)*.3+noise2d(p*.28)*.15;
-  if(lit && !lamp)surface*=mix(vec3(.71,.76,.83),vec3(1.35,1.24,1.06),smoothstep(.38,.64,pool));
+  if(lit && !lamp)surface*=mix(vec3(.8,.84,.9),vec3(1.2,1.15,1.05),smoothstep(.38,.64,pool));
   if(lit && !lamp) surface=pow(surface,vec3(.86));
   #endif
   #ifdef CRYPT

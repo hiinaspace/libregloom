@@ -707,6 +707,9 @@ function me(v: PlayView) {
   const mine = controlled(v);
   const active = v.current?.kind === 'hero' ? mine.find(x => x.id === (v.current as { id: string }).id) : undefined;
   if (active && v.phase === 'turns') return active;
+  // Asked about a defensive item: show the character it is about, not whoever was open.
+  const asked = v.pendingDefence && mine.find(x => x.id === v.pendingDefence!.target);
+  if (asked) return asked;
   return mine.find(x => x.id === ui.focus) ?? mine.find(x => !x.exhausted && !x.ready) ?? mine[0];
 }
 const figureById = (v: PlayView, id?: string) => v.figures.find(f => f.id === id);

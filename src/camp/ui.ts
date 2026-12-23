@@ -352,7 +352,7 @@ export function createCamp(io: CampIO, mountAt: HTMLElement = document.body) {
           retired.length ? h('section', { class: 'retired-row', 'aria-label': 'Retired' }, h('b', {}, 'Retired'), ...retired.map(m => card(m, true))) : null,
           v.limits.length ? h('details', { class: 'limits' }, h('summary', {}, 'What this import cannot give the camp'), h('ul', {}, ...v.limits.map(l => h('li', {}, l)))) : null),
         h('div', { class: 'camp-side' }, scenarioPanel(v),
-          v.factions.length ? h('section', { class: 'panel', 'aria-label': 'Faction reputation' },
+          v.factions.length ? h('section', { class: 'panel factions', 'aria-label': 'Faction reputation' },
             h('h3', {}, 'Faction reputation'), ...v.factions.map(f => h('div', { class: 'row' }, f.name, h('b', {}, `${f.value} / ${f.max}`)))) : null,
           v.treasureHistory.length ? h('details', { class: 'panel' }, h('summary', {}, 'Collected treasure'),
             ...v.treasureHistory.map(line => h('p', {}, line))) : null,

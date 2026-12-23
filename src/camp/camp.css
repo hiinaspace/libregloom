@@ -260,3 +260,5 @@ body:has(.camp) .bench-bar { top: auto; bottom: 10px; right: 10px; z-index: 60; 
 .seat-tools { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .gm-col .check, .files-dialog label.check { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; text-transform: none; font-family: var(--font-body); color: var(--ink-primary); }
 .gm-col .check input, .files-dialog label.check input { width: auto; margin: 0; flex: none; }
+
+.factions { padding: 12px 14px; display: grid; gap: 4px; flex: none; } .factions h3 { margin: 0 0 4px; } .factions .row { display: flex; justify-content: space-between; color: var(--ink-secondary); } .factions .row b { color: var(--ink-primary); font-variant-numeric: tabular-nums; }

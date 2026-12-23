@@ -34,6 +34,9 @@ const inspectMark = new T.MeshBasicMaterial({ color: '#7fd4ff', side: T.DoubleSi
 const lineMaterial = (color: string) => new T.MeshBasicMaterial({ color, transparent: true, opacity: .85, depthWrite: false });
 const hintMaterial = new T.MeshBasicMaterial({ color: '#4ec98f', transparent: true, opacity: .28, depthWrite: false });
 const hintGeometry = new T.CircleGeometry(.8, 6);
+/** The rim of a hex in reach: the fill alone is lost on a brown or mossy floor. */
+const rimMaterial = new T.MeshBasicMaterial({ color: '#7df0c4', transparent: true, opacity: .85, depthWrite: false });
+const rimGeometry = new T.RingGeometry(.76, .83, 6);
 const emphasisGeometry = new T.RingGeometry(.62, .86, 6);
 const emphasisMaterial = new T.MeshBasicMaterial({ color: '#fff2b8', transparent: true, opacity: .95, depthWrite: false, side: T.DoubleSide });
 // The engine's monster plan: its route, where it may end, and whom it may attack.
@@ -262,7 +265,7 @@ export class PlayScene {
     new ResizeObserver(() => {
       if (!stage.clientHeight) return;
       camera.aspect = stage.clientWidth / stage.clientHeight;
-      camera.updateProjectionMatrix();
+      this.clearOfPanels();
       renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     }).observe(stage);
     this.listen();
@@ -317,17 +320,21 @@ export class PlayScene {
         // Look at the rooms already open, not at the whole board with its rooms still in the dark.
         const focus = new T.Box3();
         const open = view.board.rooms.filter(r => r.revealed).flatMap(r => r.tiles);
-        for (const h of open) { const { x, z } = hexToWorld(h); focus.expandByPoint(new T.Vector3(x, 0, z)); }
+        // Coming back to a table with several rooms open: look at the ones with figures in them.
+        const held = new Set(view.figures.map(f => hexKey(f.hex)));
+        const busy = view.board.rooms.filter(r => r.revealed && r.tiles.some(t => held.has(hexKey(t)))).flatMap(r => r.tiles);
+        const focused = busy.length ? busy : open;
+        for (const h of focused) { const { x, z } = hexToWorld(h); focus.expandByPoint(new T.Vector3(x, 0, z)); }
         // Doors too: they sit on the edge of the next room, and the table clicks them. Only those on an open room: a door
         // deeper in the board would pull the frame toward rooms nobody can see yet and leave the open one low on the screen.
-        const floor = new Set(open.map(hexKey));
+        const floor = new Set(focused.map(hexKey));
         const near = (h: Hex) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].some(([q, r]) => floor.has(hexKey({ q: h.q + q, r: h.r + r })));
         for (const p of view.board.props) if (p.kind === 'door' && near(p.hex)) { const { x, z } = hexToWorld(p.hex); focus.expandByPoint(new T.Vector3(x, 0, z)); }
         focus.expandByScalar(3);
         frameBoard(art ? art.proxies : this.board, this.camera, this.orbit.target, this.moon, focus);
         // The decision bar covers the bottom of the screen: put the room a little higher with the art (move the view toward the camera).
         if (art) { const dz = Math.max(.7, focus.getSize(new T.Vector3()).z * .08); this.orbit.target.z += dz; this.camera.position.z += dz; }
-        this.orbit.update(); this.framed = true; }
+        this.orbit.update(); this.fitTo(focused); this.framed = true; }
     }
     loads.push(...this.placeFigures(view.figures, marks.target ?? marks.actor, reveal ? this.revealMs * .7 : 0));
     this.mark(this.actor, view.figures.find(f => f.id === marks.actor && f.id !== marks.active));
@@ -342,7 +349,9 @@ export class PlayScene {
       const { x, z } = hexToWorld(hex);
       m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6;
       m.position.set(x, FLOOR_TOP + .004 + this.lift, z);
-      this.hints.add(m);
+      const rim = new T.Mesh(rimGeometry, rimMaterial);
+      rim.rotation.copy(m.rotation); rim.position.copy(m.position); rim.position.y += .002;
+      this.hints.add(m, rim);
     }
     this.drawPlan(view, marks.plan);
     await Promise.all(loads);
@@ -601,13 +610,46 @@ export class PlayScene {
     this.easeCameraTo([...fresh].map(k => { const [q, r] = k.split(',').map(Number); return { q, r }; }), ms * .25, ms);
   }
 
+  /** The part of the stage no panel covers, in pixels: the hand on the left, the elements on the right, the tabs above, the decision bar below. */
+  private clearArea() {
+    const w = this.stage.clientWidth, h = this.stage.clientHeight;
+    const wide = w >= 1100;
+    return { w, h, left: wide ? 504 : 0, right: w - (wide ? 76 : 0), top: w <= 1700 ? 142 : 120, bottom: h - Math.min(150, h * .2) };
+  }
+  /** Moves the picture so that what the camera looks at is in the middle of the clear part, not of the whole window. */
+  private clearOfPanels() {
+    const c = this.clearArea();
+    const dx = Math.round((c.left + c.right - c.w) / 2);
+    if (dx) this.camera.setViewOffset(c.w, c.h, -dx, 0, c.w, c.h); else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+  /** Whether a projected point is in the clear part. */
+  private isClear(v: T.Vector3) {
+    const c = this.clearArea();
+    const x = (v.x + 1) / 2 * c.w, y = (1 - v.y) / 2 * c.h;
+    return x > c.left && x < c.right && y > c.top && y < c.bottom;
+  }
+  /** Comes as close as keeps every hex in the clear part. */
+  private fitTo(hexes: Hex[]) {
+    if (!this.stage.clientHeight || !hexes.length) return;
+    this.camera.aspect = this.stage.clientWidth / this.stage.clientHeight; this.clearOfPanels();
+    const world = hexes.flatMap(h => { const { x, z } = hexToWorld(h); return [-1, 1].flatMap(s => [new T.Vector3(x + s, 0, z), new T.Vector3(x, 0, z + s)]); });
+    const offset = this.camera.position.clone().sub(this.orbit.target);
+    for (let scale = .7; scale < 2; scale *= 1.05) {
+      this.camera.position.copy(this.orbit.target).addScaledVector(offset, scale);
+      this.camera.updateMatrixWorld(true);
+      if (world.every(p => this.isClear(p.clone().project(this.camera)))) break;
+    }
+    this.orbit.update();
+  }
+
   /** Eases the camera (pan, then back off if needed) until every hex in the list is comfortably on screen. Does nothing when they already are. */
   easeCameraTo(hexes: Hex[], delay = 0, duration = 800) {
     if (!hexes.length || !this.stage.clientHeight || calm()) return;
     const world = hexes.map(h => { const { x, z } = hexToWorld(h); return new T.Vector3(x, 0, z); });
     const probe = this.camera.clone();
     probe.aspect = this.stage.clientWidth / this.stage.clientHeight; probe.updateProjectionMatrix(); probe.updateMatrixWorld(true);
-    const inside = (cam: T.PerspectiveCamera) => world.every(p => { const v = p.clone().project(cam); return Math.abs(v.x) < .8 && v.y > -.55 && v.y < .72; });
+    const inside = (cam: T.PerspectiveCamera) => world.every(p => { const v = p.clone().project(cam); return this.isClear(v); });
     if (inside(probe)) return;
     const target0 = this.orbit.target.clone(), pos0 = this.camera.position.clone();
     const box = new T.Box3().setFromPoints(world);
