@@ -123,7 +123,9 @@ function options(t: Table, s: PlayState, hero: string, far: (h: Hex) => number):
   if (!c) return [step({ kind: 'done' })];
   if (c.kind === 'move') {
     const by = (score: (d: number) => number) => [...c.hexes].filter(x => !x.notes.some(n => /trap|damage/i.test(n))).sort((a, b) => score(far(a.hex)) - score(far(b.hex)));
-    const picks = [...by(d => d).slice(0, 4), ...by(d => Math.abs(d - 2)).slice(0, 1), ...by(d => Math.abs(d - 3)).slice(0, 2), ...by(d => -d).slice(0, 1)];
+    // A trap can be the only way on: both doors of GH2E scenario 2 have traps on every hex before them, and a person walks over one.
+    const through = [...c.hexes].filter(x => x.notes.length).sort((a, b) => far(a.hex) - far(b.hex)).slice(0, 2);
+    const picks = [...through, ...by(d => d).slice(0, 4), ...by(d => Math.abs(d - 2)).slice(0, 1), ...by(d => Math.abs(d - 3)).slice(0, 2), ...by(d => -d).slice(0, 1)];
     return [...[...new Map(picks.map(p => [key(p.hex), p])).values()].map(p => step({ kind: 'move', hex: p.hex, ...(c.mode === 'teleport' ? {} : { route: p.path }) })), skip];
   }
   if (c.kind === 'attack') {
