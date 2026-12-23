@@ -47,24 +47,32 @@ export function roundsLeft(hand: number, discard: number): number {
   return rounds;
 }
 
+/** What the player cares about. BOT_WEIGHTS (JSON) overrides any of these, to compare styles of play. */
+const W = {
+  room: 80, crowd: 1.2, round: 4, near: 1.2,
+  /** Per hit point, on top of `low` for each of the last four. */ hp: 3, low: 5,
+  /** Per monster alive, per hit point it has left, and extra for one that summons. */ foe: 12, foeHp: 3, summoner: 0,
+  ...JSON.parse(process.env.BOT_WEIGHTS ?? '{}') as object,
+};
+
 function value(s: PlayState, far: (h: Hex) => number): number {
   if (s.result) return s.result === 'won' ? 1e5 : -1e5;
-  let v = s.revealed.length * 80;
+  let v = s.revealed.length * W.room;
   for (const h of s.heroes) {
     const f = s.figures.find(x => x.id === h.id);
     if (h.exhausted || !f?.alive) { v -= 90; continue; }
     // Cards are time: a card lost early costs more rounds than one lost late, and so does a round in which nothing happens.
-    v += 30 * Math.min(1, f.hp / f.maxHp) + Math.min(f.hp, 4) * 5 + 4 * roundsLeft(h.hand.length, h.discard.length) - 1.2 * Math.max(0, far(f.hex) - 1);
+    v += W.hp * f.hp + W.low * Math.min(f.hp, 4) + W.round * roundsLeft(h.hand.length, h.discard.length) - W.near * Math.max(0, far(f.hex) - 1);
     v -= f.conditions.filter(c => ['wound', 'poison', 'stun', 'disarm', 'immobilize', 'muddle', 'brittle', 'bane'].includes(c)).length * 3;
   }
   // Hidden monsters count too, or opening a door would always look like a loss.
   let awake = 0;
   for (const f of s.figures) if (f.alive && f.kind === 'monster') {
-    v -= 12 + 3 * f.hp - 1.5 * f.conditions.filter(c => ['wound', 'poison', 'stun', 'disarm', 'immobilize', 'muddle'].includes(c)).length;
+    v -= W.foe + W.foeHp * f.hp + (f.classId === 'dark-ritual-cultist' ? W.summoner : 0) - 1.5 * f.conditions.filter(c => ['wound', 'poison', 'stun', 'disarm', 'immobilize', 'muddle'].includes(c)).length;
     if (s.revealed.includes(f.room)) awake++;
   }
   // A new room is worth opening once the last one is nearly clear, not on top of a fight.
-  return v - 1.2 * awake * awake;
+  return v - W.crowd * awake * awake;
 }
 
 /** Runs everything that is not a character's own card or turn: monsters, their ties, and defensive items. */
