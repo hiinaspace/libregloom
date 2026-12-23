@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { openJournal } from './lib/lines';
-import { smartplay } from './lib/smartplay';
+import { searchplay, smartplay } from './lib/smartplay';
 
 const [id, workers = '6', seconds = '600', salt] = process.argv.slice(2);
 const lines = process.env.TWO_PLAYERS_LINES ?? join(homedir(), '.cache/libregloom/lines');
@@ -20,7 +20,10 @@ if (salt === undefined) {
   const until = Date.now() + Number(seconds) * 1000;
   let r = Number(salt) * 7919 + 1; const random = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
   for (let game = 0; Date.now() < until; game++) {
-    const o = smartplay(table, table.history, { random, tries: Number(process.env.TRIES ?? 14), width: Number(process.env.WIDTH ?? 6), until });
+    // KEEP=16 carries that many games forward together: slower, and a much stronger player than one game at a time.
+    const opts = { random, tries: Number(process.env.TRIES ?? 14), width: Number(process.env.WIDTH ?? 6), until };
+    const o = process.env.KEEP ? searchplay(table, table.history, { ...opts, keep: Number(process.env.KEEP), onRound: (round, b, kept) => console.log(`worker ${salt} search ${game} round ${round}: ${kept} kept, best has ${b.figures.filter(f => f.alive && f.kind === 'monster').reduce((a, f) => a + f.hp, 0)} monster hp left, cards ${b.heroes.map(h => (h.exhausted ? 'out' : h.hand.length + h.discard.length)).join('/')}`) })
+      : smartplay(table, table.history, opts);
     const s = o.history.at(-1)!; const left = s.figures.filter(f => f.alive && f.kind === 'monster').length;
     console.log(`worker ${salt} game ${game}: ${o.result ?? o.stuck}, round ${s.round}, ${left} monsters left, ${o.manual.length} by hand`);
     if (o.result === 'lost' && !o.manual.length) {

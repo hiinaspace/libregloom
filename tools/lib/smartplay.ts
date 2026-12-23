@@ -232,3 +232,48 @@ export function smartplay(t: Table, start: PlayState[], opts: { tries?: number; 
   } catch (error) { const e = error as Error & { line?: Line; next?: Action }; return { ...l, result: now(l).result, stuck: e.message, manual, ...(e.line ? { refused: { line: e.line, next: e.next! } } : {}) }; }
   return { ...l, result: now(l).result, stuck: null, manual };
 }
+
+/** One way to play the next round: rests and card pairs at random, then every turn played out. */
+function tryRound(t: Table, l: Line, random: () => number, width: number, manual: string[]): Line {
+  const pick = <V,>(list: V[]) => list[Math.floor(random() * list.length)];
+  let n = l;
+  for (const h0 of now(l).heroes) {
+    if (h0.exhausted) continue;
+    let h = h0;
+    if (h.discard.length >= 2 && h.hand.length + h.discard.length >= 3 && (h.hand.length < 2 || (h.hand.length <= 3 && random() < .3)) && random() < .6) { n = push(t, n, { type: 'short-rest', hero: h.id }, h.id); h = now(n).heroes.find(x => x.id === h0.id)!; }
+    const a = pick(h.hand), b = pick(h.hand.filter(x => x !== a));
+    n = push(t, n, { type: 'plan', plan: h.hand.length < 2 ? { rest: true } : { cards: [a, b], lead: a }, hero: h.id }, h.id);
+    if (now(n).phase !== 'select') break;
+  }
+  return playRound(t, n, width, manual);
+}
+
+/**
+ * Carries the `keep` most promising games forward together instead of settling for the best round each time, so a strong
+ * opening that runs out of cards later can lose to a slower one. At most `each` of them may share a parent.
+ */
+export function searchplay(t: Table, start: PlayState[], opts: { keep?: number; tries?: number; each?: number; width?: number; random?: () => number; until?: number; maxRounds?: number; onRound?: (round: number, best: PlayState, kept: number) => void } = {}): Outcome {
+  const random = opts.random ?? Math.random; const keep = opts.keep ?? 16;
+  type Game = { l: Line; v: number; manual: string[] };
+  let games: Game[] = [{ l: { history: start, played: [] }, v: 0, manual: [] }]; let last = games[0]; let stuck = '';
+  const end = (g: Game, why: string | null): Outcome => ({ ...g.l, result: now(g.l).result, stuck: why, manual: g.manual });
+  for (let round = 0; round < (opts.maxRounds ?? 40) && games.length; round++) {
+    const next: Game[] = [];
+    for (const g of games) {
+      const children: Game[] = [];
+      for (let i = 0; i < (games.length === 1 ? keep : opts.tries ?? 10); i++) {
+        if (opts.until && Date.now() > opts.until) return end(last, 'out of time');
+        const manual = [...g.manual]; let l: Line;
+        try { l = tryRound(t, g.l, random, opts.width ?? 4, manual); } catch (error) { stuck = (error as Error).message; continue; }
+        const s = now(l); const c = { l, v: value(s, s.result ? () => 0 : field(t, s)), manual };
+        if (s.result === 'won') return end(c, null);
+        last = c;
+        if (!s.result) children.push(c);
+      }
+      next.push(...children.sort((a, b) => b.v - a.v).slice(0, games.length === 1 ? keep : opts.each ?? 3));
+    }
+    games = next.sort((a, b) => b.v - a.v).slice(0, keep);
+    if (games.length) { last = games[0]; opts.onRound?.(now(last.l).round, now(last.l), games.length); }
+  }
+  return end(last, now(last.l).result ? null : stuck || 'no round could be played');
+}
