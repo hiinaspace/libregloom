@@ -1552,6 +1552,7 @@ function heroTurnDecision(v: PlayView): Decision {
   if (!can) return { prompt: `${x.name} is taking their turn.`, buttons: [] };
   if (x.plan && 'rest' in x.plan) {
     if (x.rested) return { prompt: `${x.name}'s long rest is done.`, buttons: [{ label: 'End turn', primary: true, run: () => submit({ type: 'end-turn' }) }] };
+    if (!x.discard.length) return { prompt: 'Long rest: your discard pile is empty, so no card is lost. Heal 2 and recover your spent items.', buttons: [{ label: 'Rest', primary: true, run: () => submit({ type: 'long-rest' }) }] };
     // The card to lose is picked in the discard pile under the hand (a click), or here; the two stay in step.
     const chosen = x.discard.some(c => c.id === ui.restLose[x.id]) ? ui.restLose[x.id] : x.discard[0]?.id;
     const choose = h('select', { aria: { label: 'Card to lose' }, onchange: () => { ui.restLose[x.id] = Number(choose.value); showTray(v); } } as Partial<HTMLSelectElement>,

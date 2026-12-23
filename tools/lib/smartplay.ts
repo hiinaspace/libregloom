@@ -131,7 +131,7 @@ function turn(t: Table, l: Line, hero: string, width: number): Line {
   const s0 = now(l);
   const h = s0.heroes.find(x => x.id === hero)!;
   if (h.plan && 'rest' in h.plan) {
-    if (!h.rested) l = push(t, l, { type: 'long-rest', lose: h.discard[0] }, hero);
+    if (!h.rested) l = push(t, l, h.discard.length ? { type: 'long-rest', lose: h.discard[0] } : { type: 'long-rest' }, hero);
     return now(l).phase === 'turns' && !now(l).result && now(l).order[now(l).turn]?.kind === 'hero' && (now(l).order[now(l).turn] as { id: string }).id === hero ? push(t, l, { type: 'end-turn' }, hero) : l;
   }
   const far = field(t, s0);

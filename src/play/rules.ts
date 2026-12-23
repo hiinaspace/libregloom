@@ -216,7 +216,7 @@ export type Action =
   | { type: 'door'; prop: string; reason?: string }
   | { type: 'loot'; figure: string; prop: string; reason?: string }
   | { type: 'trap'; figure: string; prop: string; reason?: string }
-  | { type: 'long-rest'; lose: number }
+  | { type: 'long-rest'; /** Left out only when the discard pile is empty. */ lose?: number }
   | { type: 'end-turn'; zones?: Record<string, Zone> }
   | { type: 'result'; result: 'won' | 'lost' | null; reason?: string }
   | { type: 'note'; text: string }
@@ -2809,15 +2809,17 @@ export function createRules(content: Content) {
       }
       case 'long-rest': {
         need(turnHero && (turnHero.seat === seat || seat === 0) && turnHero.plan && 'rest' in turnHero.plan && !turnHero.rested, 'Long rest on your own turn.');
-        need(turnHero!.discard.includes(action.lose), 'Lose a card from your discard pile.');
         const h = turnHero!;
+        // A pile emptied since the rest was declared (two discards lost to negate damage) leaves nothing to lose; the rest still ends.
+        const lose = action.lose;
+        need(lose === undefined ? !h.discard.length : h.discard.includes(lose), 'Lose a card from your discard pile.');
         const f = fig(s, h.id)!;
-        h.discard = h.discard.filter(c => c !== action.lose);
-        h.lost.push(action.lose);
+        h.discard = h.discard.filter(c => c !== lose);
+        if (lose !== undefined) h.lost.push(lose);
         h.hand.push(...h.discard);
         h.discard = [];
         h.rested = true;
-        s.event = `${h.member.name} long rests and loses ${content.cards.get(action.lose)?.name}.${heal(s, f, 2)}`;
+        s.event = `${h.member.name} long rests${lose === undefined ? ' with no discarded card to lose' : ` and loses ${content.cards.get(lose)?.name}`}.${heal(s, f, 2)}`;
         const refreshed = (h.items ?? []).filter(i => i.state === 'spent');
         for (const i of refreshed) { i.state = 'ready'; i.used = 0; }
         if (refreshed.length) s.event += ` Refreshed ${refreshed.map(i => i.name).join(', ')}.`;

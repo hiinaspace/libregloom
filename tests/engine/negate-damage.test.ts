@@ -65,3 +65,15 @@ test('no question without the cards to pay, without damage, or on a table saved 
   const old = asked(); delete old.t.state().negate;
   assert.equal(old.t.act(hit).pendingDefence, undefined); assert.equal(old.t.fig('rope').hp, old.hp - 4);
 });
+
+test('a long rest still ends when its discards were lost to negate damage', () => {
+  const { t, discard, hero } = asked();
+  const s = t.state(); s.phase = 'turns'; s.turn = 0; delete s.heroTurn;
+  s.order = [{ kind: 'hero', id: 'rope', initiative: 99, second: 99 }];
+  Object.assign(hero(), { plan: { rest: true }, rested: false, hand: [], discard: [...discard] });
+  assert.throws(() => t.act({ type: 'long-rest' }), /Lose a card from your discard pile/, 'with discards one must be lost');
+  t.act(hit); t.act({ type: 'defend', lose: discard });
+  t.act({ type: 'long-rest' });
+  assert.equal(hero().rested, true);
+  t.act({ type: 'end-turn' });
+});
