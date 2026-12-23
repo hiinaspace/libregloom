@@ -40,18 +40,31 @@ function field(t: Table, s: PlayState): (h: Hex) => number {
   return h => d.get(key(h)) ?? 30;
 }
 
+/** Rounds a character can still act with these cards, resting whenever the hand runs out and losing one card each time. */
+export function roundsLeft(hand: number, discard: number): number {
+  let rounds = Math.floor(hand / 2);
+  for (let cards = hand + discard - 1; cards >= 2; cards--) rounds += Math.floor(cards / 2);
+  return rounds;
+}
+
 function value(s: PlayState, far: (h: Hex) => number): number {
   if (s.result) return s.result === 'won' ? 1e5 : -1e5;
-  let v = s.revealed.length * 15 - s.round * 2;
+  let v = s.revealed.length * 30;
   for (const h of s.heroes) {
     const f = s.figures.find(x => x.id === h.id);
     if (h.exhausted || !f?.alive) { v -= 90; continue; }
-    v += 30 * Math.min(1, f.hp / f.maxHp) + Math.min(f.hp, 4) * 5 + 7 * (h.hand.length + h.discard.length) - 1.2 * Math.max(0, far(f.hex) - 1);
+    // Cards are time: a card lost early costs more rounds than one lost late, and so does a round in which nothing happens.
+    v += 30 * Math.min(1, f.hp / f.maxHp) + Math.min(f.hp, 4) * 5 + 4 * roundsLeft(h.hand.length, h.discard.length) - 1.2 * Math.max(0, far(f.hex) - 1);
     v -= f.conditions.filter(c => ['wound', 'poison', 'stun', 'disarm', 'immobilize', 'muddle', 'brittle', 'bane'].includes(c)).length * 3;
   }
   // Hidden monsters count too, or opening a door would always look like a loss.
-  for (const f of s.figures) if (f.alive && f.kind === 'monster') v -= 12 + 3 * f.hp - 1.5 * f.conditions.filter(c => ['wound', 'poison', 'stun', 'disarm', 'immobilize', 'muddle'].includes(c)).length;
-  return v;
+  let awake = 0;
+  for (const f of s.figures) if (f.alive && f.kind === 'monster') {
+    v -= 12 + 3 * f.hp - 1.5 * f.conditions.filter(c => ['wound', 'poison', 'stun', 'disarm', 'immobilize', 'muddle'].includes(c)).length;
+    if (s.revealed.includes(f.room)) awake++;
+  }
+  // A new room is worth opening once the last one is nearly clear, not on top of a fight.
+  return v - 1.2 * awake * awake;
 }
 
 /** Runs everything that is not a character's own card or turn: monsters, their ties, and defensive items. */
