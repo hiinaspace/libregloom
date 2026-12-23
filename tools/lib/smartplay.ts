@@ -135,7 +135,11 @@ function options(t: Table, s: PlayState, hero: string, far: (h: Hex) => number):
   if (c.kind === 'force') return [...c.hexes.slice(0, 3).map(x => step({ kind: 'force', hex: x.hex })), skip];
   if (c.kind === 'summon') return c.hexes.length ? [...c.hexes.slice(0, 2).map(hex => step({ kind: 'summon', hex })), skip] : [skip];
   if (c.kind === 'hexes') return c.hexes.length ? [step({ kind: 'hexes', hexes: c.hexes.slice(0, typeof c.count === 'number' ? c.count : 1) }), skip] : [skip];
-  if (c.kind === 'manual') return [step({ kind: 'done' })];
+  if (c.kind === 'manual') {
+    // The table leaves this line to the player, who moves the cards back in the piles panel, one at a time.
+    if (/^Recover all cards in your lost pile/i.test(c.text) && h.lost.length) return [{ type: 'zone', hero, card: h.lost[0], to: 'hand', reason: 'moved by hand' }];
+    return [step({ kind: 'done' })];
+  }
   void me;
   return [step({ kind: 'done' })];
 }
@@ -159,7 +163,7 @@ function turn(t: Table, l: Line, hero: string, width: number): Line {
       const s = now(n); const e = { l: n, v: value(s, s.revealed.length === s0.revealed.length ? far : () => 3) };
       const over = s.result || s.phase !== 'turns' || (s.order[s.turn] as { id?: string })?.id !== hero || a.type === 'end-turn';
       if (over) { ends.push(e); continue; }
-      const id = JSON.stringify([s.figures.map(f => [f.id, f.hex, f.hp, f.conditions]), s.heroTurn, s.heroes.map(x => x.used)]);
+      const id = JSON.stringify([s.figures.map(f => [f.id, f.hex, f.hp, f.conditions]), s.heroTurn, s.heroes.map(x => [x.used, x.lost.length])]);
       if (!seen.has(id)) { seen.add(id); grown.push(e); }
     }
     beam = grown.sort((a, b) => b.v - a.v).slice(0, width);
