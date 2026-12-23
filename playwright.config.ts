@@ -55,7 +55,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'functional', grepInvert: drawAll ? undefined : /@visual/, use: { baseURL: url, launchOptions: launchOptions(drawAll) } },
-    ...(drawAll ? [] : [{ name: 'visual', grep: /@visual/, use: { baseURL: `http://127.0.0.1:${drawPort}`, launchOptions: launchOptions(true) } }]),
+    // Software drawing is slow: the slowest cluster node takes about twice as long as the others, and two drawn tests share it. These limits only bound a hang.
+    ...(drawAll ? [] : [{ name: 'visual', grep: /@visual/, timeout: 90_000, expect: { timeout: 15_000 }, use: { baseURL: `http://127.0.0.1:${drawPort}`, launchOptions: launchOptions(true) } }]),
   ],
   webServer: [server(Number(port), drawAll), ...(drawAll ? [] : [server(drawPort, true)])],
 });
