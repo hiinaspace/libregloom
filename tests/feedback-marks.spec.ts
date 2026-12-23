@@ -84,9 +84,10 @@ test('a guest\'s mark reaches the host with its screenshot and is acknowledged',
   await guest.keyboard.press('Control+Enter');
   await expect(page.locator('.fb-toast')).toContainText('marked something');
   await expect(page.locator('.fb-toast')).toContainText('the door is odd');
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('libregloom-feedback:v1') ?? 'null').marks as { from?: { seat: number }; note: string; image?: unknown; revision: number }[]);
-  const got = kept.find(m => m.note.includes('door is odd'))!;
-  expect(got.from?.seat).toBe(1);
+  // Host and guest are two pages of one browser here, so they share this storage: wait for the host's copy (it says who sent it).
+  const mark = () => page.evaluate(() => (JSON.parse(localStorage.getItem('libregloom-feedback:v1') ?? 'null').marks as { from?: { seat: number }; note: string; image?: unknown; revision: number }[]).find(m => m.note.includes('door is odd')));
+  await expect.poll(async () => (await mark())?.from?.seat).toBe(1);
+  const got = (await mark())!;
   expect(got.revision).toBe((await viewOf(guest))!.revision);
   await expect.poll(() => guest.evaluate(() => JSON.parse(localStorage.getItem('libregloom-feedback:v1') ?? 'null').marks.some((m: { sent?: boolean }) => m.sent))).toBe(true);
   await shot(page, 'host-got-mark');

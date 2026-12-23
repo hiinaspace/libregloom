@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { newWindow } from './windows';
 
 // The camp over the bundled demo party and the bundled Salt Vault: no private import needed. Host and guests are tabs
 // of one browser profile (local links run over BroadcastChannel, as in the Salt Vault specs).
@@ -27,7 +28,7 @@ async function join(context: BrowserContext, host: Page, seat: number, name: str
   // The one room link; players are numbered as they arrive, so `seat` is the order the joins are awaited in.
   const url = await host.evaluate(() => (window as unknown as CampWindow).campHost.room());
   void seat;
-  const page = await context.newPage();
+  const page = await newWindow(context);
   await page.goto(url);
   await expect(page.locator('.name-card')).toBeVisible();
   if (screenshot) await shot(page, screenshot);

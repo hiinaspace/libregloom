@@ -5,6 +5,7 @@
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test';
 import type { PlayView } from '../src/play/rules';
 import { joinRoom, pickTwo, roomLink } from './play-helpers';
+import { newWindow } from './windows';
 
 const viewOf = (page: Page) => page.evaluate(() => (window as unknown as { playView(): PlayView | null }).playView());
 const ready = (page: Page) => expect(page.locator('#stage')).toHaveAttribute('data-ready', 'ready', { timeout: 30_000 });
@@ -34,8 +35,8 @@ test('three seats play the Salt Vault, a seat reconnects and the host undoes an 
   const invite = await hostVault(page);
   await expect(page.locator('#zoo-title')).toHaveText('The Salt Vault');
   const roomUrl = await invite();
-  let guest = await context.newPage();
-  const third = await context.newPage();
+  let guest = await newWindow(context);
+  const third = await newWindow(context);
   // Players are numbered as they arrive, and the table gives each the character of that number.
   const guestUrl = await joinRoom(guest, roomUrl, 'Guest');
   await joinRoom(third, roomUrl, 'Third');
@@ -48,7 +49,7 @@ test('three seats play the Salt Vault, a seat reconnects and the host undoes an 
   // Seat 2 drops and comes back to the same table, its choice kept.
   const before = JSON.stringify(await viewOf(guest));
   await guest.close();
-  guest = await context.newPage();
+  guest = await newWindow(context);
   await guest.goto(guestUrl);
   await ready(guest);
   expect(JSON.stringify(await viewOf(guest))).toBe(before);
@@ -87,9 +88,9 @@ test('three seats play the Salt Vault, a seat reconnects and the host undoes an 
 
 test('reopening a player\'s link while the former tab lingers gives it one stable owner', async ({ page, context }) => {
   const invite = await hostVault(page);
-  const former = await context.newPage();
+  const former = await newWindow(context);
   const url = await joinRoom(former, await invite(), 'Guest');
-  const replacement = await context.newPage();
+  const replacement = await newWindow(context);
   await replacement.goto(url);
   await ready(replacement);
   await expect(former.locator('#flow-end')).toContainText('opened in another tab');
@@ -161,7 +162,7 @@ test('online invitations reconnect isolated browser profiles through Trystero', 
     await expect.poll(async () => (await viewOf(hostPage))!.heroes.filter(h => h.ready).length, { timeout: 20_000 }).toBe(2);
     await guestPage.close();
     // A guest opened from the host's browser must have its own identity too.
-    guestPage = await host.newPage();
+    guestPage = await newWindow(host);
     await guestPage.goto(guestInvite);
     await ready(guestPage);
     await expect.poll(async () => (await viewOf(guestPage))!.heroes.find(h => h.seat === 1)!.ready, { timeout: 20_000 }).toBe(true);

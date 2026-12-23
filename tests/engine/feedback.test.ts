@@ -121,3 +121,21 @@ test('two tabs of one browser keep the marks the other wrote', () => {
   a.add(mark(3));
   assert.deepEqual(new MarkStore(storage, 'c').list().map(m => m.id).sort(), [mark(1).id, mark(2).id, mark(3).id].sort());
 });
+
+test('two tabs that write from a stale read do not lose who sent a mark, or that it was acknowledged', () => {
+  // Each tab sees the other's write late, as real tabs in separate processes do.
+  let shared: string | null = null; const views: Record<string, string | null> = { host: null, guest: null };
+  const tab = (name: string) => ({ getItem: () => views[name], setItem: (_: string, v: string) => { views[name] = shared = v; }, removeItem: () => { views[name] = shared = null; } });
+  const host = new MarkStore(tab('host'), 's'), guest = new MarkStore(tab('guest'), 's');
+  const deliver = (name: string, store: MarkStore) => { views[name] = shared; store.reconcile(); };
+  guest.add(mark(1)); views.host = shared;
+  host.add(mark(1, { from: { seat: 1, receivedAt: '2026-12-23T00:00:00.000Z' } }));
+  guest.update(mark(1).id, { sent: true }); // written before the host's copy arrived here: `from` is gone from storage
+  assert.equal(new MarkStore({ ...tab('host'), getItem: () => shared }, 's').list()[0].from, undefined);
+  let writes = 0;
+  for (let before = ''; before !== shared && writes < 5; writes++) { before = shared!; deliver('host', host); deliver('guest', guest); }
+  const [kept] = new MarkStore({ ...tab('host'), getItem: () => shared }, 's').list();
+  assert.equal(kept.from?.seat, 1);
+  assert.equal(kept.sent, true);
+  assert.ok(writes < 5, 'the tabs settle');
+});

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { newWindow } from './windows';
 
 const cache = process.env.LIBREGLOOM_DIGITAL_CACHE ?? join(homedir(), '.cache/libregloom/digital');
 test.skip(!existsSync(join(cache, 'perks.json')) || !existsSync(join(cache, 'campaign.json')), 'no importer-4 private Digital import on this machine');
@@ -121,7 +122,7 @@ test('a second seat sees and edits the shared campaign', async ({ page, context 
   await page.getByRole('button', { name: 'Share with seats on this computer' }).click();
   const seatLink = page.getByRole('link', { name: 'Open seat 2' });
   await expect(seatLink).toBeVisible();
-  const guest = await context.newPage();
+  const guest = await newWindow(context);
   await guest.goto((await seatLink.getAttribute('href'))!);
   await expect(guest.locator('#party-status')).toContainText('Seat 2', { timeout: 20_000 });
   await guest.locator('#members').getByRole('button', { name: /Spike/ }).click();

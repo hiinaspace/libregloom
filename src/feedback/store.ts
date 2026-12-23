@@ -4,7 +4,7 @@
 import type { TrailEvent } from './trail';
 
 export const MARK_SCHEMA = 1;
-const KEY = 'libregloom-feedback:v1';
+export const KEY = 'libregloom-feedback:v1';
 
 /** A screenshot kept with a mark (base64, no data: prefix). */
 export interface MarkImage { type: 'image/webp' | 'image/jpeg' | 'image/png'; w: number; h: number; data: string; layers?: 'page' | 'canvas' }
@@ -134,8 +134,26 @@ export class MarkStore {
     if (!other) return;
     // The same mark in both: the host's copy (it says who sent it) wins over the sender's own, whichever tab holds it.
     const byId = new Map(other.marks.map(m => [m.id, m]));
-    const merged = this.saved.marks.map(m => { const o = byId.get(m.id); byId.delete(m.id); return o && o.from && !m.from ? o : m; });
+    // Whichever copy knows the host acknowledged it, the merged one does too.
+    const merged = this.saved.marks.map(m => {
+      const o = byId.get(m.id); byId.delete(m.id);
+      const kept = o && o.from && !m.from ? o : m;
+      return o?.sent && !kept.sent || m.sent && !kept.sent ? { ...kept, sent: true } : kept;
+    });
     this.saved.marks = [...merged, ...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
+  }
+  /**
+   * Another tab wrote. Two tabs can both read before either's write arrives, so the later write may lack what this tab had added
+   * (who sent a mark, that it was acknowledged): put it back. Each of these is only ever added, so the tabs settle.
+   */
+  reconcile() {
+    const other = this.read();
+    if (!other) return;
+    const byId = new Map(other.marks.map(m => [m.id, m]));
+    const lost = this.saved.marks.some(m => { const o = byId.get(m.id); return Boolean(o && (m.from && !o.from || m.sent && !o.sent)); });
+    if (!lost) return;
+    this.sync();
+    this.write();
   }
   list(): readonly Mark[] { this.sync(); return this.saved.marks; }
   errors(): readonly ErrorRecord[] { return this.saved.errors; }

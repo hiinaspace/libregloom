@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openTable, ready, settled, shots, viewOf } from './play-helpers';
+import { newWindow } from './windows';
 
 // Plays imported scenarios at a three-seat table in three tabs. Needs a private import of an owned Gloomhaven Digital install; skips without one.
 const cache = process.env.LIBREGLOOM_DIGITAL_CACHE ?? join(homedir(), '.cache/libregloom/digital');
@@ -31,7 +32,7 @@ test('Hidden Tumor sets up for three seats and a reconnecting seat gets the same
   // Reconnect seat 2 and compare its table with what it saw before.
   const href = seats[1].page.url(); // the player's own link, once the host has welcomed them
   await seats[1].page.close();
-  const again = await context.newPage();
+  const again = await newWindow(context);
   await again.goto(href);
   await ready(again);
   const back = (await viewOf(again))!;
