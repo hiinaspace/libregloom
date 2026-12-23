@@ -213,6 +213,12 @@ export async function monsterTurn(s: Seat, attack: boolean) {
     const before = v.revision;
     await s.page.getByRole('button', { name: `Attack ${h.label}` }).click();
     await expect.poll(async () => (await viewOf(s.page))!.revision).toBeGreaterThan(before);
+    // A character with a ready defensive item is asked first; the host may answer for anyone.
+    if ((await viewOf(s.page))!.pendingDefence) {
+      const host = hostFor(s.page);
+      await host.getByRole('button', { name: 'Skip defensive item' }).click();
+      await expect.poll(async () => (await viewOf(s.page))!.pendingDefence ?? null).toBeNull();
+    }
     if ((await viewOf(s.page))!.result) return;
   }
   await s.page.getByRole('button', { name: `End ${c.name} turn` }).click();

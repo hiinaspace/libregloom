@@ -211,8 +211,13 @@ test.describe('Frosthaven', () => {
     const t = await table('fh', '1', ['boneshaper', 'drifter']);
     const summon = [...t.content.summons.values()].find(x => x.classId === 'boneshaper');
     test.skip(!summon, 'no boneshaper summon in the data');
+    // Summons are placed on their owner's turn: choose cards, then end turns until it comes.
+    for (const h of t.now().heroes) t.run(0, { type: 'plan', plan: { cards: [h.hand[0], h.hand[1]], lead: h.hand[0] }, hero: h.id, own: true });
+    const acting = () => { const e = t.now().order[t.now().turn]; return e?.kind === 'hero' ? e.id : null; };
+    const boneshaper = t.now().heroes.find(h => h.member.classId === 'boneshaper')!.id;
+    for (let guard = 0; acting() !== boneshaper && guard < 20; guard++) t.run(0, { type: 'end-turn' });
     const s = t.now();
-    const owner = s.figures.find(f => f.kind === 'hero')!;
+    const owner = s.figures.find(f => f.id === boneshaper)!;
     const room = t.content.scenario.rooms.find(r => r.revealed)!;
     const free = room.tiles.find(h => !s.figures.some(f => f.hex.q === h.q && f.hex.r === h.r))!;
     let next = t.run(0, { type: 'summon', owner: owner.id, summon: summon!.id, hex: free });

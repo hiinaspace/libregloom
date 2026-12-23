@@ -36,7 +36,8 @@ test('a new campaign starts empty with scenario 1 open; characters get level 1, 
   await shot(page, 'pitch');
   await newCampaign(page, []);
   await expect(page.locator('.camp .char-card:not(.new)')).toHaveCount(0);
-  await expect(page.getByRole('option')).toHaveCount(1);
+  // The host's "make available" picker lists the locked ones, so look in the scenario list itself.
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1);
   await expect(page.getByRole('option', { name: /Bandit Camp/ })).toBeVisible();
   await shot(page, 'camp-empty');
   // Only the six starting classes are offered.

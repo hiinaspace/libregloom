@@ -64,6 +64,23 @@ function standee(model: T.Object3D): Figure {
   return { object };
 }
 
+/** Flat art as a card that stands and turns: a sprite always faces the camera, so on a turntable it would never seem to move. */
+function standing(art: T.Object3D) {
+  const object = new T.Group();
+  object.add(art);
+  const flat: T.Sprite[] = [];
+  art.traverse(o => { if (o instanceof T.Sprite) flat.push(o); });
+  for (const s of flat) {
+    const card = new T.Mesh(new T.PlaneGeometry(1, 1).translate(.5 - s.center.x, .5 - s.center.y, 0),
+      new T.MeshBasicMaterial({ map: s.material.map, alphaTest: s.material.alphaTest, side: T.DoubleSide, toneMapped: false }));
+    card.name = s.name; card.position.copy(s.position); card.scale.copy(s.scale);
+    s.parent!.add(card); s.removeFromParent();
+  }
+  return object;
+}
+
+/** The classes of the bundled demo (src/camp/bundled.ts). */
+const DEMO = /^(lantern|grave|tide|ember|rope)$/;
 const built = new Map<string, Promise<Figure>>();
 async function makeFigure(classId: string): Promise<Figure> {
   const name = modelFor(classId, 'hero');
@@ -71,15 +88,16 @@ async function makeFigure(classId: string): Promise<Figure> {
     const model = (await settledPack())?.models.get(name);
     if (model) return standee(model);
   }
-  const card = portrait(await settledPack(), classId, 'hero');
+  // The demo party has no art in any pack, so its camp does not ask for one.
+  const card = DEMO.test(classId) ? undefined : portrait(await settledPack(), classId, 'hero');
   if (card) {
     const body = cardModel(card);
     await card.ready;
-    const object = body.clone();
+    const object = standing(body.clone());
     object.scale.setScalar(HEIGHT / 2.3);
     return { object };
   }
-  const object = token(classId, 'hero');
+  const object = standing(token(classId, 'hero'));
   object.scale.setScalar(HEIGHT / 40.5);
   await crestReady(classId);
   return { object };

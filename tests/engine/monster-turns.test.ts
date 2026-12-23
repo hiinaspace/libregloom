@@ -286,7 +286,7 @@ for (const edition of ['digital', 'gh', 'jotl', 'gh2e', 'fh']) {
     const index = await get<ScenarioIndexEntry[]>('scenarios/index.json');
     const members = await party(dir);
     const picks = [...index.slice(0, 5), ...index.filter(s => /Hidden Tumor|Black Barrow/.test(s.title))];
-    const totals = { scenarios: 0, plans: 0, moves: 0, attacks: 0, manual: 0, choices: 0, refused: [] as string[] };
+    const totals = { scenarios: 0, plans: 0, moves: 0, attacks: 0, manual: 0, choices: 0, defences: 0, refused: [] as string[] };
     for (const entry of picks) {
       const content = await loadContent(get, entry.id);
       const rules = createRules(content);
@@ -300,6 +300,9 @@ for (const edition of ['digital', 'gh', 'jotl', 'gh2e', 'fh']) {
         for (let guard = 0; guard < 400; guard++) {
           const next = nextMonsterAction(content, rules, history.at(-1)!);
           if (next) { if (!submit(next)) return; continue; }
+          // An attacked character with a ready defensive item is asked first: use it, then skip the next offer, and so on.
+          const defence = history.at(-1)!.pendingDefence;
+          if (defence) { totals.defences++; if (!submit({ type: 'defend', ...(totals.defences % 2 ? { items: [defence.items[0].index] } : {}) })) return; continue; }
           const pending = rules.view(history, 0).monsters.turn?.pending;
           if (!pending) return;
           totals.choices++;
