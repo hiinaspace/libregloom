@@ -1,5 +1,5 @@
-// Finds a winning line for a dealt table, for tests/two-players.spec.ts: `npx tsx tools/find-line.ts KEY [workers] [seconds]`.
-// Reads <lines>/KEY.journal.json and writes <lines>/KEY.json. Each worker plays whole games with its own card choices.
+// Finds a line of play to the end of a dealt table, a win if it can, for tests/two-players.spec.ts: `npx tsx tools/find-line.ts KEY [workers] [seconds]`.
+// Reads <lines>/KEY.journal.json and writes <lines>/KEY.json; the closest loss so far is kept in <lines>/KEY.lost.json. Each worker plays whole games with its own card choices.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -21,8 +21,12 @@ if (salt === undefined) {
   let r = Number(salt) * 7919 + 1; const random = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
   for (let game = 0; Date.now() < until; game++) {
     const o = smartplay(table, table.history, { random, tries: Number(process.env.TRIES ?? 14), width: Number(process.env.WIDTH ?? 6), until });
-    const s = o.history.at(-1)!;
-    console.log(`worker ${salt} game ${game}: ${o.result ?? o.stuck}, round ${s.round}, ${s.figures.filter(f => f.alive && f.kind === 'monster').length} monsters left, ${o.manual.length} by hand`);
+    const s = o.history.at(-1)!; const left = s.figures.filter(f => f.alive && f.kind === 'monster').length;
+    console.log(`worker ${salt} game ${game}: ${o.result ?? o.stuck}, round ${s.round}, ${left} monsters left, ${o.manual.length} by hand`);
+    if (o.result === 'lost' && !o.manual.length) {
+      const lost = join(lines, `${id}.lost.json`);
+      if (!existsSync(lost) || JSON.parse(readFileSync(lost, 'utf8')).left > left) writeFileSync(lost, JSON.stringify({ result: 'lost', left, round: s.round, played: o.played }));
+    }
     if (o.result === 'won' && !o.manual.length) { writeFileSync(out, JSON.stringify({ result: 'won', round: s.round, played: o.played })); break; }
   }
 }
