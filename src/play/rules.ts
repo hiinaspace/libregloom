@@ -1369,6 +1369,28 @@ export function createRules(content: Content) {
   }
 
   // ---- monster turns run by the engine ----------------------------------------
+  const clear = (t: MonsterTurn) => { delete t.figure; delete t.call; delete t.plan; delete t.candidates; delete t.focusPick; delete t.moved; delete t.healed; delete t.attacked; delete t.queue; delete t.afterQueued; delete t.replan; delete t.choice; };
+  /** The figure is finished when nothing is left to walk, attack or run from its card, or it has died. */
+  const settle = (st: PlayState, t: MonsterTurn): string => {
+    const f = fig(st, t.figure!);
+    if (t.replan && f?.alive) return '';
+    // Killed by its own card before it planned again (a summoner paying its last hit point): there is nothing left to plan.
+    if (t.replan && !t.queue?.length) { t.done.push(t.figure!); clear(t); return ''; }
+    const one = chosenOption(t);
+    if (!one) return '';
+    const todo = (Boolean(t.call?.heal) && !t.healed) || (!t.moved && one.path.length > 1) || one.attacks.some(id => !(t.attacked ?? []).includes(id) && fig(st, id)?.alive) || Boolean(t.queue?.length);
+    if (f?.alive && todo) return '';
+    // The card's effects after the move and attack come last.
+    if (f?.alive && !t.afterQueued) {
+      t.afterQueued = true;
+      const after = t.call?.extras?.after ?? [];
+      if (after.length) { t.queue = [...(t.queue ?? []), ...structuredClone(after)]; return ''; }
+    }
+    const text = f?.alive ? ` ${label(st, t.figure!)} is done.` : '';
+    t.done.push(t.figure!);
+    clear(t);
+    return text;
+  };
   /**
    * One step of a monster group's turn, as the engine (src/engine/monster-turn.ts)
    * or a seat chooses it. Moves and attacks go through the ordinary `move` and
@@ -1383,28 +1405,6 @@ export function createRules(content: Content) {
     let mt = s.monsterTurn?.classId === classId && s.monsterTurn.round === s.round ? s.monsterTurn : undefined;
     const name = (id: string) => label(s, id);
     const fresh = (): MonsterTurn => ({ classId, round: s.round, done: [] });
-    const clear = (t: MonsterTurn) => { delete t.figure; delete t.call; delete t.plan; delete t.candidates; delete t.focusPick; delete t.moved; delete t.healed; delete t.attacked; delete t.queue; delete t.afterQueued; delete t.replan; delete t.choice; };
-    /** The figure is finished when nothing is left to walk, attack or run from its card, or it has died. */
-    const settle = (st: PlayState, t: MonsterTurn): string => {
-      const f = fig(st, t.figure!);
-      if (t.replan && f?.alive) return '';
-      // Killed by its own card before it planned again (a summoner paying its last hit point): there is nothing left to plan.
-      if (t.replan && !t.queue?.length) { t.done.push(t.figure!); clear(t); return ''; }
-      const one = chosenOption(t);
-      if (!one) return '';
-      const todo = (Boolean(t.call?.heal) && !t.healed) || (!t.moved && one.path.length > 1) || one.attacks.some(id => !(t.attacked ?? []).includes(id) && fig(st, id)?.alive) || Boolean(t.queue?.length);
-      if (f?.alive && todo) return '';
-      // The card's effects after the move and attack come last.
-      if (f?.alive && !t.afterQueued) {
-        t.afterQueued = true;
-        const after = t.call?.extras?.after ?? [];
-        if (after.length) { t.queue = [...(t.queue ?? []), ...structuredClone(after)]; return ''; }
-      }
-      const text = f?.alive ? ` ${label(st, t.figure!)} is done.` : '';
-      t.done.push(t.figure!);
-      clear(t);
-      return text;
-    };
     const sayPlan = (t: MonsterTurn): string => {
       const pending = pendingOf(t, name);
       const one = chosenOption(t);
@@ -2600,7 +2600,9 @@ export function createRules(content: Content) {
           (mt.attacked ??= []).push(paused.target);
           mt.acted = true;
           if (paused.forces.length) mt.queue = [...paused.forces, ...(mt.queue ?? [])];
-          resumed.event = `${answer} ${logs.join(' ')}${dropped ? ` ${dropped} more attack${dropped === 1 ? '' : 's'} on the card went unmade: the focus fell.` : ''}`.trim();
+          // As after an attack that did not wait: a monster that retaliation killed is done, and the group goes on.
+          const done = settle(resumed, mt);
+          resumed.event = `${answer} ${logs.join(' ')}${dropped ? ` ${dropped} more attack${dropped === 1 ? '' : 's'} on the card went unmade: the focus fell.` : ''}${done}`.trim();
           return resumed;
         }
         next.event = `${answer} ${next.event ?? ''}`.trim();

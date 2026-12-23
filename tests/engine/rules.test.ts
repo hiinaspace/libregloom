@@ -257,3 +257,25 @@ test('a character exhausted on their own turn passes the turn on at once', () =>
   assert.equal(v.current?.kind, 'monster', 'the exhausted hero is no longer the one on turn');
   assert.match(t.state().event ?? '', /out of the round/);
 });
+
+test('a monster killed by retaliation after a defensive item does not hold up its group', () => {
+  const t = table('shield-and-retaliate');
+  t.state().heroes.find(h => h.id === 'rope')!.items = [{ id: 'test-shield', name: 'Heater Shield', slot: 'one hand', usage: 'Spent', state: 'ready', used: 0, uses: 0,
+    rows: ['When you suffer damage from an attack, gain Shield 1 for the attack.'] }];
+  const classId = t.fig('hound-1').classId;
+  onMonsterTurn(t, classId);
+  t.content.monsterCards.set(9001, { id: 9001, file: 'test', initiative: 40, shuffle: false,
+    data: { Abilities: { attack: { Attack: 1, Range: 4, RangeIsBase: true, Target: 2, Text: 'Enemy One All', Filter: 'Enemy' } } } as never });
+  const started = structuredClone(t.state());
+  started.monsterDecks[classId].current = 9001;
+  t.history[t.history.length - 1] = started;
+  const step = () => { const a = nextMonsterAction(t.content, t.rules, t.state()); if (a) t.act(a); return Boolean(a); };
+  for (let i = 0; i < 8 && !t.state().pendingDefence; i++) assert.ok(step());
+  const attacker = t.state().pendingDefence!.attacker;
+  t.fig(attacker).hp = 1; // the passive Retaliate 1 is enough
+  t.act({ type: 'defend', items: [0] });
+  assert.equal(t.fig(attacker).alive, false);
+  assert.notEqual(t.state().monsterTurn?.figure, attacker, 'its turn is over');
+  for (let i = 0; i < 32 && t.state().phase === 'turns'; i++) if (!step()) break;
+  assert.notEqual(t.state().order[t.state().turn]?.kind === 'monster' && t.state().phase === 'turns' && !t.state().pendingDefence, true, 'the group finishes');
+});
