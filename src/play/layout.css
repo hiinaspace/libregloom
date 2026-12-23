@@ -572,7 +572,6 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
 /* A short window: empty slots are strips, so the hand under them stays in view. */
 @media (max-height: 960px) {
   .pick-zone:not(.filled) { aspect-ratio: auto; height: 74px; }
-  #tray[data-mode="pick"] .piles { max-height: 104px; }
 }
 @media (max-height: 800px) {
   #hud-hero-cluster { top: 126px; gap: 6px; }

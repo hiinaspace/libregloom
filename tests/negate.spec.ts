@@ -1,0 +1,50 @@
+// A character hit by an attack picks cards to lose instead of the damage, in the decision bar. Needs a private GH2E import.
+import { expect, test } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { PlayView } from '../src/play/rules';
+
+test.skip(!existsSync(join(process.env.GH2E_IMPORT ?? join(homedir(), '.cache/libregloom/gh2e'), 'manifest.json')), 'no GH2E import');
+const viewOf = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { playView(): PlayView }).playView());
+
+test('the damage is shown first; one card from the hand or two discards negate it', async ({ page }) => {
+  const member = { campaignId: 'brin', classId: 'bruiser', name: 'Brin', level: 1, xp: 0, gold: 0, ownedCards: [], perks: [], handCards: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], items: [], maxHp: 10 };
+  const journal = { seed: 5, setup: { scenario: '1', members: [member], edition: 'gh2e', monsters: 'off', heroes: 'auto', negate: true },
+    commands: [9, 10].map((card, i) => ({ id: `d${i}`, revision: i, seat: 0, action: { type: 'zone', hero: 'h0', card, to: 'discard', reason: 'test' } })) };
+  const foe = async () => (await viewOf(page)).figures.find(f => f.kind === 'monster')!;
+  await page.goto('/play.html?fixture=salt-vault');
+  await page.evaluate(j => localStorage.setItem('libregloom-play:negate', JSON.stringify(j)), journal);
+  await page.goto('about:blank'); await page.goto('/play.html?edition=gh2e#host=negate');
+  await expect(page.locator('#stage')).toHaveAttribute('data-ready', 'ready', { timeout: 30_000 });
+  const send = (action: object) => page.evaluate(a => (window as unknown as { playSubmit(a: object): void }).playSubmit(a), action);
+  const attack = async (value: number) => send({ type: 'attack', attacker: (await foe()).id, target: 'h0', value, force: ['+0'] });
+  const bar = page.locator('#decision');
+  const hp = async () => (await viewOf(page)).figures.find(f => f.id === 'h0')!.hp;
+
+  await attack(4);
+  await expect(bar).toContainText('hits for 4 damage (10 HP → 6)');
+  await expect(bar.getByRole('button', { name: 'Lose card' })).toBeDisabled();
+  const hand = bar.getByRole('group', { name: 'Hand: lose 1' }).getByRole('button');
+  await expect(hand).toHaveCount(8);
+  await hand.nth(0).click(); await hand.nth(3).click();
+  await expect(bar.locator('.negate-card.on'), 'a second pick from the hand replaces the first').toHaveCount(1);
+  if (process.env.NEGATE_SHOT) await page.screenshot({ path: process.env.NEGATE_SHOT });
+  await bar.getByRole('button', { name: 'Lose card' }).click();
+  await expect.poll(async () => (await viewOf(page)).pendingDefence).toBeNull();
+  expect(await hp()).toBe(10);
+  expect((await viewOf(page)).heroes[0].lost).toHaveLength(1);
+
+  await attack(3);
+  await bar.getByRole('button', { name: 'Suffer 3 damage' }).click();
+  await expect.poll(hp).toBe(7);
+
+  await attack(9);
+  await expect(bar).toContainText('this exhausts you');
+  const discards = bar.getByRole('group', { name: 'Discard: lose 2' }).getByRole('button');
+  await discards.nth(0).click();
+  await expect(bar.getByRole('button', { name: 'Lose card' }), 'one discard is not enough').toBeDisabled();
+  await discards.nth(1).click(); await bar.getByRole('button', { name: 'Lose 2 cards' }).click();
+  await expect.poll(async () => (await viewOf(page)).heroes[0].lost.length).toBe(3);
+  expect(await hp()).toBe(7);
+});
