@@ -108,7 +108,8 @@ function options(t: Table, s: PlayState, hero: string, far: (h: Hex) => number):
   const h = s.heroes.find(x => x.id === hero)!;
   const me = s.figures.find(f => f.id === hero)!;
   if (!s.heroTurn) {
-    if (!h.plan || 'rest' in h.plan) return [];
+    if (!h.plan) return [];
+    if ('rest' in h.plan) return h.rested ? [{ type: 'end-turn' }] : [];
     const out: Action[] = [];
     for (const card of h.plan.cards) for (const half of ['top', 'bottom'] as const) {
       if (h.used.some(u => u.card === card || u.half === half)) continue;
@@ -156,7 +157,8 @@ function options(t: Table, s: PlayState, hero: string, far: (h: Hex) => number):
 function turn(t: Table, l: Line, hero: string, width: number): Line {
   const s0 = now(l);
   const h = s0.heroes.find(x => x.id === hero)!;
-  if (h.plan && 'rest' in h.plan) {
+  // After a long rest a summon still has its own turn, played below like any other.
+  if (h.plan && 'rest' in h.plan && !s0.heroTurn) {
     if (!h.rested) l = push(t, l, h.discard.length ? { type: 'long-rest', lose: h.discard[0] } : { type: 'long-rest' }, hero);
     return now(l).phase === 'turns' && !now(l).result && now(l).order[now(l).turn]?.kind === 'hero' && (now(l).order[now(l).turn] as { id: string }).id === hero ? push(t, l, { type: 'end-turn' }, hero) : l;
   }

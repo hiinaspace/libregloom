@@ -1558,6 +1558,8 @@ function heroTurnDecision(v: PlayView): Decision {
   const can = myTurn(v) || isHost;
   if (!can) return { prompt: `${x.name} is taking their turn.`, buttons: [] };
   if (x.plan && 'rest' in x.plan) {
+    // A summon still acts after its summoner's rest; until it has, ending the turn is refused.
+    if (v.hero) return heroStepDecision(v);
     if (x.rested) return { prompt: `${x.name}'s long rest is done.`, buttons: [{ label: 'End turn', primary: true, run: () => submit({ type: 'end-turn' }) }] };
     if (!x.discard.length) return { prompt: 'Long rest: your discard pile is empty, so no card is lost. Heal 2 and recover your spent items.', buttons: [{ label: 'Rest', primary: true, run: () => submit({ type: 'long-rest' }) }] };
     // The card to lose is picked in the discard pile under the hand (a click), or here; the two stay in step.
