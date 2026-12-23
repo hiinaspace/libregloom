@@ -8,19 +8,22 @@ import { expect, test } from '@playwright/test';
 import { newCampaignKind, recruitParty } from '../src/camp/new-campaign';
 import { importedJournal, seatMembers } from '../src/camp/table';
 import { importRules } from '../tools/lib/campaign-table';
-import { ready } from './play-helpers';
+import { playKey, tableCode } from '../src/play/net';
+import { joinRoom, ready, roomLink, viewOf } from './play-helpers';
 
 const IMPORT = join(process.env.LIBREGLOOM_CACHE ?? join(homedir(), '.cache/libregloom'), 'gh2e');
 const seconds = Number(process.env.ANY_CLASS_SECONDS ?? 20);
 const salt = Number(process.env.ANY_CLASS_SEED ?? 1);
 /** `strong` loads the party's modifier decks and walks it toward the fight, so games are won and the later rooms, the win and its bar are met too. */
 const strong = process.env.ANY_CLASS_STRONG === '1';
+/** `guest` puts every character in a guest's hands, in a page of its own; the host only helps when the guest has nothing to press. */
+const guest = process.env.ANY_CLASS_GUEST === '1';
 const parties = [['tinkerer', 'mindthief', 'cragheart'], ['spellweaver', 'cragheart', 'silent-knife'], ['mindthief', 'bruiser', 'spellweaver'], ['tinkerer', 'silent-knife', 'bruiser']];
 
 test.describe('any starting class', () => {
   test.skip(!existsSync(join(IMPORT, 'manifest.json')), 'no private GH2E import');
   for (const [i, party] of parties.entries()) for (const scenario of ['1', '2']) {
-    test(`${party.join(', ')} in scenario ${scenario}: every offer leads somewhere`, async ({ page }, info) => {
+    test(`${party.join(', ')} in scenario ${scenario}: every offer leads somewhere`, async ({ page, context }, info) => {
       test.setTimeout((seconds + 60) * 1000);
       const seed = salt * 100 + i * 10 + Number(scenario);
       const rules = await importRules(IMPORT);
@@ -30,10 +33,30 @@ test.describe('any starting class', () => {
       const members = seatMembers(state, rules, ids).map(m => ({ ...m, maxHp: (m.maxHp ?? 10) * (strong ? 8 : 3), ...(strong ? { modifiers: Array.from({ length: 20 }, () => 'x2') } : {}) }));
       const journal = importedJournal({ scenario, members: ids, assign: Object.fromEntries(ids.map(id => [id, 0])) }, members, 'gh2e', seed);
       await page.goto('/zoo.html');
-      await page.evaluate(j => localStorage.setItem('libregloom-play:any', JSON.stringify(j)), journal);
-      await page.goto('/play.html?monsterDelay=0#host=any');
+      const code = tableCode(); const kept = playKey(code.split('.')[0]);
+      await page.evaluate(([k, j]) => localStorage.setItem(k as string, JSON.stringify(j)), [kept, journal] as const);
+      await page.goto(`/play.html?monsterDelay=0#host=${code}`);
       await ready(page);
-      const out = await page.evaluate(async ([ms, s0, bold]) => {
+      let player = page;
+      if (guest) {
+        player = await context.newPage();
+        await joinRoom(player, await roomLink(page), 'Guest');
+        const seat = (await viewOf(player))!.seat;
+        for (const id of ids.keys()) await page.evaluate(([h, s]) => (window as unknown as { playSubmit(a: unknown): void }).playSubmit({ type: 'claim', hero: `h${h}`, seat: s, keep: true }), [id, seat] as const);
+        await expect.poll(async () => (await viewOf(player))!.controls.length).toBe(ids.length);
+        // The host's page: a press in its bar when the table has waited on it for a while, noted so the report says what guests cannot do alone.
+        await page.evaluate(() => {
+          const w = window as unknown as { playView(): { revision: number }; helped: Record<string, number> }; w.helped = {}; let last = -1, since = 0;
+          setInterval(() => {
+            const v = w.playView(); if (v.revision !== last) { last = v.revision; since = Date.now(); return; }
+            if (Date.now() - since < 6000) return;
+            const b = [...document.querySelectorAll<HTMLButtonElement>('#decision button')].find(x => !x.disabled && !/GM mode|undo|reopen|send results/i.test(x.textContent ?? ''));
+            if (!b) return;
+            const k = `${b.textContent} @ ${(document.querySelector('#decision')?.textContent ?? '').slice(0, 90)}`; w.helped[k] = (w.helped[k] ?? 0) + 1; since = Date.now(); b.click();
+          }, 100);
+        });
+      }
+      const out = await player.evaluate(async ([ms, s0, bold, remote]) => {
         type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
         const w = window as Any; let r = s0 * 7919 + 1;
         const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
@@ -42,6 +65,8 @@ test.describe('any starting class', () => {
         const bar = () => [...document.querySelectorAll<HTMLButtonElement>('#decision button')].filter(b => !b.disabled && !/GM mode|undo|propose/i.test(b.textContent ?? ''));
         const look = () => `${w.playView().revision}|${document.querySelector('#decision')?.innerHTML}`; // the markup, since picking a card only changes its highlight
         const refused: Record<string, number> = {}; const pressed: Record<string, number> = {};
+        /** After an action: the host's answer, which a guest waits for. */
+        const settle = async (from: number) => { await tick(); for (let i = 0; remote && i < 100 && w.playView().revision === from; i++) await tick(5); };
         const send = (a: Any) => { w.playSubmit(a); };
         /** Steps over open floor from every hex to the nearest living monster on the board, else to the nearest closed door. */
         const field = () => {
@@ -70,7 +95,7 @@ test.describe('any starting class', () => {
         while (Date.now() < until) {
           const v = w.playView();
           if (v.result) break;
-          if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > 60) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, summonRests, result: null };
+          if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > (remote ? 160 : 60)) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, summonRests, result: null };
           if (v.phase === 'select') {
             const h = v.heroes.find((x: Any) => !x.ready && !x.exhausted);
             if (h) {
@@ -78,32 +103,33 @@ test.describe('any starting class', () => {
               if (hand.length < 2 || (h.discard.length >= 2 && rnd() < (bold ? .04 : .3))) send({ type: 'plan', hero: h.id, plan: { rest: true } });
               else send({ type: 'plan', hero: h.id, plan: { cards: [hand[0].id, hand[1].id], lead: hand[0].id } });
             }
-            await tick(); continue;
+            await settle(v.revision); continue;
           }
           const c = v.hero?.choice; const me = v.current?.kind === 'hero' ? v.heroes.find((x: Any) => x.id === v.current.id) : null;
           if (me && v.hero && me.plan && 'rest' in me.plan) summonRests++;
           if (!v.pendingDefence && same < 40) {
             const a = c && rnd() < (bold ? .96 : .8) ? answer(c) : null;
-            if (a) { send(a); await tick(); continue; }
+            if (a) { send(a); await settle(v.revision); continue; }
             if (me && !v.hero && me.plan && 'cards' in me.plan && me.used.length < 2 && rnd() < .9) {
               const left = me.plan.cards.filter((x: Any) => !me.used.some((u: Any) => u.card === x.id)); const taken = me.used[0]?.half;
-              if (left.length) { send({ type: 'use', card: (pick(left) as Any).id, half: taken === 'top' ? 'bottom' : taken === 'bottom' ? 'top' : rnd() < .5 ? 'top' : 'bottom' }); await tick(); continue; }
+              if (left.length) { send({ type: 'use', card: (pick(left) as Any).id, half: taken === 'top' ? 'bottom' : taken === 'bottom' ? 'top' : rnd() < .5 ? 'top' : 'bottom' }); await settle(v.revision); continue; }
             }
           }
-          const b = pick(bar());
+          // The host's engine ends monster turns. A guest pressing that too, a millisecond before the next press, has the next one dropped: guests send one action at a time.
+          const b = pick(bar().filter(x => !remote || v.current?.kind !== 'monster' || !/^End .* turn$/.test(x.textContent ?? '')));
           if (!b) { await tick(20); continue; }
           const before = look(); const label = (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\d+/g, 'N').slice(0, 60); const asked = (document.querySelector('#decision')?.textContent ?? '').slice(0, 120);
           pressed[label] = (pressed[label] ?? 0) + 1;
           const wasMine = v.current?.kind === 'hero' || v.pendingDefence;
-          b.click(); await tick();
-          if (wasMine && look() === before) { await tick(60); if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
+          b.click(); await settle(v.revision);
+          if (wasMine && look() === before) { for (let i = 0; i < (remote ? 60 : 1) && look() === before; i++) await tick(60); if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
         }
         const v = w.playView();
         return { left: v.figures.filter((f: Any) => f.kind === 'monster' && f.alive !== false).length, closed: v.board.props.filter((x: Any) => x.kind === 'door' && !x.open).length, bar: document.querySelector('#decision')?.textContent, stuck: null, revision: v.revision, round: v.round, refused, pressed, summonRests, result: v.result };
-      }, [seconds * 1000, seed, strong] as const);
+      }, [seconds * 1000, seed, strong, guest] as const);
       const dir = process.env.ANY_CLASS_OUT;
-      if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${party.join('+')}-s${scenario}-${seed}.json`), JSON.stringify({ out, journal: await page.evaluate(() => JSON.parse(localStorage.getItem('libregloom-play:any')!)) })); }
-      await info.attach('journal', { body: await page.evaluate(() => localStorage.getItem('libregloom-play:any')!), contentType: 'application/json' });
+      if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${party.join('+')}-s${scenario}-${seed}.json`), JSON.stringify({ out, helped: guest ? await page.evaluate(() => (window as unknown as { helped: unknown }).helped) : {}, journal: await page.evaluate(k => JSON.parse(localStorage.getItem(k)!), kept) })); }
+      await info.attach('journal', { body: await page.evaluate(k => localStorage.getItem(k)!, kept), contentType: 'application/json' });
       expect(out.stuck, `the table stopped at revision ${out.revision}, round ${out.round}`).toBeNull();
       expect(out.refused, 'buttons in the bar that did nothing').toEqual({});
       expect(out.revision).toBeGreaterThan(20);
