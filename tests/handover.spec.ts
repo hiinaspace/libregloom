@@ -1,5 +1,5 @@
 // A player drops out in the middle of a scenario (#6): the host hands their character to somebody else and the decision waiting on it goes along. Needs a private GH2E import.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -15,8 +15,8 @@ test.skip(!existsSync(join(IMPORT, 'manifest.json')), 'no GH2E import');
 const send = (page: Page, action: object) => page.evaluate(a => (window as unknown as { playSubmit(a: object): void }).playSubmit(a), action);
 const drawer = async (page: Page) => { if (!await page.locator('#seats').isVisible()) await page.locator('[data-drawer="table-panel"]').click(); };
 
-test('a guest leaves with a damage choice open: another guest gets the character and answers; the first comes back and gets it again', async ({ page: host, context }) => {
-  test.setTimeout(90_000);
+/** Scenario 1 hosted with Brin and Tamsin; Ann, a guest, plays Tamsin and Bo watches. */
+async function openRoom(host: Page, context: BrowserContext) {
   const rules = await importRules(IMPORT);
   const { state } = recruitParty(rules, newCampaignKind('gh2e')!, [{ name: 'Brin', classId: 'bruiser' }, { name: 'Tamsin', classId: 'tinkerer' }]);
   const ids = state.members.map(m => m.id);
@@ -30,6 +30,12 @@ test('a guest leaves with a damage choice open: another guest gets the character
   const bo = await newWindow(context); await joinRoom(bo, room, 'Bo');
   await drawer(host); await host.getByTestId('give-to-h1').selectOption(String((await viewOf(ann))!.seat));
   await expect.poll(async () => (await viewOf(ann))!.controls).toEqual(['h1']);
+  return { ann, annLink, bo };
+}
+
+test('a guest leaves with a damage choice open: another guest gets the character and answers; the first comes back and gets it again', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  const { ann, annLink, bo } = await openRoom(host, context);
 
   const foe = (await viewOf(host))!.figures.find(f => f.kind === 'monster')!;
   await send(host, { type: 'attack', attacker: foe.id, target: 'h1', value: 4, force: ['+0'] });
@@ -56,4 +62,31 @@ test('a guest leaves with a damage choice open: another guest gets the character
   await host.getByTestId('give-to-h1').selectOption(String((await viewOf(back))!.seat));
   await expect.poll(async () => (await viewOf(back))!.controls).toEqual(['h1']);
   await expect.poll(async () => (await viewOf(bo))!.controls).toEqual([]);
+});
+
+test('a guest leaves while cards are chosen, then another on her turn: each time the next player carries on', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  const { ann, bo } = await openRoom(host, context);
+  const seatOf = async (p: Page) => String((await viewOf(p))!.seat);
+  const cards = async (p: Page, id: string) => (await viewOf(p))!.heroes.find(h => h.id === id)!;
+  const pick = async (p: Page, id: string) => { const [a, b] = (await cards(p, id)).hand!; await send(p, { type: 'plan', hero: id, plan: { cards: [a.id, b.id], lead: a.id } }); };
+  // Ann has chosen; Brin has not. She goes, and Bo sees her cards and may still change them.
+  await pick(ann, 'h1');
+  await expect.poll(async () => (await cards(host, 'h1')).ready).toBe(true);
+  await ann.close();
+  await drawer(host); await host.getByTestId('give-to-h1').selectOption(await seatOf(bo));
+  await expect.poll(async () => (await viewOf(bo))!.controls).toEqual(['h1']);
+  const plan = (await cards(bo, 'h1')).plan; expect(plan && 'cards' in plan ? plan.cards.length : 0, 'the choice she made is there').toBe(2);
+  await pick(host, 'h0');
+  await expect.poll(async () => (await viewOf(host))!.phase).toBe('turns');
+  // To Tamsin's turn, whoever comes before her.
+  await expect.poll(async () => { const c = (await viewOf(host))!.current; if (c?.kind === 'hero' && c.id === 'h1') return true; if (c?.kind === 'hero') await send(host, { type: 'end-turn' }); return false; }, { timeout: 30_000, intervals: [300] }).toBe(true);
+  // Now Bo is removed from the table in the middle of it: nobody holds her, the host takes her and ends the turn.
+  await host.getByTestId(`kick-${await seatOf(bo)}`).click();
+  await expect.poll(async () => (await cards(host, 'h1')).seat).toBeNull();
+  await host.getByTestId('take-h1').click();
+  await expect.poll(async () => (await cards(host, 'h1')).seat).toBe(0);
+  const end = host.locator('#decision').getByRole('button', { name: 'End turn' });
+  await expect(end).toBeVisible(); await end.click();
+  await expect.poll(async () => { const c = (await viewOf(host))!.current; return c?.kind === 'hero' && c.id === 'h1'; }).toBe(false);
 });
