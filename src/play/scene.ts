@@ -125,6 +125,9 @@ function numberBadge(n: number) {
   return sprite;
 }
 
+/** The least distance the table opens at, in world units. */
+const NEAREST = 17;
+
 export class PlayScene {
   readonly renderer = makeRenderer({ antialias: true, preserveDrawingBuffer: true });
   readonly camera = new T.PerspectiveCamera(36, 1, .1, 400);
@@ -641,7 +644,8 @@ export class PlayScene {
     this.camera.aspect = this.stage.clientWidth / this.stage.clientHeight; this.clearOfPanels();
     const world = hexes.flatMap(h => { const { x, z } = hexToWorld(h); return [-1, 1].flatMap(s => [new T.Vector3(x + s, 0, z), new T.Vector3(x, 0, z + s)]); });
     const offset = this.camera.position.clone().sub(this.orbit.target);
-    for (let scale = .7; scale < 2; scale *= 1.05) {
+    // Not nearer than the first room of a scenario is seen from: a small room with two figures left would fill the screen with bare ground.
+    for (let scale = Math.max(.7, NEAREST / offset.length()); scale < 2; scale *= 1.05) {
       this.camera.position.copy(this.orbit.target).addScaledVector(offset, scale);
       this.camera.updateMatrixWorld(true);
       if (world.every(p => this.isClear(p.clone().project(this.camera)))) break;
