@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Deploy a build of origin/<ref> to the Cloudflare Pages beta (libregloom-beta).
 #
-#   tools/deploy-beta [--ref main] [--project libregloom-beta] [--relay wss://HOST] [--check-only]
+#   tools/deploy-beta [--ref main] [--project libregloom-beta] [--relay wss://HOST | --p2p] [--check-only]
 #
-# --relay (or VITE_RELAY_URL in the environment) builds the site against the WebSocket relay instead of peer-to-peer.
+# --relay builds the site against the WebSocket relay instead of peer-to-peer. Without it the URL comes from VITE_RELAY_URL,
+# then from a line `VITE_RELAY_URL=wss://HOST` in ~/.config/libregloom/deploy.env (kept out of the repo; LIBREGLOOM_DEPLOY_ENV
+# names another file). With no relay at all the script stops, unless --p2p asks for a peer-to-peer build.
 # The relay is a Cloudflare Worker with a Durable Object per room (relay/, own wrangler.toml); deploy or update it first,
 # from the same logged-in machine:   (cd relay && npx wrangler deploy)   -> prints https://libregloom-relay.<account>.workers.dev
 #
@@ -17,6 +19,7 @@ set -euo pipefail
 ref=main
 project=libregloom-beta
 check_only=0
+p2p=0
 export VITE_RELAY_URL=${VITE_RELAY_URL:-}
 repo=${LIBREGLOOM_REPO:-https://github.com/hiinaspace/libregloom}
 while [ $# -gt 0 ]; do
@@ -24,11 +27,27 @@ while [ $# -gt 0 ]; do
     --ref) ref=$2; shift 2 ;;
     --project) project=$2; shift 2 ;;
     --relay) export VITE_RELAY_URL=$2; shift 2 ;;
+    --p2p) p2p=1; shift ;;
     --check-only) check_only=1; shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+env_file=${LIBREGLOOM_DEPLOY_ENV:-$HOME/.config/libregloom/deploy.env}
+if [ $p2p -eq 1 ]; then
+  VITE_RELAY_URL=
+elif [ -z "$VITE_RELAY_URL" ] && [ -f "$env_file" ]; then
+  VITE_RELAY_URL=$(sed -n 's/^VITE_RELAY_URL=//p' "$env_file" | tail -1 | tr -d "\"' \r")
+fi
+if [ $p2p -eq 0 ]; then
+  case $VITE_RELAY_URL in
+    ws://?*|wss://?*) ;;
+    '') echo "no relay URL: pass --relay wss://HOST, or put VITE_RELAY_URL=wss://HOST in $env_file, or pass --p2p for a peer-to-peer build" >&2; exit 2 ;;
+    *) echo "the relay URL must start with wss:// (or ws://)" >&2; exit 2 ;;
+  esac
+fi
+echo "network: $([ $p2p -eq 1 ] && echo peer-to-peer || echo relay)"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/libregloom-beta.XXXXXX")
 trap 'rm -rf "$work"' EXIT
