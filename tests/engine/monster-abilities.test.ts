@@ -346,6 +346,17 @@ test('a monster summons next to itself in the empty hex closest to an enemy, and
   assert.ok(!log(t).some(l => new RegExp(`${fresh.name} acts`).test(l)), 'it waits for the next round');
 });
 
+test('a summoner killed by its own card ends its turn, and the rest of the group still acts', () => {
+  const t = onMonsterTurn(table(withCard('summon-last-breath', grid(9, 5), [
+    figure('rope', 'hero', [6, 2], { hp: 20 }), figure('pack-1', 'monster', [2, 2], { move: 0, attack: 0, hp: 1, maxHp: 6 }), figure('pack-2', 'monster', [2, 4], { move: 0, attack: 0, hp: 6, maxHp: 6 }), bones(1, [0, 0]),
+  ], { Abilities: { 1: { Summon: 'bones' }, 2: { Text: 'Suffer 1 damage' }, 3: { Stun: true, Filter: 'Self' } } } as Card)), 'pack');
+  playOut(t);
+  assert.equal(t.fig('pack-1').alive, false, log(t).join('\n'));
+  assert.equal(t.fig('pack-2').hp, 5, 'the second summoner took its own turn');
+  assert.ok(!log(t).some(l => /could not plan|refused/.test(l)), log(t).join('\n'));
+  assert.notEqual((t.state().order[t.state().turn] as { classId?: string } | undefined)?.classId, 'pack', 'the group is finished');
+});
+
 test('equal hexes for a summon are the players’ choice; no empty neighbour means no summon', () => {
   const mk = (blocked: string[]) => onMonsterTurn(table(withCard('summon-tie', blocked.length ? blocked : grid(9, 5), [figure('rope', 'hero', [8, 2], { hp: 20 }), figure('pack-1', 'monster', [0, 2], { move: 0, attack: 0 }), bones(1, [8, 0])],
     { Abilities: { Summon1: { Summon: 'bones', Target: 1, TargetIsBase: true } } })), 'pack');

@@ -1634,7 +1634,8 @@ function selectDecision(v: PlayView): Decision {
       run: () => { advance(); submit({ type: 'plan', plan: { cards: [pick.primary!, pick.secondary!], lead: pick.primary! }, hero: x.id, own: true }); } },
   ];
   if (x.counts.discard >= 2) buttons.push({ label: 'Long rest', run: () => { ui.restConfirm[x.id] = 'long'; showDecision(v); } });
-  if (x.counts.discard >= 2 && !x.shortRest) buttons.push({ label: 'Short rest', run: () => { ui.restConfirm[x.id] = 'short'; showDecision(v); } });
+  // With two cards left in all, a short rest would leave one: no card to play and no rest to take.
+  if (x.counts.discard >= 2 && x.counts.hand + x.counts.discard >= 3 && !x.shortRest) buttons.push({ label: 'Short rest', run: () => { ui.restConfirm[x.id] = 'short'; showDecision(v); } });
   return { prompt: `${controlled(v).length > 1 ? `${x.name}: ` : ''}${!isComplete(pick) ? `Drag two cards into the slots (${picked}/2).` : `Lead: ${lead?.name} (${lead?.initiative}).`}`, detail: waiting.length > 1 ? `Waiting for ${waiting.join(', ')}.` : undefined, buttons };
 }
 
@@ -2063,9 +2064,7 @@ function showInspect(v: PlayView) {
           button('− Curse', () => submit({ type: 'modifier-card', figure: f.id, card: 'curse', remove: true }), { className: 'cond-toggle curse', disabled: !deck.deck.curse, aria: { label: `Remove a curse from ${f.label}` } }),
           button('+ Curse', () => submit({ type: 'modifier-card', figure: f.id, card: 'curse' }), { className: 'cond-toggle curse', aria: { label: `Curse ${f.label}` } })) : null),
       h('div', { className: 'fp-mods-body', data: { deck: deck.key }, tabIndex: 0 }, deckPips(deck.deck, 'compact'))) : null,
-    turnCards(v, f, hero, card),
-    f.kind === 'monster' && card ? abilityPicker(v, f) : null,
-    attackSection(v, f),
+    // Above the cards: at full size those fill the panel, and a condition must not need scrolling to.
     h('section', { className: 'fp-sec fp-conds' },
       h('div', { className: 'section-micro-label', textContent: 'Conditions and effects' }),
       f.conditions.length ? conditionChips(f) : h('p', { className: 'help', textContent: 'None.' }),
@@ -2074,6 +2073,9 @@ function showInspect(v: PlayView) {
         h('summary', { textContent: 'Set by hand' }),
         h('div', { className: 'conds' }, ...conditionNames.map(c => button(c, () => submit({ type: 'condition', figure: f.id, condition: c, on: !f.conditions.includes(c), reason: 'set by hand' }), {
           className: `cond-toggle ${c}`, ...(glossOf(c) ? { data: { tip: c } } : { title: c }), aria: { pressed: String(f.conditions.includes(c)), label: `${c} on ${f.label}` } })))) : null),
+    turnCards(v, f, hero, card),
+    f.kind === 'monster' && card ? abilityPicker(v, f) : null,
+    attackSection(v, f),
     summonButtons(v, f),
     gmFigure(v, f),
     itemList(v, f),

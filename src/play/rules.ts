@@ -1388,6 +1388,8 @@ export function createRules(content: Content) {
     const settle = (st: PlayState, t: MonsterTurn): string => {
       const f = fig(st, t.figure!);
       if (t.replan && f?.alive) return '';
+      // Killed by its own card before it planned again (a summoner paying its last hit point): there is nothing left to plan.
+      if (t.replan && !t.queue?.length) { t.done.push(t.figure!); clear(t); return ''; }
       const one = chosenOption(t);
       if (!one) return '';
       const todo = (Boolean(t.call?.heal) && !t.healed) || (!t.moved && one.path.length > 1) || one.attacks.some(id => !(t.attacked ?? []).includes(id) && fig(st, id)?.alive) || Boolean(t.queue?.length);
@@ -2954,6 +2956,11 @@ export function createRules(content: Content) {
       if (mover && (mover.kind === 'hero' || mover.kind === 'summon')) throw Error('Move with the card: play its move and draw the path, or use GM mode to place a figure by hand.');
     }
     if (!isPlayerId(seat)) throw Error('Unknown player.');
+    // Checked on the way in, not in `act`, so tables saved before still replay.
+    if (action.type === 'short-rest' && !action.redraw) {
+      const h = action.hero ? state.heroes.find(x => x.id === action.hero) : undefined;
+      if (h && h.discard.length >= 2 && h.hand.length + h.discard.length < 3) throw Error('A short rest would leave one card, too few to play or rest. Take a long rest instead.');
+    }
     // `auto` and `defend` only bridge the internal pause/resume path.  A
     // journal/client command must not be able to bypass the defender's choice
     // or spend an item on the defender's behalf.

@@ -53,3 +53,12 @@ test('short rest: no redraw without a short rest, and none once the character ha
   t.act({ type: 'plan', plan: { cards: [h.hand[0], h.hand[1]], lead: h.hand[0] }, hero: id });
   assert.throws(() => t.act({ type: 'short-rest', hero: id, redraw: true }), /before you choose cards/);
 });
+
+test('short rest: refused with two cards left in all, since the one it leaves can neither be played nor rested', () => {
+  const { t, id } = resting();
+  for (const card of [...hero(t, id).hand]) t.act({ type: 'zone', hero: id, card, to: 'lost' });
+  for (const card of hero(t, id).discard.slice(2)) t.act({ type: 'zone', hero: id, card, to: 'lost' });
+  assert.deepEqual([hero(t, id).hand.length, hero(t, id).discard.length], [0, 2]);
+  assert.throws(() => t.act({ type: 'short-rest', hero: id }), /long rest instead/);
+  t.act({ type: 'plan', plan: { rest: true }, hero: id });
+});

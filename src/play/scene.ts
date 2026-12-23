@@ -5,7 +5,7 @@ import * as T from 'three';
 import { cutout, hasSheet, loadSheet, type Cutout } from '../art/skin/standee';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeRenderer, noDraw } from '../gl';
-import { hexKey, hexToWorld, type Hex } from '../hex';
+import { hexKey, hexToWorld, worldToHex, type Hex } from '../hex';
 import { miniature, instance, modelFor, portrait, cardModel } from '../art/skin/figures';
 import { STUDY_SCALE } from '../art/skin/mapping';
 import { token } from '../art/skin/tokens';
@@ -1003,7 +1003,11 @@ export class PlayScene {
     this.raycaster.setFromCamera(new T.Vector2((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1), this.camera);
     const tiles = this.pickables.filter(p => p.kind === 'tile' && p.object instanceof T.Mesh && p.object.geometry === tileGeometry);
     const hit = this.raycaster.intersectObjects(tiles.map(p => p.object), true)[0];
-    if (!hit) return null;
+    if (!hit) {
+      // A closed door's hex belongs to the room behind it on some maps, so it has no tile yet; a path may still be drawn onto it.
+      const at = this.groundAt(clientX, clientY); const hex = at && worldToHex(at.x, at.z);
+      return hex && this.lastShow?.view.board.props.some(p => p.kind === 'door' && p.hex.q === hex.q && p.hex.r === hex.r) ? hex : null;
+    }
     return tiles.find(p => { let o: T.Object3D | null = hit.object; while (o) { if (o === p.object) return true; o = o.parent; } return false; })?.hex ?? null;
   }
   /** The point on the table plane under a screen point. */
