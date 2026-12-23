@@ -146,7 +146,7 @@ export function selectParts(ctx: HandCtx): HTMLElement[] {
     return dropZone(h('div', { className: `pick-zone ${name}${card ? ' filled' : ''}`, aria: { label: `${SLOT_LABEL[name]} card slot${card ? '' : ', empty'}` } },
       card ? slotCard(card, name) : h('div', { className: 'pz-empty' },
         h('strong', { textContent: SLOT_LABEL[name] }),
-        h('span', { textContent: name === 'primary' ? 'drag a card here · it sets your initiative' : 'drag a second card here' }))), name);
+        h('span', { textContent: name === 'primary' ? 'drag a card here · sets initiative' : 'drag a second card here' }))), name);
   };
   const any = ctx.pick.primary !== null || ctx.pick.secondary !== null;
   const slotRow = h('div', { className: 'ps-row' }, slot('primary'), slot('secondary'));

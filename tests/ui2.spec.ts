@@ -167,7 +167,8 @@ test.describe('two selections', () => {
     await expect(page.locator('.hero-tab.on')).toHaveText(new RegExp(second.name));
     await expect.poll(() => scene(page, s => s.moving()), { timeout: 5000 }).toBe(false);
     const after = await page.evaluate(h => (window as unknown as { playScene: SceneHook }).playScene.screenOf(h), v.figures.find(x => x.id === second.id)!.hex);
-    const centre = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
+    // The middle of what the panels leave free: the camera frames the board there, not behind the cards.
+    const centre = await page.evaluate(() => { const left = document.querySelector('#tray')!.getBoundingClientRect().right; return { x: (left + innerWidth) / 2, y: innerHeight / 2 }; });
     expect(Math.hypot(after.x - centre.x, after.y - centre.y)).toBeLessThan(Math.hypot(before.x - centre.x, before.y - centre.y) + 1);
   });
 });

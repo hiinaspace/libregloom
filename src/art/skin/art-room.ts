@@ -175,6 +175,8 @@ export class ArtRoom {
   readonly floorTile: T.Texture | undefined;
   /** world-to-study matrix for the sliding leaves; keep it in step with the group's matrixWorld. */
   readonly studyFromWorld = { value: new T.Matrix4() };
+  /** The fixed frame around each doorway, by cell index. */
+  private readonly frames = new Map<number, { box: T.Box3; meshes: T.Mesh[] }>();
   private readonly parts: CellParts[] = [];
   private readonly heights: number[];
   private readonly grids: { edge: T.LineLoop; reveal: number }[] = [];
@@ -354,6 +356,11 @@ export class ArtRoom {
     const top = section === 'wall' || section === '1';
     const loose = PIECE_PARTS.has(section) && PIECE_KINDS.has(cell.kind);
     (top ? p.upper : loose ? p.piece : p.base).add(mesh);
+    if (section === 'frame' && cell.kind === 'door' && !cell.mist) {
+      const f = this.frames.get(index) ?? { box: new T.Box3(), meshes: [] };
+      f.box.union(mesh.geometry.boundingBox!); f.meshes.push(mesh); mesh.userData.solid = mesh.material;
+      this.frames.set(index, f);
+    }
     if (top) {
       mesh.userData.solid = mesh.material;
       this.heights[index] = Math.max(this.heights[index], mesh.geometry.boundingBox!.max.y);
@@ -402,6 +409,22 @@ export class ArtRoom {
         mesh.material = cut && mode === 'fade' ? ((mesh.userData.fade as T.Material | undefined) ?? this.ghost(solid)) : solid;
       }
       if (cut) count++;
+    }
+    return count;
+  }
+
+  /** Fades the frame of each open doorway that stands between the camera and a figure (cells by index). Returns how many. */
+  clearDoors(cam: T.Vector3, open: ReadonlySet<number>, occupied: Iterable<number>) {
+    const at = [...occupied].map(i => this.cells[i]).filter(Boolean);
+    const ray = new T.Ray(), hit = new T.Vector3();
+    let count = 0;
+    for (const [i, { box, meshes }] of this.frames) {
+      const hides = open.has(i) && at.some(c => [8, 24, 40].some(y => {
+        ray.origin.set(c.x, y, c.z); ray.direction.copy(cam).sub(ray.origin).normalize();
+        return ray.intersectBox(box, hit);
+      }));
+      for (const m of meshes) m.material = hides ? this.ghost(m.userData.solid as T.Material) : m.userData.solid as T.Material;
+      if (hides) count++;
     }
     return count;
   }

@@ -52,6 +52,8 @@ export class ArtBoard {
   /** Hexes with rubble on the table now: a base seats 0.48 study units above it. */
   private rubble = new Set<string>();
   private readonly gateT = new Map<number, number>();
+  /** The hexes with a living figure, by key: an open doorway in front of one is drawn see-through. */
+  private occupied: ReadonlySet<string> = new Set();
   private readonly sheets = new Map<string, Turnaround>();
   private readonly figs = new Set<{ visual: T.Group; cut?: Cutout; frozen: boolean }>();
   private pack: Pack | null = null;
@@ -224,7 +226,16 @@ export class ArtBoard {
     this.root.updateMatrixWorld(true);
     const local = this.root.worldToLocal(camera.position.clone());
     this.lastCamera.copy(camera.position);
+    const open = new Set([...this.gateT].filter(([, t]) => t >= 1).map(([i]) => i));
+    const occupied = this.mapping.hexes.flatMap((h, i) => (h && this.occupied.has(hexKey(h)) ? [i] : []));
+    this.room.clearDoors(local, open, occupied);
     return this.room.settle(local, this.seen);
+  }
+  /** Tells the board which hexes hold a living figure; the walls and doorways settle again on the next frame when that changed. */
+  occupy(hexes: string[]) {
+    if (hexes.length === this.occupied.size && hexes.every(h => this.occupied.has(h))) return;
+    this.occupied = new Set(hexes);
+    this.lastCamera.setScalar(Infinity);
   }
   /** Whether the camera has moved since the walls were last settled. */
   stale(camera: T.Camera) { return this.lastCamera.distanceToSquared(camera.position) > 1e-6; }

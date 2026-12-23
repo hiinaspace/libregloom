@@ -571,12 +571,17 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
 #hud-drawers:not(:has(> :not([hidden]))) { display: none; }
 /* A short window: empty slots are strips, so the hand under them stays in view. */
 @media (max-height: 960px) {
-  .pick-zone:not(.filled) { aspect-ratio: auto; height: 74px; }
+  .pick-zone:not(.filled) { aspect-ratio: auto; height: 74px; background: rgba(10, 14, 20, .9); }
 }
 @media (max-height: 800px) {
   #hud-hero-cluster { top: 126px; gap: 6px; }
   #you { padding: 6px 8px; gap: 4px; }
   #tray[data-mode="pick"] .piles { max-height: 64px; }
+  /* Two empty piles share a line, and the empty slots are thinner: a full hand of ten fits. */
+  #tray[data-mode="pick"] .piles:not(:has(.pile-row)) { grid-template-columns: 1fr 1fr; gap: 24px; }
+  #tray[data-mode="pick"] { gap: 5px; }
+  .pick-zone:not(.filled) { height: 50px; }
+  .pz-empty { padding: 4px 6px; gap: 2px; }
 }
 /* A narrower window: the initiative order is smaller and stands in the gap between the title and the tabs. */
 @media (max-width: 1700px) {

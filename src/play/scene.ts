@@ -37,6 +37,7 @@ const hintGeometry = new T.CircleGeometry(.8, 6);
 /** The rim of a hex in reach: the fill alone is lost on a brown or mossy floor. */
 const rimMaterial = new T.MeshBasicMaterial({ color: '#7df0c4', transparent: true, opacity: .85, depthWrite: false });
 const rimGeometry = new T.RingGeometry(.76, .83, 6);
+const trapRimMaterial = new T.MeshBasicMaterial({ color: '#ff5a3c', transparent: true, opacity: .95, depthWrite: false });
 const emphasisGeometry = new T.RingGeometry(.62, .86, 6);
 const emphasisMaterial = new T.MeshBasicMaterial({ color: '#fff2b8', transparent: true, opacity: .95, depthWrite: false, side: T.DoubleSide });
 // The engine's monster plan: its route, where it may end, and whom it may attack.
@@ -337,6 +338,7 @@ export class PlayScene {
         this.orbit.update(); this.fitTo(focused); this.framed = true; }
     }
     loads.push(...this.placeFigures(view.figures, marks.target ?? marks.actor, reveal ? this.revealMs * .7 : 0));
+    this.art?.occupy(view.figures.filter(f => f.alive).map(f => hexKey(f.hex)));
     this.mark(this.actor, view.figures.find(f => f.id === marks.actor && f.id !== marks.active));
     this.mark(this.target, view.figures.find(f => f.id === marks.target));
     this.mark(this.active, view.figures.find(f => f.id === marks.active));
@@ -344,14 +346,18 @@ export class PlayScene {
     this.updateBatchGhosts(view, marks.batch ?? []);
     this.shownOnce = true;
     this.hints.clear();
+    const traps = new Set(view.board.props.filter(p => p.kind === 'trap').flatMap(p => (p.hexes ?? [p.hex]).map(hexKey)));
     for (const hex of marks.reach ?? []) {
       const m = new T.Mesh(hintGeometry, hintMaterial);
       const { x, z } = hexToWorld(hex);
       m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6;
       m.position.set(x, FLOOR_TOP + .004 + this.lift, z);
-      const rim = new T.Mesh(rimGeometry, rimMaterial);
+      // A trap in reach keeps its own look: a red rim and no green over it.
+      const trap = traps.has(hexKey(hex));
+      const rim = new T.Mesh(rimGeometry, trap ? trapRimMaterial : rimMaterial);
       rim.rotation.copy(m.rotation); rim.position.copy(m.position); rim.position.y += .002;
-      this.hints.add(m, rim);
+      if (!trap) this.hints.add(m);
+      this.hints.add(rim);
     }
     this.drawPlan(view, marks.plan);
     await Promise.all(loads);

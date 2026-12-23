@@ -22,6 +22,8 @@ async function toMonsters(page: Page, name: string) {
     const [a, b] = fixture.hands![hero.id]!.hand!.map(cardId);
     await submit(page, { type: 'plan', plan: { cards: [a, b], lead: a }, hero: hero.id });
   }
+  // The plans arrive one by one: read too early, the view has no current turn yet and looks like the monsters' turn.
+  await expect.poll(async () => (await viewOf(page))?.phase).toBe('turns');
   for (let guard = 0; guard < 8; guard++) {
     const v = (await viewOf(page))!;
     if (v.current?.kind !== 'hero') return;
@@ -123,6 +125,10 @@ for (const [id, said] of [['monster-area', / acts \(/], ['monster-push-pull', /p
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await open(page, `zoo/${id}`, '&monsterDelay=0');
+    // The modifier draws are random: give the heroes enough hit points that a x2 cannot end the scenario before the group's turn ends.
+    for (const f of (await viewOf(page))!.figures.filter(x => x.kind === 'hero')) await submit(page, { type: 'gm', edit: { kind: 'hp', figure: f.id, hp: 40, maxHp: 40 }, reason: 'spec' });
+    await page.getByRole('button', { name: 'Commit changes' }).click();
+    await expect.poll(async () => (await viewOf(page))!.log.some(l => /changes waiting/.test(l.text))).toBe(false);
     await toMonsters(page, `zoo/${id}`);
     let shown = false;
     for (let guard = 0; guard < 30; guard++) {
