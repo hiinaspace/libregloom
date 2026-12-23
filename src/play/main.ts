@@ -225,7 +225,7 @@ let pendingSent = '';
 /** On a guest: the staged table being shown (its checkpoint revision and the ghosts), so a commit can be played out from it. */
 let stagedShown: { base: number; ghosts: { figure: string; hex: Hex }[] } | null = null;
 /** Play-flow actions go straight to the journal even in GM mode (fixtures open in GM mode); only hand edits wait for Commit. */
-const NOT_STAGED = new Set(['rollback', 'propose', 'dismiss', 'gm-commit', 'gm-batch', 'claim', 'claim-all', 'release', 'plan', 'short-rest', 'swap-order', 'use', 'unuse', 'monster', 'monster-mode', 'end-turn', 'result', 'note', 'long-rest', 'hero', 'item', 'section']);
+const NOT_STAGED = new Set(['rollback', 'propose', 'dismiss', 'gm-commit', 'gm-batch', 'claim', 'claim-all', 'release', 'plan', 'short-rest', 'swap-order', 'use', 'unuse', 'monster', 'monster-mode', 'end-turn', 'result', 'note', 'long-rest', 'hero', 'item', 'section', 'defend']);
 
 function attachHostStage() {
   attachStage(hosted ? {
@@ -1690,6 +1690,9 @@ function negateDecision(v: PlayView, x: SeatHero, attacker: string, damage: numb
   if (ui.negate?.key !== key) ui.negate = { key, cards: [] };
   const chosen = ui.negate.cards;
   const hp = figureById(v, x.id)?.hp ?? 0;
+  // The two cards chosen for this round lie in front of the character: they cannot be lost.
+  const planned = v.phase === 'turns' && x.plan && 'cards' in x.plan ? x.plan.cards.map(c => c.id) : [];
+  const spare = (x.hand ?? []).filter(c => !planned.includes(c.id));
   const pile = (cards: CardFace[], from: 'hand' | 'discard', title: string) => cards.length >= (from === 'hand' ? 1 : 2) ? h('div', { className: 'negate-pile', role: 'group', aria: { label: title } },
     h('span', { className: 'section-micro-label', textContent: title }), ...cards.map(c => h('button', {
       type: 'button', className: `negate-card${chosen.includes(c.id) ? ' on' : ''}`, aria: { pressed: String(chosen.includes(c.id)) }, textContent: `${c.initiative} ${c.name}`,
@@ -1699,11 +1702,11 @@ function negateDecision(v: PlayView, x: SeatHero, attacker: string, damage: numb
         ui.negate = { key, cards: chosen.includes(c.id) ? kept.filter(id => id !== c.id) : [...kept, c.id].slice(-2) };
         showDecision(v);
       } }))) : null;
-  const ready = chosen.length === 1 ? (x.hand ?? []).some(c => c.id === chosen[0]) : chosen.length === 2;
+  const ready = chosen.length === 1 ? spare.some(c => c.id === chosen[0]) : chosen.length === 2;
   return {
     prompt: `${x.name}: ${attacker} hits for ${damage} damage (${hp} HP${damage >= hp ? ', this exhausts you' : ` → ${hp - damage}`}).`,
     detail: 'Suffer it, or lose 1 card from your hand or 2 from your discard pile to negate it.',
-    extras: [pile(x.hand ?? [], 'hand', 'Hand: lose 1'), pile(x.discard, 'discard', 'Discard: lose 2')],
+    extras: [pile(spare, 'hand', 'Hand: lose 1'), pile(x.discard, 'discard', 'Discard: lose 2')],
     buttons: [
       { label: `Suffer ${damage} damage`, primary: !ready, run: () => submit({ type: 'defend' }) },
       { label: chosen.length === 2 ? 'Lose 2 cards' : 'Lose card', primary: ready, disabled: !ready, run: () => submit({ type: 'defend', lose: chosen }) },

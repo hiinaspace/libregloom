@@ -74,6 +74,11 @@ export interface MonsterDeck { draw: number[]; discard: number[]; current: numbe
 export type Plan = { cards: [number, number]; lead: number } | { rest: true };
 /** A played half; `applied` when the table already resolved effects from it (it can then only be undone from the log). */
 export interface Used { card: number | 'basic'; half: Half; applied?: boolean }
+/** The hand cards a character may lose to negate damage: not the two chosen for this round, which lie in front of it once the turns begin. */
+export function spareHand(h: { hand: number[]; plan?: Hero['plan'] }, phase: PlayState['phase']): number[] {
+  const plan = h.plan;
+  return phase === 'turns' && plan && 'cards' in plan ? h.hand.filter(c => !plan.cards.includes(c)) : h.hand;
+}
 export interface Hero {
   id: string; seat: number | null; member: SeatMember; className: string; level: number;
   hand: number[]; discard: number[]; lost: number[]; active: number[];
@@ -1663,6 +1668,8 @@ export function createRules(content: Content) {
         return next;
       }
       case 'finish': {
+        // Tables saved before a dead attacker's turn ended by itself hold a finish for it here: nothing is left to do.
+        if (mt && !mt.figure && mt.done.length && !mt.manual) { s.event = ''; return s; }
         need(mt?.figure && !mt.defending && !pendingOf(mt, name), 'There is no monster attack to finish.');
         s.event = settle(s, mt!).trim();
         return s;
@@ -2563,8 +2570,8 @@ export function createRules(content: Content) {
         let paid = '';
         if (lose.length) {
           need(pending!.damage !== undefined, 'There is no damage to negate yet.');
-          const from = lose.length === 1 && target!.hand.includes(lose[0]) ? 'hand' : lose.length === 2 && lose.every(c => target!.discard.includes(c)) ? 'discard' : null;
-          need(from, 'Lose one card from your hand or two from your discard pile.');
+          const from = lose.length === 1 && spareHand(target!, s.phase).includes(lose[0]) ? 'hand' : lose.length === 2 && lose.every(c => target!.discard.includes(c)) ? 'discard' : null;
+          need(from, 'Lose one card from your hand (not one chosen for this round) or two from your discard pile.');
           target![from!] = target![from!].filter(c => !lose.includes(c));
           target!.lost.push(...lose);
           paid = lose.map(c => content.cards.get(c)?.name ?? `card ${c}`).join(' and ');
@@ -2647,7 +2654,7 @@ export function createRules(content: Content) {
           s.event = `${targetHero!.member.name} may use ${offered.map(x => x.name).join(' or ')} before ${label(s, a!.id)} attacks.`;
           return s;
         }
-        if (s.negate && targetHero && !action.settled && (targetHero.hand.length >= 1 || targetHero.discard.length >= 2)) {
+        if (s.negate && targetHero && !action.settled && (spareHand(targetHero, s.phase).length >= 1 || targetHero.discard.length >= 2)) {
           // Play the attack on a copy to learn the damage. The cards come off the same deck in the same order when it is made for real.
           const tried = act(s, 0, { ...action, auto: true, settled: true }).lastHurt?.[t!.id] ?? 0;
           if (tried > 0) {
@@ -2995,11 +3002,6 @@ export function createRules(content: Content) {
       if (mover && (mover.kind === 'hero' || mover.kind === 'summon')) throw Error('Move with the card: play its move and draw the path, or use GM mode to place a figure by hand.');
     }
     if (!isPlayerId(seat)) throw Error('Unknown player.');
-    // Checked on the way in, not in `act`, so tables saved before still replay.
-    if (action.type === 'short-rest' && !action.redraw) {
-      const h = action.hero ? state.heroes.find(x => x.id === action.hero) : undefined;
-      if (h && h.discard.length >= 2 && h.hand.length + h.discard.length < 3) throw Error('A short rest would leave one card, too few to play or rest. Take a long rest instead.');
-    }
     // `auto` and `defend` only bridge the internal pause/resume path.  A
     // journal/client command must not be able to bypass the defender's choice
     // or spend an item on the defender's behalf.
@@ -3243,6 +3245,12 @@ export function createRules(content: Content) {
   /** Why a live command is refused before it reaches `apply`: a player with no character only watches (they may still take one, leave a note or propose going back). Replays never ask. */
   function allows(history: readonly PlayState[], command: { seat: number; action: Action }): string | null {
     const state = history[history.length - 1];
+    const { action } = command;
+    // Here and not in `act`, so tables saved before the rule was checked still open.
+    if (action.type === 'short-rest' && !action.redraw) {
+      const h = state.heroes.find(x => (action.hero ? x.id === action.hero : x.seat === command.seat));
+      if (h && h.discard.length >= 2 && h.hand.length + h.discard.length < 3) return 'A short rest would leave one card, too few to play or rest. Take a long rest instead.';
+    }
     if (command.seat === 0 || state.heroes.some(h => h.seat === command.seat)) return null;
     return ['claim', 'note', 'propose'].includes(command.action.type) ? null : 'You are watching. Take a character to play.';
   }

@@ -6,6 +6,7 @@ import { nextMonsterAction } from '../../src/engine/monster-turn';
 import type { Hex } from '../../src/hex';
 import type { Content } from '../../src/play/content';
 import type { Action, PlayState, PlayView, Rules } from '../../src/play/rules';
+import { spareHand } from '../../src/play/rules';
 
 export interface Table { content: Content; rules: Rules }
 export interface Played { action: Action; /** Who does it: the engine by itself, or a person controlling this character. */ by: 'engine' | string }
@@ -61,7 +62,7 @@ export function settle(t: Table, l: Line, manual: string[] = []): Line {
     if (s.pendingDefence) {
       const d = s.pendingDefence; const flat = () => 0;
       const h = s.heroes.find(x => x.id === d.target)!;
-      const lose: number[][] = d.damage === undefined ? [] : [...h.hand.map(c => [c]), ...(h.discard.length >= 2 ? [h.discard.slice(0, 2), h.discard.slice(-2)] : [])];
+      const lose: number[][] = d.damage === undefined ? [] : [...spareHand(h, s.phase).map(c => [c]), ...(h.discard.length >= 2 ? [h.discard.slice(0, 2), h.discard.slice(-2)] : [])];
       const tries: Action[] = [...d.items.map(i => ({ type: 'defend', items: [i.index] }) as Action), { type: 'defend' }, ...lose.map(cards => ({ type: 'defend', lose: cards }) as Action)];
       const done = tries.map(a => push(t, l, a, d.target));
       // Items recover on a rest: prefer using one when it is no worse.

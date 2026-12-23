@@ -150,8 +150,8 @@ export function overlayPending(live: PlayView, pending: PendingBatch | null | un
 /** True when the pending batch applies to this live view and the table is paused. */
 export const paused = (pending: PendingBatch | null | undefined, live: PlayView | null) => Boolean(pending && live && pending.base === live.revision);
 
-/** What a seat other than the host may still send while the table is paused: choosing cards, taking a character, asking to go back. */
-export const ALLOWED_WHILE_PAUSED = new Set(['plan', 'claim', 'propose', 'dismiss', 'note']);
+/** What a seat other than the host may still send while the table is paused: choosing cards, taking a character, answering an attack on it, asking to go back. */
+export const ALLOWED_WHILE_PAUSED = new Set(['plan', 'claim', 'propose', 'dismiss', 'note', 'defend']);
 /** Edits by hand: the table's own numbers, piles and tokens. Only the host makes them, and only in GM mode. */
 export const HAND_EDITS = new Set(['hp', 'condition', 'bonus', 'element', 'zone', 'xp', 'modifier-card', 'gm']);
 /** Everything a seat other than the host may not send: the hand edits, and the host's own rulings. */

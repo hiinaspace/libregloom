@@ -37,7 +37,7 @@ test('one card from the hand, or two from the discard pile, negates the damage a
 test('other combinations are refused and leave the question open', () => {
   const { t, hand, discard } = asked();
   t.act(hit);
-  for (const lose of [[discard[0]], hand, [hand[0], discard[0]], [...hand, ...discard], [999_999]]) assert.throws(() => t.act({ type: 'defend', lose }), /Lose one card from your hand or two/);
+  for (const lose of [[discard[0]], hand, [hand[0], discard[0]], [...hand, ...discard], [999_999]]) assert.throws(() => t.act({ type: 'defend', lose }), /Lose one card from your hand/);
   assert.equal(t.state().pendingDefence?.damage, 4);
 });
 
@@ -84,4 +84,16 @@ test('a player cannot send the engine\'s own answer with an attack', () => {
     assert.throws(() => t.act({ ...hit, ...forged }), /reserved for the rules engine/);
     assert.throws(() => t.act({ ...hit, ...forged }, 1), Error);
   }
+});
+
+test('a card chosen for this round cannot be lost, and is not asked about when it is all there is', () => {
+  const { t, hp, hand, discard, hero } = asked();
+  hero().plan = { cards: [hand[0], hand[1]], lead: hand[0] } as never; t.state().phase = 'turns';
+  t.act(hit);
+  assert.throws(() => t.act({ type: 'defend', lose: [hand[0]] }), /not one chosen for this round/);
+  t.act({ type: 'defend', lose: discard });
+  assert.equal(t.fig('rope').hp, hp);
+  const only = asked(); only.hero().plan = { cards: [only.hand[0], only.hand[1]], lead: only.hand[0] } as never;
+  only.t.state().phase = 'turns'; only.hero().discard = [];
+  assert.equal(only.t.act(hit).pendingDefence, undefined, 'nothing it could pay with');
 });

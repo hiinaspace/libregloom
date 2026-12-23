@@ -59,6 +59,8 @@ test('short rest: refused with two cards left in all, since the one it leaves ca
   for (const card of [...hero(t, id).hand]) t.act({ type: 'zone', hero: id, card, to: 'lost' });
   for (const card of hero(t, id).discard.slice(2)) t.act({ type: 'zone', hero: id, card, to: 'lost' });
   assert.deepEqual([hero(t, id).hand.length, hero(t, id).discard.length], [0, 2]);
-  assert.throws(() => t.act({ type: 'short-rest', hero: id }), /long rest instead/);
+  for (const seat of [0, 1]) assert.match(t.rules.allows(t.history, { seat, action: { type: 'short-rest', hero: id } }) ?? '', /long rest instead/);
+  const saved = t.rules.apply(t.history, { id: 'old', revision: t.history.length - 1, seat: 0, action: { type: 'short-rest', hero: id } });
+  assert.equal(saved.heroes.find(h => h.id === id)!.hand.length, 1, 'a table saved with such a rest still opens');
   t.act({ type: 'plan', plan: { rest: true }, hero: id });
 });

@@ -214,10 +214,11 @@ export async function monsterTurn(s: Seat, attack: boolean) {
     await s.page.getByRole('button', { name: `Attack ${h.label}` }).click();
     await expect.poll(async () => (await viewOf(s.page))!.revision).toBeGreaterThan(before);
     // A character with a ready defensive item is asked first; the host may answer for anyone.
-    if ((await viewOf(s.page))!.pendingDefence) {
+    // Then, on tables with the rule, whether it suffers the damage.
+    for (let v2 = (await viewOf(s.page))!; v2.pendingDefence; v2 = (await viewOf(s.page))!) {
       const host = hostFor(s.page);
-      await host.getByRole('button', { name: 'Skip defensive item' }).click();
-      await expect.poll(async () => (await viewOf(s.page))!.pendingDefence ?? null).toBeNull();
+      await host.getByRole('button', { name: /^(Skip defensive item|Suffer \d+ damage)$/ }).click();
+      await expect.poll(async () => (await viewOf(s.page))!.revision).toBeGreaterThan(v2.revision);
     }
     if ((await viewOf(s.page))!.result) return;
   }
