@@ -18,6 +18,8 @@ const salt = Number(process.env.ANY_CLASS_SEED ?? 1);
 const strong = process.env.ANY_CLASS_STRONG === '1';
 /** `guest` puts every character in a guest's hands, in a page of its own; the host only helps when the guest has nothing to press. */
 const guest = process.env.ANY_CLASS_GUEST === '1';
+/** `table` is a real evening: the host and two guests play one character each at the same time, and every few seconds somebody's page reloads. */
+const table = process.env.ANY_CLASS_TABLE === '1';
 const parties = [['tinkerer', 'mindthief', 'cragheart'], ['spellweaver', 'cragheart', 'silent-knife'], ['mindthief', 'bruiser', 'spellweaver'], ['tinkerer', 'silent-knife', 'bruiser']];
 
 test.describe('any starting class', () => {
@@ -56,7 +58,7 @@ test.describe('any starting class', () => {
           }, 100);
         });
       }
-      const out = await player.evaluate(async ([ms, s0, bold, remote]) => {
+      const playPage = async ([ms, s0, bold, remote, own]: readonly [number, number, boolean, boolean, string[] | null]) => {
         type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
         const w = window as Any; let r = s0 * 7919 + 1;
         const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
@@ -94,10 +96,12 @@ test.describe('any starting class', () => {
         const until = Date.now() + ms; let same = 0, last = -1, summonRests = 0;
         while (Date.now() < until) {
           const v = w.playView();
+          if (!v) { await tick(20); continue; } // the host's page is reloading
           if (v.result) break;
-          if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > (remote ? 160 : 60)) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, summonRests, result: null };
+          if (own) { /* the test watches a shared table for quiet spells, across reloads */ }
+          else if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > (remote ? 160 : 60)) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, summonRests, result: null };
           if (v.phase === 'select') {
-            const h = v.heroes.find((x: Any) => !x.ready && !x.exhausted);
+            const h = v.heroes.find((x: Any) => !x.ready && !x.exhausted && (!own || own.includes(x.id)));
             if (h) {
               const hand = [...(h.hand ?? [])].sort(() => rnd() - .5);
               if (hand.length < 2 || (h.discard.length >= 2 && rnd() < (bold ? .04 : .3))) send({ type: 'plan', hero: h.id, plan: { rest: true } });
@@ -105,6 +109,8 @@ test.describe('any starting class', () => {
             }
             await settle(v.revision); continue;
           }
+          // Each player answers for their own character; the host's page answers for the monsters.
+          if (own && !(v.pendingDefence ? (own.includes(v.pendingDefence.target) || (own.includes('h0') && !v.heroes.some((x: Any) => x.id === v.pendingDefence.target))) : v.current?.kind === 'hero' ? own.includes(v.current.id) : own.includes('h0'))) { await tick(20); continue; }
           const c = v.hero?.choice; const me = v.current?.kind === 'hero' ? v.heroes.find((x: Any) => x.id === v.current.id) : null;
           if (me && v.hero && me.plan && 'rest' in me.plan) summonRests++;
           if (!v.pendingDefence && same < 40) {
@@ -122,11 +128,35 @@ test.describe('any starting class', () => {
           pressed[label] = (pressed[label] ?? 0) + 1;
           const wasMine = v.current?.kind === 'hero' || v.pendingDefence;
           b.click(); await settle(v.revision);
-          if (wasMine && look() === before) { for (let i = 0; i < (remote ? 60 : 1) && look() === before; i++) await tick(60); if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
+          if (wasMine && look() === before) { for (let i = 0; i < (remote ? 60 : 1) && look() === before; i++) await tick(60); if (own && look() === before) { bar().find(x => x.textContent === b.textContent)?.click(); await tick(1500); } if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
         }
-        const v = w.playView();
+        let v = w.playView(); while (!v) { await tick(20); v = w.playView(); }
         return { left: v.figures.filter((f: Any) => f.kind === 'monster' && f.alive !== false).length, closed: v.board.props.filter((x: Any) => x.kind === 'door' && !x.open).length, bar: document.querySelector('#decision')?.textContent, stuck: null, revision: v.revision, round: v.round, refused, pressed, summonRests, result: v.result };
-      }, [seconds * 1000, seed, strong, guest] as const);
+      };
+      let out = {} as Awaited<ReturnType<typeof playPage>>; let reloads = 0;
+      if (!table) out = await player.evaluate(playPage, [seconds * 1000, seed, strong, guest, null] as const);
+      else {
+        const seats = [page]; const room = await roomLink(page);
+        for (const n of [1, 2]) {
+          const p = await context.newPage(); await joinRoom(p, room, `Guest ${n}`); const seat = (await viewOf(p))!.seat; seats.push(p);
+          await page.evaluate(([h, s]) => (window as unknown as { playSubmit(a: unknown): void }).playSubmit({ type: 'claim', hero: h, seat: s, keep: true }), [`h${n}`, seat] as const);
+          await expect.poll(async () => (await viewOf(p))!.controls).toEqual([`h${n}`]);
+        }
+        const all: Record<string, number> = {}; const end = Date.now() + seconds * 1000;
+        let quiet = 0, seen = -1;
+        for (let turn = 0; Date.now() < end; turn++) {
+          const outs = await Promise.all(seats.map((p, n) => p.evaluate(playPage, [5000, seed * 100 + turn * 3 + n, strong, true, [`h${n}`]] as const)));
+          for (const o of outs) for (const [k, n] of Object.entries(o.refused)) all[k] = (all[k] ?? 0) + n;
+          out = { ...(outs.find(o => o.stuck) ?? outs[0]), refused: all };
+          if (out.revision === seen) quiet++; else { quiet = 0; seen = out.revision; }
+          if (quiet >= 3) out.stuck = (await Promise.all(seats.map(p => p.evaluate(() => document.querySelector('#decision')?.textContent ?? '(no bar)')))).join(' || ');
+          if (out.stuck || out.result) break;
+          const who = seats[turn % 3]; await who.reload(); await ready(who); reloads++;
+        }
+        const last = await Promise.all(seats.map(viewOf));
+        await expect.poll(async () => new Set((await Promise.all(seats.map(viewOf))).map(v => v?.revision)).size, { message: `every page shows the same table (${last.map(v => v?.revision)})` }).toBe(1);
+        console.log(`${party.join('+')} s${scenario}: ${reloads} reloads, revision ${out.revision}, round ${out.round}, ${out.result ?? 'running'}`);
+      }
       const dir = process.env.ANY_CLASS_OUT;
       if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${party.join('+')}-s${scenario}-${seed}.json`), JSON.stringify({ out, helped: guest ? await page.evaluate(() => (window as unknown as { helped: unknown }).helped) : {}, journal: await page.evaluate(k => JSON.parse(localStorage.getItem(k)!), kept) })); }
       await info.attach('journal', { body: await page.evaluate(k => localStorage.getItem(k)!, kept), contentType: 'application/json' });
