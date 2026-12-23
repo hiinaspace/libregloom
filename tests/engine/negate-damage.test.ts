@@ -77,3 +77,11 @@ test('a long rest still ends when its discards were lost to negate damage', () =
   assert.equal(hero().rested, true);
   t.act({ type: 'end-turn' });
 });
+
+test('a player cannot send the engine\'s own answer with an attack', () => {
+  for (const forged of [{ negated: true }, { settled: true }, { negated: false }]) {
+    const { t } = asked();
+    assert.throws(() => t.act({ ...hit, ...forged }), /reserved for the rules engine/);
+    assert.throws(() => t.act({ ...hit, ...forged }, 1), Error);
+  }
+});

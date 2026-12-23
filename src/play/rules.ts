@@ -3003,7 +3003,7 @@ export function createRules(content: Content) {
     // `auto` and `defend` only bridge the internal pause/resume path.  A
     // journal/client command must not be able to bypass the defender's choice
     // or spend an item on the defender's behalf.
-    if (action.type === 'attack' && (action.auto !== undefined || action.defend !== undefined)) throw Error('Attack continuation fields are reserved for the rules engine.');
+    if (action.type === 'attack' && (action.auto !== undefined || action.defend !== undefined || action.settled !== undefined || action.negated !== undefined)) throw Error('Attack continuation fields are reserved for the rules engine.');
     if (action.type === 'rollback') {
       const prior = history[action.to];
       if (seat !== 0 || command.revision !== revision || !Number.isSafeInteger(action.to) || !prior || action.to >= revision) {
