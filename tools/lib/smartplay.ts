@@ -49,7 +49,7 @@ export function roundsLeft(hand: number, discard: number): number {
 
 function value(s: PlayState, far: (h: Hex) => number): number {
   if (s.result) return s.result === 'won' ? 1e5 : -1e5;
-  let v = s.revealed.length * 30;
+  let v = s.revealed.length * 80;
   for (const h of s.heroes) {
     const f = s.figures.find(x => x.id === h.id);
     if (h.exhausted || !f?.alive) { v -= 90; continue; }
