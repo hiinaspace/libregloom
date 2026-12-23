@@ -2400,7 +2400,8 @@ export function createRules(content: Content) {
     };
     const actor = seat === 0 ? 'Host' : `Seat ${seat + 1}`;
     if (s.result && !['result', 'note', 'propose', 'dismiss', 'hp', 'condition', 'zone', 'xp', 'item', 'gm', 'defend'].includes(action.type)) throw Error('The scenario is over.');
-    if (s.pendingDefence && !['defend', 'note', 'propose'].includes(action.type)) throw Error('Wait for the target to answer the attack.');
+    // Who holds a character may change while its choice is open: a player can drop out just then, and the choice goes along.
+    if (s.pendingDefence && !['defend', 'note', 'propose', 'claim', 'release', 'claim-all'].includes(action.type)) throw Error('Wait for the target to answer the attack.');
     switch (action.type) {
       case 'claim': {
         const target = heroOf(s, action.hero);

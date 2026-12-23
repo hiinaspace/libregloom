@@ -103,3 +103,14 @@ test('a guest may answer an attack while the host has GM mode on', () => {
   assert.equal(pauseGate(1, { type: 'defend' }, { gm: true }), null);
   assert.match(pauseGate(1, { type: 'attack' }, { gm: true }) ?? '', /adjusting the table/);
 });
+
+test('the character may change hands while the question is open, and the new player answers it', () => {
+  const { t, hp } = asked();
+  const attacked = t.act(hit).pendingDefence;
+  for (const step of [{ type: 'release', hero: 'rope' }, { type: 'claim-all' }, { type: 'claim', hero: 'rope', seat: 2, keep: true }] as const) {
+    assert.deepEqual(t.act(step).pendingDefence, attacked, `${step.type} leaves the question as it was`);
+  }
+  assert.throws(() => t.act({ type: 'defend' }, 1), /./, 'somebody else still cannot answer');
+  t.act({ type: 'defend' }, 2);
+  assert.equal(t.fig('rope').hp, hp - 4); assert.equal(t.state().pendingDefence, undefined);
+});
