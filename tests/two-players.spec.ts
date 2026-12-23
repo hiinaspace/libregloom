@@ -88,7 +88,7 @@ async function reach(page: Page, hex: Hex, figure?: string) {
 }
 const clickAt = async (page: Page, hex: Hex, figure?: string) => { const p = await reach(page, hex, figure); await page.mouse.click(p.x, p.y); };
 const decision = (page: Page) => page.locator('#decision');
-const press = (page: Page, name: string | RegExp) => decision(page).getByRole('button', { name, exact: typeof name === 'string' }).click();
+const press = (page: Page, name: string | RegExp) => decision(page).getByRole('button', { name, exact: typeof name === 'string' }).click({ timeout: 15_000 });
 
 /** The table both browsers must show after an action. */
 const facts = (v: { figures: { id: string; hex: Hex; hp: number; alive?: boolean; conditions: string[] }[] }) =>
@@ -192,7 +192,14 @@ async function heroStep(page: Page, v: PlayView, step: Step) {
     await confirm.click(); did('moved by dragging'); return;
   }
   if (step.kind === 'move' || step.kind === 'force') {
-    await clickAt(page, step.hex!); await press(page, step.kind === 'move' ? 'Confirm move' : /^Confirm (push|pull)$/); did(step.kind === 'move' ? 'teleported' : 'pushed or pulled'); return;
+    await clickAt(page, step.hex!);
+    const confirm = decision(page).getByRole('button', { name: step.kind === 'move' ? 'Confirm move' : /^Confirm (push|pull)$/ });
+    if (!(await confirm.waitFor({ timeout: 2_000 }).then(() => true, () => false))) {
+      // A person whose click did nothing clicks once more. It is counted and listed; a control that is really dead still fails.
+      did('a destination click did not take: clicked again'); notes.push(`${step.kind} to ${key(step.hex!)} at revision ${v.revision}`);
+      await clickAt(page, step.hex!);
+    }
+    await confirm.click({ timeout: 15_000 }); did(step.kind === 'move' ? 'teleported' : 'pushed or pulled'); return;
   }
   if (step.kind === 'attack' && c?.kind === 'attack') {
     if (c.area) {

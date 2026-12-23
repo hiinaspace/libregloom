@@ -591,9 +591,9 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
   #order li .order-portrait { width: 30px; height: 30px; }
   #order li .swap { top: 28px; }
 }
-/* On a fixture page that gap holds the fixture panel: the order stays in the middle. */
+/* On a fixture page that gap holds the fixture panel: the order gets its own row. */
 @media (min-width: 1400px) and (max-width: 1700px) {
-  body:has(#zoo-panel:not([hidden])) #order-wrap { left: 50%; transform: translateX(-50%); max-width: calc(100vw - 800px); }
+  body:has(#zoo-panel:not([hidden])) #order-wrap { top: 50px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 800px); }
 }
 /* A narrow one has no such gap: the order gets a row of its own under the tabs. */
 @media (max-width: 1399px) {
