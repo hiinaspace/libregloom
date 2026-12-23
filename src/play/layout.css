@@ -608,3 +608,6 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
 .negate-card { padding: 4px 8px; font-size: 11.5px; border-radius: 5px; border: 1px solid var(--border-btn); background: var(--panel-inset); color: var(--ink-primary); cursor: pointer; }
 .negate-card:hover, .negate-card:focus-visible { border-color: var(--brass-end); }
 .negate-card.on { border-color: var(--brass-end); background: rgba(216, 180, 92, .2); color: #fff3cf; }
+
+/* At the table: the gap above the board, clear of the hand, the decision bar and the drawers (which hold Save scenario). */
+.save-warning { left: 510px; bottom: auto; top: 142px; transform: none; max-width: min(360px, calc(100vw - 920px)); min-width: 240px; }

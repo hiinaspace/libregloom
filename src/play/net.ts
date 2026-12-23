@@ -16,6 +16,7 @@
 // device uses to come back as the same player), optional per-player links the host mints, and the seat links of older
 // versions, which keep working: seat N is player N.
 // TODO: move src/multiplayer.ts onto this once the zoo branch has landed.
+import { saveGame } from '../save';
 import { localLinks, type Connect, type Link } from '../link';
 import { remoteLinks } from '../remote-link';
 import { isAssetPacket, type AssetPacket } from '../assets/transfer';
@@ -243,7 +244,7 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
   function saveRoster() {
     const names: Record<string, string> = {};
     for (const m of members.values()) if (m.name) names[String(m.id)] = m.name;
-    localStorage.setItem(rosterKey(room), JSON.stringify({ identities: Object.fromEntries(identities), names, banned: [...banned] }));
+    saveGame(rosterKey(room), { identities: Object.fromEntries(identities), names, banned: [...banned] });
   }
   loadRoster();
   const nameOf = (id: number) => (id === 0 ? hostName : camp?.names()[id] ?? members.get(id)?.name ?? '') || `Player ${id + 1}`;
@@ -337,7 +338,7 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
       if (refused) throw Error(refused);
       const next = table.game.apply(table.history, command);
       const updated = { ...table.journal, commands: [...table.journal.commands, command] };
-      localStorage.setItem(key, JSON.stringify(updated));
+      saveGame(key, updated);
       table.journal = updated;
       table.history.push(next);
     } catch (error) {
@@ -489,7 +490,7 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
   void navigator.locks.request(key, { ifAvailable: true }, async lock => {
     if (closed) return;
     if (!lock) { render(null, 'This table is already hosted in another tab.', true); return; }
-    if (table) localStorage.setItem(key, JSON.stringify(table.journal));
+    if (table) saveGame(key, table.journal);
     stop = password
       ? transport.remote({ room, password, onHostIdentity: id => { identity = id; options.onHostIdentity?.(id); }, onError: message => publish(0, undefined, message) }, connect)
       : transport.local(room, true, connect);
@@ -537,7 +538,7 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
     note(text: string) { say(text); },
     setHostName(name: string) { hostName = cleanName(name) || hostName; if (ready) publishAll(); },
     /** A table starts (or the session reopens at one): every player gets their view. The caller has saved the journal. */
-    startTable(next: TableParts<A, S, V>) { table = next; localStorage.setItem(key, JSON.stringify(next.journal)); },
+    startTable(next: TableParts<A, S, V>) { table = next; saveGame(key, next.journal); },
     /** The table is over: the session is back in camp. */
     endTable() { table = undefined; },
     /** Sends every player the current camp, players and table. Call after anything the camp changed behind the session's back. */

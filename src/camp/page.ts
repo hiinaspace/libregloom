@@ -1,6 +1,7 @@
 // The camp on the play page: hosts or joins a session whose home is the camp, opens the table from it and brings the
 // party back. src/play/main.ts hands this module its few page hooks (draw a table view, learn that a table opened) and
 // otherwise stays out of the way; the camp draws over the table until a scenario starts.
+import { remember, saveGame } from '../save';
 import { fetchImport, buildRules, type CampaignRules } from '../campaign/data';
 import { loadJournal, saveJournal } from '../campaign/store';
 import { seedFromImport, type CampaignJournal } from '../campaign/state';
@@ -65,7 +66,7 @@ async function rulesAndParty(room: string, save: CampSave): Promise<{ rules: Cam
       rules, limits: ['This is the bundled demo party: invented characters on the bundled encounters.'],
       party: {
         load: () => { const raw = localStorage.getItem(partyKey(room)); return raw ? JSON.parse(raw) as CampaignJournal : bundledJournal(); },
-        save: j => localStorage.setItem(partyKey(room), JSON.stringify(j)),
+        save: j => saveGame(partyKey(room), j),
       },
     };
   }
@@ -78,7 +79,7 @@ async function rulesAndParty(room: string, save: CampSave): Promise<{ rules: Cam
       rules, limits: [`A new ${kind.label} campaign, kept with this camp. ${kind.shopNote}`],
       party: {
         load: () => { const raw = localStorage.getItem(partyKey(room)); return raw ? JSON.parse(raw) as CampaignJournal : { base: newCampaignState(rules, kind), commands: [] }; },
-        save: j => localStorage.setItem(partyKey(room), JSON.stringify(j)),
+        save: j => saveGame(partyKey(room), j),
       },
     };
   }
@@ -177,7 +178,7 @@ export async function hostCamp(code: string, hooks: PageHooks, opts: { headless?
     onChat: (lines, replace) => ui.chatLines(lines, replace),
     chatStore: {
       load: () => { try { return JSON.parse(localStorage.getItem(chatKey(room)) ?? '[]'); } catch { return []; } },
-      save: lines => localStorage.setItem(chatKey(room), JSON.stringify(lines)),
+      save: lines => saveGame(chatKey(room), lines),
     },
     onHostIdentity: id => { identity = id; hooks.identity(id); ui.paint(); },
     onMark: (seat, mark) => hooks.mark?.(seat, mark),
@@ -204,7 +205,7 @@ export async function joinCamp(invite: string, hooks: PageHooks) {
   let name = who === null ? '' : localStorage.getItem(nameKey(room, who)) ?? '';
   if (!name) {
     name = await askName({ title: 'Join the camp', button: 'Join', note: 'Your friends see this name by your characters and in chat.' });
-    if (who !== null) localStorage.setItem(nameKey(room, who), name);
+    if (who !== null) remember(nameKey(room, who), name);
   }
   let guest: ReturnType<typeof joinSession<Action, PlayView, CampView>> | null = null;
   const io: CampIO = {
@@ -216,7 +217,7 @@ export async function joinCamp(invite: string, hooks: PageHooks) {
     take: id => io.send({ type: 'assign', member: id, to: guest?.seat ?? -1 }),
     give: (id, to) => io.send({ type: 'assign', member: id, to }),
     release: id => io.send({ type: 'assign', member: id, to: null }),
-    rename: next => { name = next; guest?.rename(next); if (who !== null) localStorage.setItem(nameKey(room, who), next); },
+    rename: next => { name = next; guest?.rename(next); if (who !== null) remember(nameKey(room, who), next); },
     copy: () => {},
   };
   io.people = people;

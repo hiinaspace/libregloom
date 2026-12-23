@@ -1,5 +1,6 @@
 // camp.html: where a host pitches a camp. Names the host, picks the campaign (the private import, or the bundled
 // demo party), makes the session and opens it on the play page, where the camp lives.
+import { NO_ROOM, remember, saveNow } from '../save';
 import '../style.css';
 import './camp.css';
 import { EDITIONS, currentEdition, editionName, importCommand } from '../edition';
@@ -34,10 +35,10 @@ async function pitch() {
       return;
     }
   }
-  localStorage.setItem('libregloom:name', who);
+  remember('libregloom:name', who);
   const code = tableCode(online.checked);
   const save: CampSave = { version: 1, base: newSession(who), commands: [], meta: { edition, ...(bundled.checked ? { bundled: true } : {}), ...(fresh.checked && !bundled.checked && newCampaignKind(edition) ? { newCampaign: true } : {}) } };
-  localStorage.setItem(campKey(code.split('.')[0]), JSON.stringify(save));
+  if (!saveNow(campKey(code.split('.')[0]), save)) { message.textContent = NO_ROOM; return; }
   location.href = `./play.html?edition=${edition}#host=${code}&camp=1`;
 }
 

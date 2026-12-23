@@ -1,6 +1,7 @@
 // Play an imported scenario at a three-seat table. The host loads the private
 // import, owns the journal and sends each seat a filtered view; every seat
 // (host included) renders only that view and sends commands back.
+import { NO_ROOM, remember, saveNow } from '../save';
 import { hexKey, type Hex } from '../hex';
 import { browserFetch, loadCatalog, loadContent, NEEDS_IMPORTER, type BookPage } from './content';
 import { ago } from './clock';
@@ -490,7 +491,7 @@ function fixtureLobby(name: string) {
     const code = tableCode(online.checked);
     const journal = fixtureJournal(fixture, crypto.getRandomValues(new Uint32Array(1))[0]);
     journal.setup.monsters = newTableMonsters();
-    localStorage.setItem(playKey(roomOf(code)), JSON.stringify(journal));
+    if (!saveNow(playKey(roomOf(code)), journal)) { $('#message').textContent = NO_ROOM; return; }
     location.hash = `host=${code}`;
     location.reload();
   };
@@ -550,7 +551,7 @@ async function lobby() {
         if (!chosen.length) { $('#message').textContent = 'Choose at least one character.'; return; }
         const code = tableCode(online.checked);
         const journal: Journal = { seed: crypto.getRandomValues(new Uint32Array(1))[0], setup: { scenario: select.value, members: chosen.slice(0, 4), edition, monsters: newTableMonsters(), negate: true, ...(new URLSearchParams(location.search).get('heroes') === 'off' ? {} : { heroes: 'auto' as const }) }, commands: [] };
-        localStorage.setItem(playKey(roomOf(code)), JSON.stringify(journal));
+        if (!saveNow(playKey(roomOf(code)), journal)) { $('#message').textContent = NO_ROOM; return; }
         location.hash = `host=${code}`;
         location.reload();
       }, { className: 'primary' }),
@@ -624,7 +625,7 @@ function bootGuest(invite: string) {
       let name = who === null ? '' : localStorage.getItem(key) ?? '';
       if (!name && parsed.kind === 'room') {
         name = await askName({ title: 'Join the table', button: 'Join', note: 'Your friends see this name. Take a character from the Table drawer to play, or just watch.' });
-        if (who !== null) localStorage.setItem(key, name);
+        if (who !== null) remember(key, name);
       }
       const assets = guestAssets();
       const guest = joinSession<Action, PlayView>(invite, { render, name, onMarkAck: id => feedback().ack(id), ...assets.options,
@@ -1249,7 +1250,7 @@ function pickScenarioFile(v: PlayView) {
       if (history[0].scenarioId !== v.scenarioId) throw Error(`That file is a different scenario (${history[0].title ?? history[0].scenarioId}); this table is ${v.title}.`);
       endFlow(`Load ${v.title}?`, `This replaces the current table with revision ${history.length - 1} from the file (${saved.savedAt.slice(0, 16).replace('T', ' ') || 'undated'}). The current game is lost unless you saved it. Friends reconnect by themselves.`, [
         { label: 'Keep the current table', run: () => document.querySelector('#flow-end')?.remove() },
-        { label: 'Load it', primary: true, run: () => { localStorage.setItem(playKey(roomOf(hostCode)), JSON.stringify(saved.journal)); location.reload(); } }]);
+        { label: 'Load it', primary: true, run: () => { if (!saveNow(playKey(roomOf(hostCode)), saved.journal)) { $('#message').textContent = NO_ROOM; return; } location.reload(); } }]);
     } catch (error) { $('#message').textContent = `Could not load: ${(error as Error).message}`; }
   };
   input.click();
