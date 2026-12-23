@@ -275,8 +275,12 @@ test('two players in two browsers finish scenario 1, return to camp and finish s
       const end = await playScenario(host, pages, id);
       results.push(`scenario ${id}: ${end.result} in round ${end.round}`); console.log(results.at(-1), JSON.stringify(counts));
       expect(end.result, 'the page ends the way the game found offline did').toBe(end.expected);
+      for (const p of pages) await p.evaluate(() => { (window as unknown as { oldPage?: boolean }).oldPage = true; });
       await host.getByTestId('return-to-camp').click();
       for (const p of pages) await expect(p.getByTestId('camp')).toBeVisible({ timeout: 30_000 });
+      // Half a second after the return each page loads itself again. A Start pressed before that is lost with the old page (both stay in
+      // camp, everyone still ready), which only a script is quick enough to do.
+      for (const p of pages) await p.waitForFunction(() => !(window as unknown as { oldPage?: boolean }).oldPage && document.querySelector('[data-testid=camp]'), null, { timeout: 30_000 });
       await expect(host.getByTestId('camp-result')).toContainText(end.result === 'won' ? 'won' : 'lost');
       if (shots) for (const [n, p] of pages.entries()) await p.screenshot({ path: `${shots}/camp-after-${id}-seat${n}.png` });
     }
