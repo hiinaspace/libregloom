@@ -6,6 +6,18 @@ import './icons/pack';
 
 let box: HTMLElement | null = null;
 let current: HTMLElement | null = null;
+/** How long a tip outlives the pointer leaving its trigger: enough to cross the gap onto the tip. */
+const LEAVE_MS = 220;
+let leaving: ReturnType<typeof setTimeout> | undefined;
+const stay = () => { clearTimeout(leaving); leaving = undefined; };
+const leave = () => { if (leaving === undefined) leaving = setTimeout(hideTip, LEAVE_MS); };
+/** Whether a point is on the open tip. The tip never takes the pointer itself (pointer-events: none), so it cannot cover a button, a drop
+ *  target or the next icon in a row: those keep working through it. */
+const onTip = (x: number, y: number) => {
+  if (!box || box.hidden) return false;
+  const r = box.getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+};
 
 const tipBox = () => {
   if (box) return box;
@@ -49,6 +61,7 @@ function show(anchor: HTMLElement) {
   const content = key ? tipContent(key, custom) : null;
   if (!content) return;
   const tip = tipBox();
+  stay();
   current = anchor;
   tip.replaceChildren(content);
   tip.dataset.tip = key!;
@@ -59,6 +72,7 @@ function show(anchor: HTMLElement) {
   place(anchor);
 }
 export function hideTip() {
+  stay();
   current = null;
   if (!box) return;
   box.hidden = true;
@@ -69,7 +83,10 @@ export function installTooltips() {
   if (document.documentElement.dataset.glossTips) return;
   document.documentElement.dataset.glossTips = '1';
   const find = (e: Event) => (e.target as Element | null)?.closest?.<HTMLElement>('[data-tip]') ?? null;
-  document.addEventListener('mouseover', e => { const a = find(e); if (a && a !== current) show(a); else if (!a && current) hideTip(); });
+  document.addEventListener('mouseover', e => { const a = find(e); if (a && a !== current) show(a); });
+  // Off the trigger the tip stays while the pointer is on it, and otherwise closes after a short delay.
+  document.addEventListener('mousemove', e => { if (!current) return; if (find(e) === current || onTip(e.clientX, e.clientY)) stay(); else leave(); });
+  document.addEventListener('mouseout', e => { if (current && !e.relatedTarget) leave(); });
   document.addEventListener('focusin', e => { const a = find(e); if (a) show(a); });
   document.addEventListener('focusout', () => hideTip());
   document.addEventListener('scroll', () => hideTip(), true);

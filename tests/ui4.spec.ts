@@ -55,6 +55,24 @@ test.describe('condition tooltips', () => {
     await page.mouse.move(700, 120);
     await expect(tip).toBeHidden();
   });
+
+  test('the tooltip stays while the pointer is on it, closes after it leaves, and never blocks what is behind it', async ({ page }) => {
+    await page.goto('/play.html#bench=condition-tooltips');
+    await ready(page);
+    const tip = page.locator('#gloss-tip'), chip = page.locator('.cond[data-tip="poison"]:visible').first();
+    await expect(chip).toBeVisible({ timeout: 10_000 });
+    const centre = async (l: typeof tip) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const onto = async () => { await chip.hover(); await expect(tip).toBeVisible(); const t = await centre(tip); await page.mouse.move(t.x, t.y, { steps: 6 }); return t; };
+    await onto();
+    await page.waitForTimeout(600); // well past the closing delay
+    await expect(tip).toBeVisible();
+    await expect(tip.locator('.gt-name')).toHaveText('Poison');
+    await page.mouse.move(700, 120);
+    await expect(tip).toBeHidden();
+    // The tip covers nothing: what is behind it still gets the pointer.
+    const t = await onto();
+    expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('#gloss-tip'), t)).toBe(false);
+  });
 });
 
 type SceneHook = { screenOf(h: Hex): { x: number; y: number }; leaving(): string[]; moving(): boolean; batchGhostIds(): string[]; dragState(): { dragging: string | null; drop: unknown; lift: number }; hexUnder(x: number, y: number): Hex | null };
