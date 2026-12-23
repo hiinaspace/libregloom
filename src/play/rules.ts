@@ -63,9 +63,12 @@ export interface TableItem { id: string; name: string; slot: string; usage: stri
 export interface DefenceItem { index: number; name: string; shield: number; reduce: number; retaliate: number; disadvantage: boolean; negate: boolean }
 /** The attack a played card half sets up, so the resolver opens with its values. */
 export interface PendingAttack { hero: string; value: number; range: number; target: number; pierce: number; conditions: string[]; push: number; pull: number; area: boolean; curse: boolean; source: string }
-export interface AttackAction { type: 'attack'; attacker: string; target: string; value: number; pierce?: number; conditions?: Condition[]; mode?: 'advantage' | 'disadvantage' | 'normal'; curse?: boolean; /** The host's ruling: these modifier cards come off the deck first, in this order (what a GM draws to see an attack resolve). */ force?: string[]; /** Engine attacks resolve as one operation, without pausing for item confirmation. */ auto?: boolean; /** Ready defensive item indexes to spend for this attack. */ defend?: number[] }
-/** An attack paused while its target decides whether to spend a defensive item. */
-export interface PendingDefence { attacker: string; target: string; items: DefenceItem[]; attack: Omit<AttackAction, 'type' | 'auto' | 'defend'> }
+export interface AttackAction { type: 'attack'; attacker: string; target: string; value: number; pierce?: number; conditions?: Condition[]; mode?: 'advantage' | 'disadvantage' | 'normal'; curse?: boolean; /** The host's ruling: these modifier cards come off the deck first, in this order (what a GM draws to see an attack resolve). */ force?: string[]; /** Engine attacks resolve as one operation, without pausing for item confirmation. */ auto?: boolean; /** The target has said whether it loses cards. */ settled?: boolean; /** It lost cards: no damage is suffered. */ negated?: boolean; /** Ready defensive item indexes to spend for this attack. */ defend?: number[] }
+/**
+ * An attack paused for its target: first whether to spend a defensive item, then, with the damage known, whether to lose
+ * cards instead of suffering it (`damage` is set for that second question; `attack` keeps the items already chosen).
+ */
+export interface PendingDefence { attacker: string; target: string; items: DefenceItem[]; damage?: number; attack: Omit<AttackAction, 'type' | 'auto' | 'settled' | 'negated'> }
 export interface Deck { draw: string[]; discard: string[]; reshuffle: boolean }
 export interface MonsterDeck { draw: number[]; discard: number[]; current: number | null }
 export type Plan = { cards: [number, number]; lead: number } | { rest: true };
@@ -130,6 +133,10 @@ export interface PlayState {
   pendingAttack?: PendingAttack | null;
   /** A manual attack waits here until its target uses or declines an eligible defensive item. */
   pendingDefence?: PendingDefence | null;
+  /** Damage suffered during the last command, by figure. */
+  lastHurt?: Record<string, number>;
+  /** Characters may lose cards to negate the damage of an attack (see Setup.negate). */
+  negate?: true;
   /** Character cards run an action at a time (src/engine/hero-turn.ts); absent on tables saved before. */
   heroMode?: 'auto';
   /** The card half being played, with what is left of it. */
@@ -152,7 +159,7 @@ export type PlanView = { rest: true } | { cards: CardFace[]; lead: number };
 /** A character as the host seated it: the imported member plus the campaign's loadout when there is one. */
 export type SeatMember = PartyMember & { maxHp?: number; modifiers?: string[]; enhancements?: Enhancement[]; /** The campaign character this seat plays, for handing results back. */ campaignId?: string };
 /** A table's setup: an imported scenario and its party, or a fixture (which brings its own figures). */
-export interface Setup { scenario: string; members: SeatMember[]; edition?: string; fixture?: Fixture; /** New tables run monster turns on their own; absent means by hand. */ monsters?: MonsterMode; /** New tables run character cards an action at a time; absent means by hand. */ heroes?: 'auto' }
+export interface Setup { scenario: string; members: SeatMember[]; edition?: string; fixture?: Fixture; /** New tables run monster turns on their own; absent means by hand. */ monsters?: MonsterMode; /** New tables run character cards an action at a time; absent means by hand. */ heroes?: 'auto'; /** New tables ask before a character suffers damage from an attack: it may lose cards instead. Absent in older saves, which replay without the question. */ negate?: true }
 /** Kept for the bundled tables that were sized by it; players are not limited to it. */
 export const MAX_SEATS = 4;
 /**
@@ -196,7 +203,7 @@ export type Action =
   | { type: 'move'; figure: string; hex: Hex; reason?: string; forced?: 'push' | 'pull'; path?: Hex[]; by?: string; amount?: number; /** A planned walk (monster turns): the hexes crossed, and which of them spring traps. */ route?: Hex[]; springs?: Hex[] }
   | AttackAction
   /** Answer the defensive-item prompt raised by a manual attack. Omitting `items` skips it. */
-  | { type: 'defend'; items?: number[] }
+  | { type: 'defend'; items?: number[]; /** One card from the hand or two from the discard pile, lost to negate the damage. */ lose?: number[] }
   | { type: 'monster'; step: MonsterStep }
   | { type: 'hero'; step: HeroStep }
   | { type: 'monster-mode'; mode: MonsterMode }
@@ -362,6 +369,7 @@ export function createRules(content: Content) {
   function initial(journal: Journal): PlayState {
     const state = build(journal);
     if (journal.setup.monsters) state.monsterMode = journal.setup.monsters;
+    if (journal.setup.negate) state.negate = true;
     if (journal.setup.heroes) state.heroMode = journal.setup.heroes;
     return state;
   }
@@ -562,6 +570,7 @@ export function createRules(content: Content) {
     }
     if (hasCondition(f, 'regenerate')) { dropCondition(f, 'regenerate'); text += ` ${label(s, f.id)} loses regenerate.`; }
     f.hp = Math.max(0, f.hp - amount);
+    if (s.negate) (s.lastHurt ??= {})[f.id] = (s.lastHurt[f.id] ?? 0) + amount;
     text += ` ${label(s, f.id)} suffers ${amount} (${why}), ${f.hp}/${f.maxHp} HP.`;
     if (f.hp === 0) text += kill(s, f);
     return text;
@@ -2363,6 +2372,7 @@ export function createRules(content: Content) {
   function act(state: PlayState, seat: number, action: Action): PlayState {
     const s = clone(state);
     s.lastDraw = action.type === 'attack' ? null : s.lastDraw;
+    delete s.lastHurt;
     const hero = seatHero(s, seat);
     const entry = current(s);
     const turnHero = entry?.kind === 'hero' ? heroOf(s, entry.id) : undefined;
@@ -2375,7 +2385,7 @@ export function createRules(content: Content) {
     };
     const actor = seat === 0 ? 'Host' : `Seat ${seat + 1}`;
     if (s.result && !['result', 'note', 'propose', 'dismiss', 'hp', 'condition', 'zone', 'xp', 'item', 'gm', 'defend'].includes(action.type)) throw Error('The scenario is over.');
-    if (s.pendingDefence && !['defend', 'note', 'propose'].includes(action.type)) throw Error('Wait for the target to use or skip its defensive item.');
+    if (s.pendingDefence && !['defend', 'note', 'propose'].includes(action.type)) throw Error('Wait for the target to answer the attack.');
     switch (action.type) {
       case 'claim': {
         const target = heroOf(s, action.hero);
@@ -2548,6 +2558,17 @@ export function createRules(content: Content) {
         const pending = s.pendingDefence;
         const target = pending && heroOf(s, pending.target);
         need(pending && target && (seat === 0 || target.seat === seat), 'Only the target\'s player or the host can answer this defence.');
+        if (pending!.damage !== undefined) need(!action.items?.length, 'The items for this attack are already chosen.');
+        const lose = [...new Set(action.lose ?? [])];
+        let paid = '';
+        if (lose.length) {
+          need(pending!.damage !== undefined, 'There is no damage to negate yet.');
+          const from = lose.length === 1 && target!.hand.includes(lose[0]) ? 'hand' : lose.length === 2 && lose.every(c => target!.discard.includes(c)) ? 'discard' : null;
+          need(from, 'Lose one card from your hand or two from your discard pile.');
+          target![from!] = target![from!].filter(c => !lose.includes(c));
+          target!.lost.push(...lose);
+          paid = lose.map(c => content.cards.get(c)?.name ?? `card ${c}`).join(' and ');
+        }
         const selected = [...new Set(action.items ?? [])];
         need(selected.length <= pending!.items.length && selected.every(index => Number.isInteger(index) && pending!.items.some(item => item.index === index)), 'Choose one of the offered defensive items.');
         const names: string[] = [];
@@ -2557,8 +2578,12 @@ export function createRules(content: Content) {
           names.push(it!.name);
         }
         delete s.pendingDefence;
-        const next = act(s, 0, { type: 'attack', ...pending!.attack, auto: true, ...(selected.length ? { defend: selected } : {}) });
-        const answer = `${target!.member.name} ${names.length ? `uses ${names.join(' and ')} in defence` : 'declines a defensive item'}.`;
+        const answered = pending!.damage !== undefined;
+        const next = act(s, 0, { type: 'attack', ...pending!.attack, auto: true, ...(answered ? { settled: true, negated: Boolean(paid) } : {}), ...(selected.length ? { defend: selected } : {}) });
+        const answer = answered ? (paid ? `${target!.member.name} loses ${paid} to negate the damage.` : `${target!.member.name} takes the damage.`)
+          : `${target!.member.name} ${names.length ? `uses ${names.join(' and ')} in defence` : 'declines a defensive item'}.`;
+        // The items are chosen and the damage is known: the second question, with the monster's turn still waiting as it was.
+        if (next.pendingDefence) { next.event = `${answer} ${next.event ?? ''}`.trim(); return next; }
         const paused = next.monsterTurn?.defending;
         if (paused) {
           const logs = [...paused.logs, next.event ?? ''];
@@ -2617,10 +2642,20 @@ export function createRules(content: Content) {
         if (action.force?.length) need(seat === 0, 'Only the host can choose the modifier cards.');
         const offered = targetHero && !t!.conditions.includes('impair') ? defenceItems(targetHero) : [];
         if (!action.auto && !action.defend?.length && offered.length) {
-          const { type: _type, auto: _auto, defend: _defend, ...attack } = action;
+          const { type: _type, auto: _auto, defend: _defend, settled: _settled, negated: _negated, ...attack } = action;
           s.pendingDefence = { attacker: a!.id, target: t!.id, items: offered, attack };
           s.event = `${targetHero!.member.name} may use ${offered.map(x => x.name).join(' or ')} before ${label(s, a!.id)} attacks.`;
           return s;
+        }
+        if (s.negate && targetHero && !action.settled && (targetHero.hand.length >= 1 || targetHero.discard.length >= 2)) {
+          // Play the attack on a copy to learn the damage. The cards come off the same deck in the same order when it is made for real.
+          const tried = act(s, 0, { ...action, auto: true, settled: true }).lastHurt?.[t!.id] ?? 0;
+          if (tried > 0) {
+            const { type: _type, auto: _auto, settled: _settled, negated: _negated, ...attack } = action;
+            s.pendingDefence = { attacker: a!.id, target: t!.id, items: [], damage: tried, attack };
+            s.event = `${label(s, a!.id)} hits ${targetHero.member.name} for ${tried} damage.`;
+            return s;
+          }
         }
         const itemDefences = (action.defend ?? []).map(index => {
           need(targetHero && Number.isInteger(index), 'Only a character can use a defensive item.');
@@ -2667,7 +2702,7 @@ export function createRules(content: Content) {
         const reduced = itemDefences.reduce((total, item) => total + item.effect.reduce, 0);
         const itemRetaliate = itemDefences.reduce((total, item) => total + item.effect.retaliate, 0);
         const shield = Math.max(0, (st?.shield ?? 0) + t!.shield + bonus.shield + itemShield - (action.pierce ?? 0));
-        const dealt = itemDefences.some(x => x.effect.negate) ? 0 : Math.max(0, value - shield - reduced);
+        const dealt = action.negated || itemDefences.some(x => x.effect.negate) ? 0 : Math.max(0, value - shield - reduced);
         let text = `${label(s, a!.id)} attacks ${label(s, t!.id)}: ${action.value}${t!.conditions.includes('poison') ? ' +1 poison' : ''}, draws ${cards.join(' and ')}${mode ? ` (${mode}, uses ${chosen})` : ''} = ${value}${shield ? `, shield ${shield}` : ''}.`;
         if (itemDefences.length) text += ` ${targetHero!.member.name} uses ${itemDefences.map(x => x.item.name).join(' and ')}${itemDefences.some(x => x.effect.negate) ? ', negating the damage' : reduced ? `, reducing damage by ${reduced}` : ''}.`;
         text += damage(s, t!, dealt, 'attack') || ` No damage.`;
@@ -3144,7 +3179,7 @@ export function createRules(content: Content) {
       art: { edition: String((scenario as { edition?: string }).edition ?? ''), index: String((scenario as { index?: string }).index ?? ''), layout: String((scenario as { layout?: string }).layout ?? '') },
       lootDeck: s.lootDeck ? { draw: s.lootDeck.draw.length, drawn: s.lootDeck.drawn } : null,
       pendingAttack: s.pendingAttack ?? null,
-      pendingDefence: s.pendingDefence ? { attacker: s.pendingDefence.attacker, target: s.pendingDefence.target, items: s.pendingDefence.items } : null,
+      pendingDefence: s.pendingDefence ? { attacker: s.pendingDefence.attacker, target: s.pendingDefence.target, items: s.pendingDefence.items, ...(s.pendingDefence.damage !== undefined ? { damage: s.pendingDefence.damage } : {}) } : null,
       heroMode: s.heroMode ?? null,
       hero: s.heroTurn ? (() => {
         const ht = s.heroTurn!;

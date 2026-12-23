@@ -157,6 +157,8 @@ const ui = {
   restConfirm: {} as Record<string, 'long' | 'short'>, restAccepted: new Set<string>(),
   /** The discard to lose on a long rest (by character), picked in the pile or the list. */
   restLose: {} as Record<string, number>,
+  /** The cards picked to lose instead of suffering damage, for the question at one revision. */
+  negate: null as { key: string; cards: number[] } | null,
   /** The GM's short rest: the discard named to be lost (absent: drawn at random on commit), by character. */
   restDraw: {} as Record<string, number>,
   /** A half waiting on the answer to "consume?" (a table that resolves halves by hand), and the halves the player declined to consume for (hero, round and source). */
@@ -547,7 +549,7 @@ async function lobby() {
           : quick.filter(l => l.querySelector('input')!.checked).map(l => quickMember(classes.find(c => c.id === l.querySelector('input')!.value)!));
         if (!chosen.length) { $('#message').textContent = 'Choose at least one character.'; return; }
         const code = tableCode(online.checked);
-        const journal: Journal = { seed: crypto.getRandomValues(new Uint32Array(1))[0], setup: { scenario: select.value, members: chosen.slice(0, 4), edition, monsters: newTableMonsters(), ...(new URLSearchParams(location.search).get('heroes') === 'off' ? {} : { heroes: 'auto' as const }) }, commands: [] };
+        const journal: Journal = { seed: crypto.getRandomValues(new Uint32Array(1))[0], setup: { scenario: select.value, members: chosen.slice(0, 4), edition, monsters: newTableMonsters(), negate: true, ...(new URLSearchParams(location.search).get('heroes') === 'off' ? {} : { heroes: 'auto' as const }) }, commands: [] };
         localStorage.setItem(playKey(roomOf(code)), JSON.stringify(journal));
         location.hash = `host=${code}`;
         location.reload();
@@ -1681,13 +1683,41 @@ function gmPendingDecision(v: PlayView): Decision | null {
   };
 }
 
+/** The damage is known: suffer it, or lose one card from the hand or two from the discard pile. */
+function negateDecision(v: PlayView, x: SeatHero, attacker: string, damage: number): Decision {
+  const key = `${v.revision}`;
+  if (ui.negate?.key !== key) ui.negate = { key, cards: [] };
+  const chosen = ui.negate.cards;
+  const hp = figureById(v, x.id)?.hp ?? 0;
+  const pile = (cards: CardFace[], from: 'hand' | 'discard', title: string) => cards.length >= (from === 'hand' ? 1 : 2) ? h('div', { className: 'negate-pile', role: 'group', aria: { label: title } },
+    h('span', { className: 'section-micro-label', textContent: title }), ...cards.map(c => h('button', {
+      type: 'button', className: `negate-card${chosen.includes(c.id) ? ' on' : ''}`, aria: { pressed: String(chosen.includes(c.id)) }, textContent: `${c.initiative} ${c.name}`,
+      onclick: () => {
+        // One card from the hand, or two from the discard: a pick from the other pile starts over.
+        const kept = from === 'hand' ? [] : chosen.filter(id => x.discard.some(d => d.id === id));
+        ui.negate = { key, cards: chosen.includes(c.id) ? kept.filter(id => id !== c.id) : [...kept, c.id].slice(-2) };
+        showDecision(v);
+      } }))) : null;
+  const ready = chosen.length === 1 ? (x.hand ?? []).some(c => c.id === chosen[0]) : chosen.length === 2;
+  return {
+    prompt: `${x.name}: ${attacker} hits for ${damage} damage (${hp} HP${damage >= hp ? ', this exhausts you' : ` → ${hp - damage}`}).`,
+    detail: 'Suffer it, or lose 1 card from your hand or 2 from your discard pile to negate it.',
+    extras: [pile(x.hand ?? [], 'hand', 'Hand: lose 1'), pile(x.discard, 'discard', 'Discard: lose 2')],
+    buttons: [
+      { label: `Suffer ${damage} damage`, primary: !ready, run: () => submit({ type: 'defend' }) },
+      { label: chosen.length === 2 ? 'Lose 2 cards' : 'Lose card', primary: ready, disabled: !ready, run: () => submit({ type: 'defend', lose: chosen }) },
+    ],
+  };
+}
+
 function mainDecision(v: PlayView): Decision | null {
   const defence = v.pendingDefence;
   if (defence) {
     const target = v.heroes.find(h => h.id === defence.target);
     const attacker = figureById(v, defence.attacker);
     const canAnswer = Boolean(target && (isHost || target.seat === v.seat));
-    if (!canAnswer) return { prompt: `${target?.name ?? 'The target'} is deciding whether to use a defensive item.`, buttons: [] };
+    if (!canAnswer) return { prompt: `${target?.name ?? 'The target'} is deciding ${defence.damage !== undefined ? `whether to lose cards instead of suffering ${defence.damage} damage` : 'whether to use a defensive item'}.`, buttons: [] };
+    if (defence.damage !== undefined) return negateDecision(v, target!, attacker?.label ?? 'the attacker', defence.damage);
     return {
       prompt: `${target?.name ?? 'Target'}: use a defensive item before ${attacker?.label ?? 'the attacker'} attacks?`,
       detail: 'This choice is optional; the item is spent only if you choose it.',

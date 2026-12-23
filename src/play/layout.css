@@ -593,3 +593,10 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
   #message, #result { top: 142px; left: calc(50% + 200px); }
   #message { max-width: min(460px, calc(100vw - 660px)); }
 }
+
+/* The cards to lose instead of suffering damage. */
+.negate-pile { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-height: 92px; overflow-y: auto; }
+.negate-pile .section-micro-label { width: 100%; }
+.negate-card { padding: 4px 8px; font-size: 11.5px; border-radius: 5px; border: 1px solid var(--border-btn); background: var(--panel-inset); color: var(--ink-primary); cursor: pointer; }
+.negate-card:hover, .negate-card:focus-visible { border-color: var(--brass-end); }
+.negate-card.on { border-color: var(--brass-end); background: rgba(216, 180, 92, .2); color: #fff3cf; }

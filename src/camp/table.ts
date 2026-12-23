@@ -38,7 +38,7 @@ const claim = (hero: string, seat: number, i: number): Journal['commands'][numbe
 /** An imported scenario with the party's characters; hero `h<i>` is `plan.members[i]`. */
 export function importedJournal(plan: StartPlan, members: SeatMember[], edition: string, seed: number): Journal {
   return {
-    seed, setup: { scenario: plan.scenario, members, edition, monsters: 'run', heroes: 'auto' },
+    seed, setup: { scenario: plan.scenario, members, edition, monsters: 'run', heroes: 'auto', negate: true },
     commands: plan.members.map((id, i) => claim(`h${i}`, plan.assign[id], i)),
   };
 }

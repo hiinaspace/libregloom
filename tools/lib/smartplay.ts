@@ -60,7 +60,9 @@ export function settle(t: Table, l: Line, manual: string[] = []): Line {
     if (s.result || s.phase !== 'turns') return l;
     if (s.pendingDefence) {
       const d = s.pendingDefence; const flat = () => 0;
-      const tries: Action[] = [...d.items.map(i => ({ type: 'defend', items: [i.index] }) as Action), { type: 'defend' }];
+      const h = s.heroes.find(x => x.id === d.target)!;
+      const lose: number[][] = d.damage === undefined ? [] : [...h.hand.map(c => [c]), ...(h.discard.length >= 2 ? [h.discard.slice(0, 2), h.discard.slice(-2)] : [])];
+      const tries: Action[] = [...d.items.map(i => ({ type: 'defend', items: [i.index] }) as Action), { type: 'defend' }, ...lose.map(cards => ({ type: 'defend', lose: cards }) as Action)];
       const done = tries.map(a => push(t, l, a, d.target));
       // Items recover on a rest: prefer using one when it is no worse.
       l = done.reduce((a, b) => (value(now(b), flat) > value(now(a), flat) ? b : a));
