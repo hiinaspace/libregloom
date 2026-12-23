@@ -7,7 +7,7 @@ import { ENGINE_VERSION } from '../version';
 import { bundleMarks, bundleName } from './bundle';
 import { installCapture } from './capture';
 import { capturePage, encodeImage, type Captured } from './snapshot';
-import { LIMITS, MARK_SCHEMA, MarkStore, validateMark, type Mark, type MarkImage, type Pin } from './store';
+import { KEY as KEY_MARKS, LIMITS, MARK_SCHEMA, MarkStore, validateMark, type Mark, type MarkImage, type Pin } from './store';
 import { actionSummary, elementName, Trail, type TrailEvent } from './trail';
 
 /** What the page tells the feedback layer about the table, set once the page knows it. */
@@ -85,6 +85,7 @@ export class Feedback {
       trail: this.trail, own: e => Boolean(e.closest('.fb-root')), revision: () => this.trail.revision,
       onError: e => this.store.addError(e),
     });
+    addEventListener('storage', e => { if (e.key === KEY_MARKS) this.store.reconcile(); });
     addEventListener('pagehide', () => { try { localStorage.setItem(KEY_TRAIL, JSON.stringify(this.trail.recent(120))); } catch { /* storage full: the trail stays in memory */ } });
     this.mount();
     // Marks a guest could not send (no link at the time) go again until the host acknowledges them.

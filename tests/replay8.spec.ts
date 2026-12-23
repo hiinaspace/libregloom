@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Action, PlayView } from '../src/play/rules';
 import { joinRoom, roomLink } from './play-helpers';
+import { newWindow } from './windows';
 
 const shots = process.env.LIBREGLOOM_PLAY_SCREENSHOTS;
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -108,7 +109,7 @@ test('a guest replays from views the host sends; the host is not interrupted and
   await page.goto('/play.html?fixture=salt-vault');
   await page.getByRole('button', { name: 'Host this table' }).click();
   await ready(page);
-  const guest = await context.newPage();
+  const guest = await newWindow(context);
   await joinRoom(guest, await roomLink(page), 'Guest');
   await expect.poll(async () => (await viewOf(guest))?.revision).toBe(0);
   const target = (await viewOf(page))!.figures.find(f => f.kind === 'monster')!;

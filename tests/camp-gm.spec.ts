@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { newWindow } from './windows';
 
 // Round 7 camp surfaces on the bundled demo party: level up, GM mode, rename, save and load files, and players who join by the room link. LIBREGLOOM_CAMP_SCREENSHOTS=<dir> saves 1440x900 shots (run the @visual ones with the GPU project).
 const shots = process.env.LIBREGLOOM_CAMP_SCREENSHOTS;
@@ -102,7 +103,7 @@ test('a newcomer opens the room link, names themselves, takes and gives up a cha
   await pitch(host);
   const link = await host.evaluate(() => (window as unknown as CampWindow).campHost.room());
   expect(link).toBeTruthy();
-  const guest = await context.newPage();
+  const guest = await newWindow(context);
   guest.on('pageerror', e => errors.push(e.message));
   await guest.goto(link!);
   await guest.getByLabel('Your name').fill('Wren');

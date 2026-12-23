@@ -1,6 +1,7 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { PlayView } from '../src/play/rules';
 import type { Hex } from '../src/hex';
+import { newWindow } from './windows';
 
 // Helpers shared by the play-*.spec.ts files: a three-seat table in three tabs.
 export const shots = process.env.LIBREGLOOM_PLAY_SCREENSHOTS;
@@ -49,7 +50,7 @@ export async function openTable(context: BrowserContext, page: Page, scenario: s
   const seats: Seat[] = [{ page, seat: 0 }];
   // One at a time: players are numbered as they arrive, and the table gives each the character of that number.
   for (const n of [2, 3]) {
-    const guest = await context.newPage();
+    const guest = await newWindow(context);
     await joinRoom(guest, room, `Guest ${n}`);
     seats.push({ page: guest, seat: n - 1 });
   }
