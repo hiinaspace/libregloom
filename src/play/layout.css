@@ -579,13 +579,17 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
   #you { padding: 6px 8px; gap: 4px; }
   #tray[data-mode="pick"] .piles { max-height: 64px; }
 }
-/* A narrow window: the initiative order gets a row of its own under the tabs. */
+/* A narrower window: the initiative order is smaller and stands in the gap between the title and the tabs. */
 @media (max-width: 1700px) {
-  #order-wrap { top: 50px; left: calc(50% + 200px); max-width: calc(100vw - 620px); }
+  #order-wrap { top: 2px; left: 346px; transform: none; max-width: calc(100vw - 346px - 620px); }
   #order li { width: 62px; height: 72px; }
   #order li .init { font-size: 17px; }
   #order li .order-portrait { width: 30px; height: 30px; }
   #order li .swap { top: 28px; }
+}
+/* A narrow one has no such gap: the order gets a row of its own under the tabs. */
+@media (max-width: 1399px) {
+  #order-wrap { top: 50px; left: calc(50% + 200px); transform: translateX(-50%); max-width: calc(100vw - 620px); }
   #message, #result { top: 142px; left: calc(50% + 200px); }
   #message { max-width: min(460px, calc(100vw - 660px)); }
 }

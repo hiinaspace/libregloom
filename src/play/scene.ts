@@ -614,7 +614,7 @@ export class PlayScene {
   private clearArea() {
     const w = this.stage.clientWidth, h = this.stage.clientHeight;
     const wide = w >= 1100;
-    return { w, h, left: wide ? 504 : 0, right: w - (wide ? 76 : 0), top: w <= 1700 ? 142 : 120, bottom: h - Math.min(150, h * .2) };
+    return { w, h, left: wide ? 504 : 0, right: w - (wide ? 76 : 0), top: w < 1400 ? 142 : w <= 1700 ? 92 : 120, bottom: h - Math.min(150, h * .2) };
   }
   /** Moves the picture so that what the camera looks at is in the middle of the clear part, not of the whole window. */
   private clearOfPanels() {

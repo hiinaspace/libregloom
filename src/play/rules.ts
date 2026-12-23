@@ -2600,8 +2600,8 @@ export function createRules(content: Content) {
           (mt.attacked ??= []).push(paused.target);
           mt.acted = true;
           if (paused.forces.length) mt.queue = [...paused.forces, ...(mt.queue ?? [])];
-          // As after an attack that did not wait: a monster that retaliation killed is done, and the group goes on.
-          const done = settle(resumed, mt);
+          // A monster that retaliation killed is done, and the group goes on. (A living one gets its own finish step.)
+          const done = fig(resumed, mt.figure!)?.alive ? '' : settle(resumed, mt);
           resumed.event = `${answer} ${logs.join(' ')}${dropped ? ` ${dropped} more attack${dropped === 1 ? '' : 's'} on the card went unmade: the focus fell.` : ''}${done}`.trim();
           return resumed;
         }

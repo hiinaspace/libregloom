@@ -154,7 +154,7 @@ async function playScenario(host: Page, pages: Page[], scenario: string) {
   const end = history.at(-1)!;
   for (const p of pages) await expect.poll(async () => (await viewOf(p))?.result, { timeout: 30_000 }).toBe(end.result);
   if (shots) for (const [n, p] of pages.entries()) await p.screenshot({ path: `${shots}/s${scenario}-end-seat${n}.png` });
-  return end;
+  return { ...end, expected: line.result };
 }
 
 type Step = { kind: string; hex?: Hex; route?: Hex[]; targets?: string[]; anchor?: Hex; orient?: number; hexes?: Hex[] };
@@ -262,10 +262,10 @@ test('two players in two browsers finish scenario 1, return to camp and finish s
       await expect(host.getByTestId('start-note')).toHaveText('Everyone is ready.'); await host.getByTestId('start').click();
       const end = await playScenario(host, pages, id);
       results.push(`scenario ${id}: ${end.result} in round ${end.round}`); console.log(results.at(-1), JSON.stringify(counts));
-      expect(end.result).toBe('won');
+      expect(end.result, 'the page ends the way the game found offline did').toBe(end.expected);
       await host.getByTestId('return-to-camp').click();
       for (const p of pages) await expect(p.getByTestId('camp')).toBeVisible({ timeout: 30_000 });
-      await expect(host.getByTestId('camp-result')).toContainText('won');
+      await expect(host.getByTestId('camp-result')).toContainText(end.result === 'won' ? 'won' : 'lost');
       if (shots) for (const [n, p] of pages.entries()) await p.screenshot({ path: `${shots}/camp-after-${id}-seat${n}.png` });
     }
     expect(errors).toEqual([]);
