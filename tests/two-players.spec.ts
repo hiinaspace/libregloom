@@ -162,7 +162,7 @@ async function playScenario(host: Page, pages: Page[], scenario: string) {
   return { ...end, expected: line.result };
 }
 
-type Step = { kind: string; hex?: Hex; route?: Hex[]; targets?: string[]; anchor?: Hex; orient?: number; hexes?: Hex[] };
+type Step = { kind: string; recover?: true; hex?: Hex; route?: Hex[]; targets?: string[]; anchor?: Hex; orient?: number; hexes?: Hex[] };
 async function heroStep(page: Page, v: PlayView, step: Step) {
   const hv = v.hero!, c = hv.choice;
   // An element that could be spent is asked about first.
@@ -170,6 +170,7 @@ async function heroStep(page: Page, v: PlayView, step: Step) {
   if (await no.isVisible()) { await no.click(); did('declined to consume an element'); }
   const figure = (id: string) => v.figures.find(f => f.id === id)!;
   if (step.kind === 'skip') { await press(page, 'Skip this action'); did('skipped an action'); return; }
+  if (step.kind === 'done' && step.recover) { await press(page, /^Recover \d+ lost cards?$/); did('recovered lost cards'); return; }
   if (step.kind === 'done') { await press(page, /^(Done|Stop here)$/); did('finished an action by hand'); return; }
   if (step.kind === 'move' && step.route && step.route.length > 1) {
     // Drag the figure along the path, hex by hex.

@@ -146,9 +146,7 @@ function options(t: Table, s: PlayState, hero: string, far: (h: Hex) => number):
   if (c.kind === 'summon') return c.hexes.length ? [...c.hexes.slice(0, 2).map(hex => step({ kind: 'summon', hex })), skip] : [skip];
   if (c.kind === 'hexes') return c.hexes.length ? [step({ kind: 'hexes', hexes: c.hexes.slice(0, typeof c.count === 'number' ? c.count : 1) }), skip] : [skip];
   if (c.kind === 'manual') {
-    // The table leaves this line to the player, who moves the cards back in the piles panel, one at a time.
-    if (/^Recover all cards in your lost pile/i.test(c.text) && h.lost.length) return [{ type: 'zone', hero, card: h.lost[0], to: 'hand', reason: 'moved by hand' }];
-    return [step({ kind: 'done' })];
+    return [step({ kind: 'done', ...(c.recover ? { recover: true } : {}) })];
   }
   void me;
   return [step({ kind: 'done' })];

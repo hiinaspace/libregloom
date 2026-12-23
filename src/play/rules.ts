@@ -185,7 +185,7 @@ export type HeroStep =
   | { kind: 'targets'; targets: string[] }
   | { kind: 'force'; hex: Hex }
   | { kind: 'summon'; hex: Hex }
-  | { kind: 'done'; reason?: string }
+  | { kind: 'done'; reason?: string; /** The line returns the character's lost cards to hand (choice.recover). Saved games without it replay as before. */ recover?: true }
   | { kind: 'skip'; reason?: string }
   | { kind: 'bonus'; card: number }
   /** A tile action: the hexes to create tiles in, the obstacle or trap to destroy, the token to designate; none with `instead: 'hurt'` takes the card's alternative. */
@@ -2110,6 +2110,14 @@ export function createRules(content: Content) {
         need(a, 'Nothing is left to resolve.');
         const byHand = a!.kind === 'manual' || choiceFor(content, s, ht!)?.kind === 'manual';
         need(byHand || ht!.left !== undefined, 'Pick from the options, or skip it.');
+        if (step.recover) {
+          const c = choiceFor(content, s, ht!); const h = heroOf(s, ht!.hero);
+          need(c?.kind === 'manual' && c.recover && h, 'This line does not recover lost cards.');
+          const back = h!.lost.splice(0); h!.hand.push(...back);
+          text = ` ${h!.member.name} recovers ${back.length} lost card${back.length === 1 ? '' : 's'}: ${back.map(id => content.cards.get(id)?.name).join(', ')}.`;
+          ht!.done[idx] = 'done'; ht!.left = undefined;
+          break;
+        }
         text = ` ${owner.member.name} ${byHand ? `resolves by hand: ${describeAct(a!)}` : 'stops moving'}.${byHand ? ruling(seat, step.reason) : ''}`;
         ht!.done[idx] = 'done'; ht!.left = undefined;
         break;

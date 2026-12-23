@@ -87,7 +87,7 @@ export type Choice =
   | { kind: 'summon'; hexes: Hex[] }
   /** A tile action: pick hexes to create tiles in, an obstacle to destroy, a destruction token to designate. `hurt`: the character may suffer this much instead. */
   | { kind: 'hexes'; what: 'create' | 'destroy' | 'designate'; tile: 'obstacle' | 'trap' | 'destruction'; count: number; hexes: Hex[]; hurt?: number; note?: string }
-  | { kind: 'manual'; text: string };
+  | { kind: 'manual'; text: string; /** "Recover all cards in your lost pile": how many the table can return for the player. */ recover?: number };
 
 export const ORIENTATIONS = 12;
 
@@ -210,6 +210,9 @@ export function drawnRoute(content: Content, s: PlayState, root: HeroTurn, route
   return { ok: true, opt: { hex: end, path: check.route, cost: check.cost + check.landing, notes: check.notes }, springs: check.springs, door: check.door };
 }
 
+/** "Recover all cards in your lost pile" (Reviving Ether): the card being played is still in the hand, so it is not among them. */
+const recoversLost = (text: string) => /^recover all cards in your lost pile\.?$/i.test(text.trim());
+
 /** What the current action of the half asks the player. `null`: nothing left to ask. */
 export function choiceFor(content: Content, s: PlayState, root: HeroTurn): Choice | null {
   const ht = root.sub ?? root;
@@ -293,7 +296,10 @@ export function choiceFor(content: Content, s: PlayState, root: HeroTurn): Choic
       return { kind: 'targets', what: 'hurt', count: a.targets, targets: ids, ...(ids.length ? {} : { note: 'No adjacent enemy stands against a wall.' }) };
     }
     case 'loot': case 'damage': case 'rule': case 'blast': case 'if': return null;
-    case 'manual': return { kind: 'manual', text: a.text };
+    case 'manual': {
+      const lost = recoversLost(a.text) ? s.heroes.find(h => h.id === ht.hero)?.lost.length ?? 0 : 0;
+      return { kind: 'manual', text: a.text, ...(lost ? { recover: lost } : {}) };
+    }
   }
 }
 

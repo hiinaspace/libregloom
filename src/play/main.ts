@@ -1528,6 +1528,11 @@ function heroStepDecision(v: PlayView): Decision {
   } else if (c?.kind === 'summon') {
     prompt = c.hexes.length ? 'Click a green hex next to you to place the summon.' : 'No empty hex beside you.';
   } else if (c?.kind === 'manual') {
+    if (c.recover) {
+      return { prompt: `${hv.source}: ${c.text}`, notes, extras, buttons: [
+        { label: `Recover ${c.recover} lost card${c.recover === 1 ? '' : 's'}`, primary: true, run: () => submit({ type: 'hero', step: { kind: 'done', recover: true } }) },
+        { label: 'Skip it', aria: 'Skip this line', run: () => submit({ type: 'hero', step: { kind: 'skip' } }) }] };
+    }
     prompt = `Resolve by hand: ${hv.source}`;
     notes.push(manualBlock({ lines: [c.text], card: heroHalfRows(v), subject: hv.source }));
     extras.push(reasonInput('Why skip it? (optional)'));
