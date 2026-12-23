@@ -207,6 +207,29 @@ export function frameBoard(group: T.Object3D, camera: T.PerspectiveCamera, targe
   camera.position.copy(center).add(new T.Vector3(0, 1.9, 1.15).multiplyScalar(radius));
 }
 
+/** Turns a doorway hex about its centre in a mesh that holds its whole room: triangles (x, y, z first in every `stride` numbers) wholly
+ *  inside the hex. The ground turns with what stands on it, because it is cut out under the posts; so the turn is rounded to a sixth of a
+ *  circle, which lays a hex exactly on itself. The sides of the slab, below ground level, stay on the edges they close. */
+export function turnHex(vertices: Float32Array, stride: number, x: number, z: number, yaw: number, spacing = Math.sqrt(3)) {
+  const sixth = Math.PI / 3, turn = Math.round(yaw / sixth) * sixth;
+  const cos = Math.cos(turn), sin = Math.sin(turn), edge = spacing / 2 * 1.005;
+  const inside = (i: number) => {
+    const dx = Math.abs(vertices[i] - x), dz = Math.abs(vertices[i + 2] - z);
+    return vertices[i + 1] > -.01 && dx <= edge && dx / 2 + dz * Math.sqrt(3) / 2 <= edge;
+  };
+  let turned = 0;
+  for (let t = 0; t + 3 * stride <= vertices.length; t += 3 * stride) {
+    const at = [t, t + stride, t + 2 * stride];
+    if (!at.every(inside)) continue;
+    for (const i of at) {
+      const dx = vertices[i] - x, dz = vertices[i + 2] - z;
+      vertices[i] = x + dx * cos + dz * sin;
+      vertices[i + 2] = z - dx * sin + dz * cos;
+    }
+    turned++;
+  }
+  return turned;
+}
 /** The threshold runs perpendicular to the approach, including two-hex approaches. */
 export function thresholdYaw(x: number, z: number, tiles: {x: number; z: number}[], fallback = 0, spacing = Math.sqrt(3)) {
   let dx = 0, dz = 0;

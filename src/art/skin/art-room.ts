@@ -4,7 +4,7 @@
 // slide a door, and hide a piece (a trap, a chest, a tree) without hiding the floor under it.
 import * as T from 'three';
 import { chestLook } from '../prop-look';
-import { thresholdYaw } from '../scenario-board';
+import { thresholdYaw, turnHex } from '../scenario-board';
 import type { ArtCell } from './mapping';
 
 export interface RoomData {
@@ -286,7 +286,14 @@ export class ArtRoom {
       const cell = cells[Number(index)];
       if (!cell || (cell.kind === 'chest' && PIECE_PARTS.has(section))) continue;
       const geo = new T.BufferGeometry();
-      const buffer = new T.InterleavedBuffer(new Float32Array(bytes(d).buffer), 7);
+      const vertices = new Float32Array(bytes(d).buffer);
+      // Woodland posts are baked on the X axis, in one mesh with the rest of their room (its id names the room's first hex, not the
+      // door's). Turn each doorway's hex about its centre, so the pair stands on either side of the way through.
+      if (section === 'land') for (const door of cells) {
+        if (!door.mist || door.kind !== 'door' || door.room !== cell.room) continue;
+        turnHex(vertices, 7, door.x, door.z, thresholdYaw(door.x, door.z, cells.filter(c => c.room === door.room && c.north != null && c.kind !== 'door'), 0, 48), 48);
+      }
+      const buffer = new T.InterleavedBuffer(vertices, 7);
       for (const [name, n, o] of [['position', 3, 0], ['uv', 2, 3], ['bakeUV', 2, 5]] as const) geo.setAttribute(name, new T.InterleavedBufferAttribute(buffer, n, o));
       geo.computeBoundingBox();
       this.disposables.push(geo);
@@ -302,14 +309,6 @@ export class ArtRoom {
         vertexShader: VERTEX, fragmentShader: FRAGMENT,
       }));
       const mesh = new T.Mesh(geo, mat);
-      // Woodland posts are baked on the X axis. Turn the pair about the
-      // hex centre, leaving the platform and its picking proxy untouched.
-      if (cell.mist && cell.kind === 'door') {
-        const side = cells.filter(c => c.room === cell.room && c.north != null && c.kind !== 'door');
-        mesh.rotation.y = thresholdYaw(cell.x, cell.z, side, 0, 48);
-        mesh.position.set(-cell.x, 0, -cell.z).applyAxisAngle(new T.Vector3(0,1,0), mesh.rotation.y);
-        mesh.position.x += cell.x; mesh.position.z += cell.z;
-      }
       if (forest && key === 'lamp') this.kindle(mesh);
       this.mount(mesh, Number(index), section);
     }

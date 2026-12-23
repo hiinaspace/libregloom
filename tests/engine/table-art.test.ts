@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import { chestLook } from '../../src/art/prop-look';
-import { thresholdYaw } from '../../src/art/scenario-board';
+import { thresholdYaw, turnHex } from '../../src/art/scenario-board';
 import { token } from '../../src/art/skin/tokens';
 import { zipSync } from 'fflate';
 import { modelFor, readPack, portrait } from '../../src/art/skin/figures';
@@ -40,4 +40,23 @@ test('standee ZIP keeps editions and summons separate and drops invalid images',
   assert.equal(portrait(pack, 'unknown', 'hero'), undefined);
   assert.equal(modelFor('mindthief:rat-swarm', 'summon'), 'Rat-Swarm');
   for (const id of ['demolitionist', 'red-guard', 'voidwarden', 'hatchet']) assert.equal(modelFor(id, 'hero')?.toLowerCase(), id);
+});
+
+test('a doorway\'s posts turn to stand on either side of the way through; its ground turns with them; its sides and other hexes stay', () => {
+  // GH2E scenario 1's last door: the room it is entered from lies west and south-west.
+  const door = { x: 408, z: -249.4 }, side = [{ x: 384, z: -207.8 }, { x: 360, z: -249.4 }];
+  const tri = (x: number, y: number, z: number) => [x, y, z, 0, 0, x + 1, y, z, 0, 0, x, y + 2, z, 0, 0];
+  const side1 = [door.x - 24, 0, door.z - 10, 0, 0, door.x - 24, 0, door.z + 10, 0, 0, door.x - 24, -14, door.z, 0, 0];
+  const v = new Float32Array([...tri(door.x - 22, 4, door.z), ...tri(door.x + 22, 4, door.z), ...side1, ...tri(door.x + 48, 4, door.z)]);
+  const before = v.slice();
+  assert.equal(turnHex(v, 5, door.x, door.z, thresholdYaw(door.x, door.z, side, 0, 48), 48), 2);
+  const post = (i: number) => [v[i * 15] - door.x, v[i * 15 + 2] - door.z];
+  const way = [side[0].x + side[1].x - 2 * door.x, side[0].z + side[1].z - 2 * door.z];
+  for (const i of [0, 1]) {
+    const [x, z] = post(i);
+    assert.ok(Math.abs(Math.hypot(x, z) - 22) < .01, 'as far from the centre as before');
+    assert.ok(Math.abs(x * way[0] + z * way[1]) / Math.hypot(...way) / 22 < .01, 'square to the way through');
+  }
+  assert.ok(post(0)[0] * post(1)[0] + post(0)[1] * post(1)[1] < 0, 'on opposite sides');
+  assert.deepEqual(v.slice(30), before.slice(30));
 });
