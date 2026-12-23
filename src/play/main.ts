@@ -2426,6 +2426,8 @@ function askReset(v: PlayView, entry: PlayView['log'][number]) {
 
 function showLog(v: PlayView) {
   const list = $<HTMLOListElement>('#game-log');
+  // Someone reading back keeps their place; a log at its end, or just opened, follows the newest entry.
+  const reading = list.clientHeight > 0 && list.scrollHeight - list.clientHeight - list.scrollTop > 24 ? list.scrollTop : null;
   const logIcon = (name: string, label = name) => {
     const html = iconHtml(name);
     if (!html) return null;
@@ -2448,8 +2450,7 @@ function showLog(v: PlayView) {
       entry.revision !== v.revision && entry.active ? (isHost
         ? button('Restore', () => askReset(v, entry), { aria: { label: `Restore revision ${entry.revision}` } })
         : button('Propose', () => submit({ type: 'propose', to: entry.revision, text: '' }), { aria: { label: `Propose going back to revision ${entry.revision}` } })) : null))));
-  // Always land on the current moment when the journal redraws or opens.
-  list.scrollTop = list.scrollHeight;
+  list.scrollTop = reading ?? list.scrollHeight;
   const back = undoTarget(v.log, v.revision);
   const previous = back === null ? undefined : { revision: back };
   const round = roundSteps(v.log, v.round);

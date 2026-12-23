@@ -28,3 +28,21 @@ for (const online of [false, true]) {
     } finally { await friend.close(); }
   });
 }
+
+test("a friend with a camp host's own address is told what to ask for, and a second look by the host still opens the camp", async ({ page, browser }) => {
+  await page.goto('/camp.html?bundled');
+  await page.getByLabel('Your name').fill('Host');
+  await page.getByRole('button', { name: 'Pitch camp' }).click();
+  await expect(page.getByTestId('room-link').first()).toBeVisible({ timeout: 30_000 });
+  const address = page.url();
+  expect(address).toContain('#host=');
+  const friend = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const theirs = await friend.newPage();
+    await theirs.goto(address);
+    await expect(theirs.locator('#flow-end')).toContainText('not an invitation');
+    if (out) await theirs.screenshot({ path: `${out}/friend-camp.png` });
+  } finally { await friend.close(); }
+  await page.reload();
+  await expect(page.getByTestId('room-link').first()).toBeVisible({ timeout: 30_000 });
+});

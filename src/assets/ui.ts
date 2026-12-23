@@ -85,7 +85,7 @@ export function gameFilesPanel(options: GameFilesOptions = {}): HTMLElement {
   } }, 'Load from link');
   const root = h('section', { class: 'gf', 'aria-label': 'Game files', 'data-testid': 'game-files' },
     h('h3', {}, 'Game files in this browser'),
-    h('p', { class: 'muted gf-note' }, 'Import the game files you own once. They stay in this browser. Friends who join your table receive your game data and board art over the session link and keep it for next time; nobody can export it.'),
+    h('p', { class: 'muted gf-note' }, 'Import the game files you own once. They stay in this browser, for this address (', h('b', { 'data-testid': 'gf-origin' }, location.host), '): another address of the game does not see them. Friends who join your table receive your game data and board art over the session link and keep it for next time; nobody can export it.'),
     list, status,
     h('div', { class: 'gf-actions' }, folderBtn, filesBtn, dev, pickFolder, pickFiles),
     h('div', { class: 'gf-actions' }, h('label', { class: 'gf-linklabel' }, 'Files link ', link), useLink),
