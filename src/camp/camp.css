@@ -204,7 +204,7 @@ body:has(.camp) .bench-bar { top: auto; bottom: 10px; right: 10px; z-index: 60; 
 /* round 7: spectators, level up, checkmarks, GM mode, files */
 .people { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--panel-face); border: 1px solid var(--border-panel); border-radius: 8px; }
 .people h3 { margin: 0; }
-.people-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.people-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .person { display: flex; flex-direction: column; gap: 4px; padding: 5px 7px; border: 1px solid var(--border-inner); border-radius: 6px; background: rgba(14,19,27,.5); }
 .person.me { border-color: var(--brass-outline); }
@@ -213,6 +213,7 @@ body:has(.camp) .bench-bar { top: auto; bottom: 10px; right: 10px; z-index: 60; 
 .person select, .pchip select { max-width: 130px; font: 12px var(--font-body); }
 .tag.away { color: var(--ink-muted); border-color: var(--border-btn); }
 .room-link-box { display: inline-flex; gap: 4px; align-items: center; }
+.people-head .btn, .room-link-box .tag { white-space: nowrap; }
 .room-link-box a.btn { text-decoration: none; }
 .your-name { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-secondary); }
 .your-name input { flex: 1; min-width: 0; font: 13px var(--font-body); padding: 3px 6px; background: #0e131b; color: var(--ink-primary); border: 1px solid var(--border-btn); border-radius: 4px; }

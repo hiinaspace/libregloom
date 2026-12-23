@@ -399,6 +399,8 @@ const campHooks: PageHooks = {
   },
   edition(e) { hostEdition = e; if (e !== edition) get = browserFetch(importBase(e)); },
 };
+/** The open bench state: its fake network, and the flags to apply once the table has drawn. */
+let bench: OpenBench | null = null;
 if (params.get('bench')) void bootBench(params.get('bench')!);
 else if (params.get('host') && campSaveOf(params.get('host')!)) void hostCamp(params.get('host')!, campHooks).catch(error => endFlow('The camp did not open', (error as Error).message, [leaveAction()]));
 else if (params.get('host')) void bootHost(params.get('host')!);
@@ -409,8 +411,6 @@ else void lobby();
 
 // ---- the state bench: play.html#bench=<id> opens a named moment (src/bench) ----------------------------------
 
-/** The open bench state: its fake network, and the flags to apply once the table has drawn. */
-let bench: OpenBench | null = null;
 let benchUiPending = false;
 /** True while a state's lead-in plays: the engine waits so it does not play the same steps twice. */
 let leadActive = false;
@@ -573,7 +573,7 @@ async function bootHost(code: string) {
   isHost = true;
   hostCode = code;
   const raw = localStorage.getItem(playKey(roomOf(code)));
-  if (!raw) { endFlow('This table is not stored in this browser', 'The link points to a table that was saved on another machine, or has since been removed.', [leaveAction()]); return; }
+  if (!raw) { endFlow('This is a host’s own address, not an invitation', 'It opens only in the browser the table was started in. To join a friend, ask them to press “Copy room link”, beside the Players list, and send you that link. If this was your own table, it is no longer stored in this browser.', [leaveAction()]); return; }
   const journal = JSON.parse(raw) as Journal;
   // The table keeps the edition it was set up with, whatever the lobby shows now.
   if (journal.setup.edition) get = browserFetch(importBase(journal.setup.edition));
@@ -1258,6 +1258,7 @@ function pickScenarioFile(v: PlayView) {
 function hostPeople(code: string, net: { playerLink(id: number): string | null; invite(name?: string): { id: number }; kick(id: number): void; note(text: string): void; setHostName(name: string): void }): Partial<PeopleIO> {
   const href = (invite: string) => `${location.origin}${location.pathname}?edition=${currentEdition()}#seat=${invite}${inCamp ? '&camp=1' : ''}`;
   return {
+    offline: !isOnline(code),
     roomLink: () => { const online = isOnline(code); const invite = online && !hostIdentity ? null : roomInvite(code, online ? hostIdentity : undefined); return invite ? href(invite) : null; },
     playerLink: id => { const link = net.playerLink(id); return link ? href(link) : null; },
     invite: name => { const made = net.invite(name); net.note(`${name || `Player ${made.id + 1}`} has a link.`); },

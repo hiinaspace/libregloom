@@ -21,6 +21,8 @@ export interface PeopleIO {
   rename(name: string): void;
   /** Host only: the one link for everybody, or null while it is not ready (an online table waits for its network identity). */
   roomLink?(): string | null;
+  /** Host only: the table is offline, so its links open in this browser and nowhere else. */
+  offline?: boolean;
   /** Host only: a player's own link, a new player's link, and removing a player. */
   playerLink?(player: number): string | null;
   invite?(name?: string): void;
@@ -36,6 +38,7 @@ const away = (p: PlayerInfo) => {
 export function peoplePanel(info: PeopleInfo, io: PeopleIO): HTMLElement {
   const host = info.you === 0;
   const roomLink = io.roomLink?.() ?? null;
+  const copied = (what: string) => (io.offline ? `${what} (it works in this browser only)` : what);
   const nameOf = (id: number) => info.players.find(p => p.seat === id)?.name ?? `Player ${id + 1}`;
   const held = (id: number) => info.characters.filter(c => c.holder === id);
   const free = info.characters.filter(c => c.holder === null);
@@ -67,15 +70,16 @@ export function peoplePanel(info: PeopleInfo, io: PeopleIO): HTMLElement {
         h('b', {}, p.name), p.seat === info.you ? h('span', { class: 'tag' }, 'you') : null, p.host ? h('span', { class: 'tag host' }, 'host') : null,
         away(p), mine.length ? null : h('span', { class: 'tag', title: 'A player with no character only watches; nothing waits for them.' }, 'watching'),
         h('span', { class: 'pa-spacer' }),
-        host && !p.host ? btn('Their link', () => { const link = io.playerLink?.(p.seat); if (link) io.copy(link, `${p.name}’s link`); }, 'btn tiny', { 'data-testid': `player-link-${p.seat}`, disabled: !io.playerLink?.(p.seat), title: 'A link that opens as this player on any device.' }) : null,
+        host && !p.host ? btn('Their link', () => { const link = io.playerLink?.(p.seat); if (link) io.copy(link, copied(`${p.name}’s link`)); }, 'btn tiny', { 'data-testid': `player-link-${p.seat}`, disabled: !io.playerLink?.(p.seat), title: 'A link that opens as this player on any device.' }) : null,
         host && !p.host && io.kick ? btn('Remove', () => io.kick!(p.seat), 'btn tiny', { 'data-testid': `kick-${p.seat}`, title: `Removes ${p.name}; their characters have no player until someone takes them.` }) : null),
       mine.length ? h('ul', { class: 'pchips' }, ...mine.map(c => chip(c, p))) : null);
   };
 
   return h('section', { class: 'people', 'aria-label': 'Players', 'data-testid': 'people' },
     h('div', { class: 'people-head' }, h('h3', {}, `Players (${info.players.length})`),
-      roomLink ? h('span', { class: 'room-link-box' }, btn('Copy room link', () => io.copy(roomLink, 'Room link'), 'btn tiny', { 'data-testid': 'room-link', title: 'One link for everyone: opening it makes a new player.' }),
-        h('a', { class: 'btn tiny', href: roomLink, target: '_blank', rel: 'noopener', 'data-testid': 'room-open', title: 'Open the room link in a new tab' }, 'Open')) : host ? h('span', { class: 'muted' }, 'The room link appears when the table is on the network.') : null,
+      roomLink ? h('span', { class: 'room-link-box' }, btn('Copy room link', () => io.copy(roomLink, copied('Room link')), 'btn tiny', { 'data-testid': 'room-link', title: io.offline ? 'This table is offline: the link opens in this browser only. For friends elsewhere, start again with Online ticked.' : 'One link for everyone: opening it makes a new player.' }),
+        h('a', { class: 'btn tiny', href: roomLink, target: '_blank', rel: 'noopener', 'data-testid': 'room-open', title: 'Open the room link in a new tab' }, 'Open'),
+        io.offline ? h('span', { class: 'tag away', 'data-testid': 'offline-link', title: 'This table is offline. For friends on other computers, start again with Online ticked.' }, 'this browser only') : null) : host ? h('span', { class: 'muted' }, 'The room link appears when the table is on the network.') : null,
       host && io.invite ? btn('Make a player link', () => io.invite!(), 'btn tiny', { 'data-testid': 'new-player-link', title: 'For one person: it opens as the same player on any device.' }) : null),
     h('label', { class: 'your-name' }, 'Your name ', nameInput),
     h('ul', { class: 'people-list' }, ...info.players.map(row)),

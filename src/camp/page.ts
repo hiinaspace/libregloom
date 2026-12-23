@@ -148,6 +148,7 @@ export async function hostCamp(code: string, hooks: PageHooks, opts: { headless?
     chat: (text: string) => net!.chat(text),
     files: { state: () => camp.campaign, rules, apply: action => { void net!.submitCamp({ type: 'edit', action }); } },
     people: {
+      offline: !isOnline(code),
       take: id => io.send({ type: 'assign', member: id, to: 0 }),
       give: (id, to) => io.send({ type: 'assign', member: id, to }),
       release: id => io.send({ type: 'assign', member: id, to: null }),
