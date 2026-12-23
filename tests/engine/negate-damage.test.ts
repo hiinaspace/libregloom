@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextMonsterAction } from '../../src/engine/monster-turn';
+import { pauseGate } from '../../src/play/gm-stage';
 import { table } from './helpers';
 
 const hit = { type: 'attack', attacker: 'hound-1', target: 'rope', value: 4, force: ['+0'] } as const;
@@ -96,4 +97,9 @@ test('a card chosen for this round cannot be lost, and is not asked about when i
   const only = asked(); only.hero().plan = { cards: [only.hand[0], only.hand[1]], lead: only.hand[0] } as never;
   only.t.state().phase = 'turns'; only.hero().discard = [];
   assert.equal(only.t.act(hit).pendingDefence, undefined, 'nothing it could pay with');
+});
+
+test('a guest may answer an attack while the host has GM mode on', () => {
+  assert.equal(pauseGate(1, { type: 'defend' }, { gm: true }), null);
+  assert.match(pauseGate(1, { type: 'attack' }, { gm: true }) ?? '', /adjusting the table/);
 });

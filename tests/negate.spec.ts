@@ -47,4 +47,13 @@ test('the damage is shown first; one card from the hand or two discards negate i
   await discards.nth(1).click(); await bar.getByRole('button', { name: 'Lose 2 cards' }).click();
   await expect.poll(async () => (await viewOf(page)).heroes[0].lost.length).toBe(3);
   expect(await hp()).toBe(7);
+
+  // With GM mode on, the answer still goes to the table at once: it is a player's decision, not an edit waiting for Commit.
+  await attack(2);
+  await page.locator('#gm-toggle').click();
+  await expect(page.locator('#gm-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await bar.getByRole('button', { name: 'Suffer 2 damage' }).click();
+  const last = () => page.evaluate(() => JSON.parse(localStorage.getItem('libregloom-play:negate')!).commands.at(-1).action.type);
+  await expect.poll(last).toBe('defend');
+  expect(await hp()).toBe(5);
 });
