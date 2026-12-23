@@ -234,3 +234,28 @@ test('the figure panel: a monster and a hero show their turn cards in one layout
   await page.locator(`#order li[data-order="${v.monsterClasses[0].classId}"]`).click();
   await shot(page, 'move8-panel-monster');
 });
+
+test('the initiative bar drops a monster group as soon as its last figure dies, and not before', async ({ page }) => {
+  await open(page, 'zoo/monster-round');
+  const hand = bundledFixture('zoo/monster-round')!.hands!.rope!.hand!;
+  await toRope(page, 'zoo/monster-round', [hand[0], hand[1]]);
+  const v = (await viewOf(page))!;
+  const classId = v.figures.find(f => f.kind === 'monster' && f.alive)!.classId;
+  const group = v.figures.filter(f => f.kind === 'monster' && f.alive && f.classId === classId);
+  const entry = page.locator(`#order li[data-order="${classId}"]`);
+  const kill = (figure: string) => page.evaluate(id => (window as unknown as { playSubmit(a: unknown): void }).playSubmit({ type: 'gm', edit: { kind: 'hp', figure: id, hp: 0 } }), figure);
+  expect(group.length).toBeGreaterThan(1);
+  await expect(entry).toHaveCount(1);
+  const gm = page.locator('#gm-toggle'), commit = page.getByRole('button', { name: 'Commit changes' });
+  await gm.click();
+  for (const [i, f] of group.slice(1).entries()) {
+    await kill(f.id);
+    await expect.poll(async () => (await viewOf(page))!.figures.filter(x => x.classId === classId && x.alive).length).toBe(group.length - 1 - i);
+  }
+  await commit.click();
+  await expect(entry).toHaveCount(1);
+  await kill(group[0].id);
+  await commit.click();
+  await expect(entry).toHaveCount(0);
+  await expect(page.locator('#order li.hero').first()).toBeVisible();
+});
