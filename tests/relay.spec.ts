@@ -13,7 +13,7 @@ async function choose(page: Page) {
   const v = (await viewOf(page))!;
   const me = v.heroes.find(h => h.seat === v.seat)!;
   await pickTwo(page, me.hand![1].name, me.hand![0].name);
-  await page.getByRole('button', { name: /^Ready/ }).dispatchEvent('click'); // an overlay covers it at the default viewport
+  await page.getByRole('button', { name: /^Ready/ }).click();
 }
 
 test.skip(!relayUrl, 'set LIBREGLOOM_RELAY_URL (and run the app with the same VITE_RELAY_URL)');
