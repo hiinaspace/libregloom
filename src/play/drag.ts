@@ -58,9 +58,10 @@ export function draggable(el: HTMLElement, spec: () => DragSpec | null) {
     if (!s) return;
     const sx = down.clientX, sy = down.clientY;
     let started = false;
+    // Measured now: another player's move may draw the hand anew before the pointer has moved, and `el` is then off the page.
+    const r = el.getBoundingClientRect();
     const begin = () => {
       started = true;
-      const r = el.getBoundingClientRect();
       const ghost = el.cloneNode(true) as HTMLElement;
       ghost.classList.add('drag-ghost');
       ghost.removeAttribute('id');

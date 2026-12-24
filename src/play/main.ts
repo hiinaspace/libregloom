@@ -2319,6 +2319,13 @@ function readyConsume(v: PlayView, half: CardFace['top']): { elements: string[];
  * larger, side by side, with the equipped items to their left, and a half is played by clicking it.
  */
 function showTray(v: PlayView) {
+  // Every player's move draws the hand anew: the card the keyboard is on stays the one it is on, or the next key would go nowhere.
+  const at = document.activeElement as HTMLElement | null;
+  const card = at?.dataset.card && $('#tray').contains(at) ? at.dataset.card : null;
+  drawTray(v);
+  if (card) document.querySelector<HTMLElement>(`#tray [data-card="${card}"]`)?.focus({ preventScroll: true });
+}
+function drawTray(v: PlayView) {
   const tray = $('#tray');
   const x = me(v);
   $('#card-peek').hidden = true;
