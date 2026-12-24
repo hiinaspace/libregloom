@@ -94,7 +94,7 @@ test('the host opens the same game in a second tab: it is refused, the first pla
 });
 
 test('a camp opened in a second tab is refused too', async ({ page, context }) => {
-  await page.goto('/camp.html?new'); await page.getByLabel('Your name').fill('Hiral'); await page.getByRole('button', { name: 'Pitch camp' }).click();
+  await page.goto('/camp.html?bundled'); await page.getByLabel('Your name').fill('Hiral'); await page.getByRole('button', { name: 'Pitch camp' }).click();
   await expect(page.getByTestId('camp')).toBeVisible({ timeout: 20_000 });
   const second = await context.newPage(); await second.goto(page.url());
   await expect(second.locator('body')).toContainText('another tab', { timeout: 15_000 });
