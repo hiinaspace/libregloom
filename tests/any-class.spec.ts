@@ -150,6 +150,8 @@ test.describe('any starting class', () => {
             const rows = [...document.querySelectorAll<HTMLElement>('#tray[data-mode="lose"] :is(.card-list.hand, .pile.discard) [data-card][role="button"]')];
             for (const r of rows.slice(0, 2)) { r.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(10); }
           }
+          // A long rest: one discarded card goes to the lost pile before it can be confirmed.
+          if ([...document.querySelectorAll<HTMLButtonElement>('#decision button:disabled')].some(x => x.textContent === 'Lose it and rest')) { const rows = [...document.querySelectorAll<HTMLElement>('#tray[data-mode="lose"] .pile.discard [data-card]')]; if (rows.length) { pick(rows).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(10); } }
           const suffer = bold && v.pendingDefence ? bar().find(x => /^Suffer/.test(x.textContent ?? '')) : undefined;
           const b = suffer ?? pick(bar().filter(x => !remote || v.current?.kind !== 'monster' || !/^End .* turn$/.test(x.textContent ?? '')));
           if (!b) { await tick(20); continue; }

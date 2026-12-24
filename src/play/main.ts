@@ -158,7 +158,7 @@ const ui = {
   /** A rest waiting on a confirm: the long or short rest declared here, and the short rests whose lost card was accepted (by character and round). */
   restConfirm: {} as Record<string, 'long' | 'short'>, restAccepted: new Set<string>(),
   /** The discard to lose on a long rest (by character), picked in the pile or the list. */
-  restLose: {} as Record<string, number>,
+  restLose: {} as Record<string, number | undefined>,
   /** The cards picked to lose instead of suffering damage, for the question at one revision. */
   negate: null as { key: string; cards: number[] } | null,
   /** The GM's short rest: the discard named to be lost (absent: drawn at random on commit), by character. */
@@ -1557,6 +1557,10 @@ function heroStepDecision(v: PlayView): Decision {
   return { prompt: prompt || hv.source, notes, extras, buttons };
 }
 
+/** The card a long rest will lose, once one is chosen this round. */
+const restKey = (v: PlayView, x: SeatHero) => `${x.id}:${v.round}`;
+const restLose = (v: PlayView, x: SeatHero) => x.discard.find(c => c.id === ui.restLose[restKey(v, x)])?.id;
+
 /** Everything on a character's own turn that is not a half in play: long rest, the card zones, taking a half back, ending the turn. */
 function heroTurnDecision(v: PlayView): Decision {
   const x = turnHero(v)!;
@@ -1568,12 +1572,13 @@ function heroTurnDecision(v: PlayView): Decision {
     if (v.hero) return heroStepDecision(v);
     if (x.rested) return { prompt: `${x.name}'s long rest is done.`, buttons: [{ label: 'End turn', primary: true, run: () => submit({ type: 'end-turn' }) }] };
     if (!x.discard.length) return { prompt: 'Long rest: your discard pile is empty, so no card is lost. Heal 2 and recover your spent items.', buttons: [{ label: 'Rest', primary: true, run: () => submit({ type: 'long-rest' }) }] };
-    // The card to lose is picked in the discard pile under the hand (a click), or here; the two stay in step.
-    const chosen = x.discard.some(c => c.id === ui.restLose[x.id]) ? ui.restLose[x.id] : x.discard[0]?.id;
-    const choose = h('select', { aria: { label: 'Card to lose' }, onchange: () => { ui.restLose[x.id] = Number(choose.value); showTray(v); } } as Partial<HTMLSelectElement>,
-      ...x.discard.map(card => { const o = new Option(card.name, String(card.id)); o.selected = card.id === chosen; return o; }));
-    return { prompt: 'Long rest: lose one card from your discard pile (your choice), heal 2, recover your spent items; the rest of the discard returns to your hand.', extras: [choose],
-      buttons: [{ label: 'Lose it and rest', primary: true, run: () => submit({ type: 'long-rest', lose: Number(choose.value) }) }] };
+    const chosen = restLose(v, x);
+    const card = x.discard.find(c => c.id === chosen);
+    // The card goes from the discard pile to the lost pile in the tray. For a character whose tray is not on this page (the host resting for someone away), a list.
+    const list = v.controls.includes(x.id) ? null : h('select', { aria: { label: 'Card to lose' }, onchange: () => { ui.restLose[restKey(v, x)] = Number(list!.value); showDecision(v); } } as Partial<HTMLSelectElement>,
+      new Option('Choose a card…', ''), ...x.discard.map(c => { const o = new Option(c.name, String(c.id)); o.selected = c.id === chosen; return o; }));
+    return { prompt: 'Long rest: lose one card, heal 2, recover your spent items; the rest of the discard returns to your hand.', detail: card ? `You will lose ${card.name}.` : list ? undefined : 'Drag the card to lose from Discarded to Lost.', extras: [list],
+      buttons: [{ label: 'Lose it and rest', primary: true, disabled: !card, run: () => submit({ type: 'long-rest', lose: card!.id }) }] };
   }
   // A half that can consume an element: asked before it is played (tables that resolve halves by hand).
   const pend = ui.pendingUse;
@@ -2345,9 +2350,14 @@ function drawTray(v: PlayView) {
   const plan = x.plan;
   const mine = myTurn(v) && turnHero(v)?.id === x.id;
   if (!plan || 'rest' in plan) {
-    const losing = plan && mine && !x.rested ? ui.restLose[x.id] ?? x.discard[0]?.id ?? null : null;
-    const ctx = handCtx(v, x, losing === null ? {} : { choose: { pile: 'discard', chosen: losing, on: c => { ui.restLose[x.id] = c.id; showTray(v); showDecision(v); } } });
-    tray.replaceChildren(...nodes(plan ? h('p', { className: 'tray-note', textContent: x.rested ? 'Long rested this round.' : 'Long resting this round: pick the card to lose from the discard pile.' }) : null, pilesEl(ctx)));
+    if (plan && mine && !x.rested && x.discard.length) {
+      tray.dataset.mode = 'lose';
+      const chosen = restLose(v, x);
+      const lose = { rest: true, spare: [], chosen: chosen === undefined ? [] : [chosen], set: ([id]: number[]) => { ui.restLose[restKey(v, x)] = id; showTray(v); showDecision(v); } };
+      tray.replaceChildren(pilesEl({ ...handCtx(v, x), moveCards: false, gm: false, lose }));
+      return;
+    }
+    tray.replaceChildren(...nodes(plan ? h('p', { className: 'tray-note', textContent: x.rested ? 'Long rested this round.' : 'Long resting this round (initiative 99).' }) : null, pilesEl(handCtx(v, x))));
     return;
   }
   const used = x.used;

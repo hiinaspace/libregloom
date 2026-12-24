@@ -134,7 +134,7 @@ async function playScenario(host: Page, pages: Page[], scenario: string) {
       } else if (a.type === 'plan') { await press(page, 'Long rest'); await press(page, 'Confirm long rest'); did('declared a long rest'); }
       else if (a.type === 'short-rest') { await press(page, 'Short rest'); await press(page, 'Confirm short rest'); did('took a short rest'); }
       else if (a.type === 'long-rest' && a.lose === undefined) { await press(page, 'Rest'); did('took a long rest with nothing left to lose'); }
-      else if (a.type === 'long-rest') { await decision(page).getByLabel('Card to lose').selectOption(String(a.lose)); await press(page, 'Lose it and rest'); did('took a long rest'); }
+      else if (a.type === 'long-rest') { await page.locator(`#tray .pile.discard [data-card="${a.lose}"]`).press('Enter'); await press(page, 'Lose it and rest'); did('took a long rest'); }
       else if (a.type === 'use') {
         const card = a.card === 'basic' ? null : (hero!.plan as { cards: { id: number; name: string }[] }).cards.find(c => c.id === a.card)!;
         await page.getByRole('button', { name: new RegExp(`^Use ${a.half} of ${escape(card!.name)}`) }).click(); did('played half a card');

@@ -123,7 +123,7 @@ test.describe('rests ask first', () => {
     await expect.poll(async () => (await viewOf(page))!.heroes[0].plan).toEqual({ rest: true });
   });
 
-  test('on the long rest turn a click on a discard picks the card to lose, and the box follows', async ({ page }) => {
+  test('on the long rest turn the card to lose is dragged to the lost pile, and confirmed', async ({ page }) => {
     await open(page, 'long-rest');
     await page.reload();
     await ready(page);
@@ -131,9 +131,16 @@ test.describe('rests ask first', () => {
     const monk = v.heroes.find(x => x.plan && 'rest' in x.plan)!;
     expect(monk.discard.length).toBeGreaterThan(1);
     const pick = monk.discard[monk.discard.length - 1];
-    await expect(page.locator('.pile.discard .pile-row.choosable')).toHaveCount(monk.discard.length);
-    await page.getByRole('button', { name: `Lose ${pick.name}` }).click();
-    await expect(page.getByLabel('Card to lose')).toHaveValue(String(pick.id));
+    const rest = page.getByRole('button', { name: 'Lose it and rest' });
+    await expect(rest, 'nothing is chosen for you').toBeDisabled();
+    const lost = page.locator('#tray .pile.lost');
+    for (const c of [monk.discard[0], pick]) {
+      const a = (await page.locator(`#tray .pile.discard [data-card="${c.id}"]`).boundingBox())!, b = (await lost.boundingBox())!;
+      await page.mouse.move(a.x + 40, a.y + a.height / 2); await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+      await expect(lost.locator('.pending'), 'one card, the last one dragged').toHaveText(new RegExp(c.name));
+    }
+    await expect(page.locator('#decision')).toContainText(`You will lose ${pick.name}`);
     await shot(page, '7-long-rest-turn');
     await page.getByRole('button', { name: 'Lose it and rest' }).click();
     await expect.poll(async () => (await viewOf(page))!.heroes.find(x => x.id === monk.id)!.lost.map(c => c.id)).toContain(pick.id);

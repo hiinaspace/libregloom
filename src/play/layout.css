@@ -467,8 +467,6 @@ body.dragging-card .card-peek { display: none; }
 .pile-row .pn { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pile.lost .pile-row { color: #d4a090; }
 .pile-row:hover { border-color: var(--brass-outline); }
-.pile-row.choosable { cursor: pointer; }
-.pile-row.chosen { border-color: var(--brass-end); color: #fff3cf; background: rgba(216, 180, 92, .14); }
 
 /* ---- the turn: the equipped items, then the two cards ---- */
 .turn-cards { display: flex; gap: 8px; align-items: flex-start; }
@@ -588,7 +586,7 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
 @media (max-height: 800px) {
   #hud-hero-cluster { top: 126px; gap: 6px; }
   #you { padding: 6px 8px; gap: 4px; }
-  #tray[data-mode="pick"] .piles { max-height: 64px; }
+  #tray[data-mode="pick"] .piles { flex: 1 0 64px; max-height: none; }
   /* The piles stand side by side, and the empty slots are thinner: a full hand of ten fits. */
   #tray[data-mode="pick"] .piles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
   #tray[data-mode="pick"] { gap: 5px; }

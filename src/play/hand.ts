@@ -26,10 +26,8 @@ export interface HandCtx {
   move(card: number, to: Zone): void;
   /** Redraw after an order change that the table does not know about. */
   repaint(): void;
-  /** A pile whose cards are the choice (a long rest: which discard to lose): a click picks one. */
-  choose?: { pile: PileName; chosen: number | null; on(card: CardFace): void };
-  /** Cards may be lost instead of suffering damage: they go to the lost pile as a choice, and the table hears of it only when it is confirmed. */
-  lose?: { spare: CardFace[]; chosen: number[]; set(ids: number[]): void };
+  /** Cards may be lost instead of suffering damage, or one discarded card must be, for a long rest (`rest`): they go to the lost pile as a choice, and the table hears of it only when it is confirmed. */
+  lose?: { rest?: boolean; spare: CardFace[]; chosen: number[]; set(ids: number[]): void };
 }
 
 /** The cards chosen to lose after one more goes to the lost pile: one from the hand, or two from the discard pile, never both. */
@@ -186,7 +184,7 @@ export function loseParts(ctx: HandCtx): HTMLElement[] {
 /** Makes a card's row one that goes to the lost pile (or comes back from it) by dragging, or with Enter. */
 function loseRow(ctx: HandCtx, el: HTMLElement, card: CardFace, from: 'hand' | 'discard' | 'lost') {
   const lose = ctx.lose!;
-  const act = () => lose.set(from === 'lost' ? lose.chosen.filter(id => id !== card.id) : loseAlso(lose.chosen, card.id, from, ctx.hero.discard.map(c => c.id)));
+  const act = () => lose.set(from === 'lost' ? lose.chosen.filter(id => id !== card.id) : lose.rest ? [card.id] : loseAlso(lose.chosen, card.id, from, ctx.hero.discard.map(c => c.id)));
   el.dataset.card = String(card.id);
   el.tabIndex = 0;
   el.setAttribute('role', 'button');
@@ -201,21 +199,16 @@ export function pilesEl(ctx: HandCtx): HTMLElement {
   const x = ctx.hero;
   const mk = (pile: { name: PileName; title: string }) => {
     const lose = ctx.lose;
-    const canLose = lose && (lose.spare.length > 0 || x.discard.length > 1);
+    const canLose = lose && (lose.spare.length > 0 || x.discard.length > (lose.rest ? 0 : 1));
     // Cards about to be lost stand in the lost pile already, marked, until the choice is confirmed.
     const pending = lose && pile.name === 'lost' ? [...lose.spare, ...x.discard].filter(c => lose.chosen.includes(c.id)) : [];
     const cards = [...pending, ...sorted(x.id, pile.name, x[pile.name]).filter(c => pile.name !== 'discard' || !lose?.chosen.includes(c.id))];
-    const picking = ctx.choose?.pile === pile.name ? ctx.choose : null;
     const rows = cards.map(card => {
-      const row = h('div', { className: `pile-row${picking ? ' choosable' : ''}${picking?.chosen === card.id ? ' chosen' : ''}${card.top.lost || card.bottom.lost ? ' has-lost' : ''}`,
-        data: { card: String(card.id) }, ...(picking ? { role: 'button', tabIndex: 0, aria: { label: `Lose ${card.name}`, pressed: String(picking.chosen === card.id) } } : {}) },
+      const row = h('div', { className: `pile-row${card.top.lost || card.bottom.lost ? ' has-lost' : ''}`,
+        data: { card: String(card.id) } },
         h('span', { className: 'pi', textContent: String(card.initiative) }), h('span', { className: 'pn', textContent: card.name }));
-      if (picking) {
-        row.onclick = () => picking.on(card);
-        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picking.on(card); } };
-      }
       if (pending.includes(card)) { row.classList.add('pending'); row.append(h('span', { className: 'pd', textContent: 'pending' })); loseRow(ctx, row, card, 'lost'); return peekable(row, card); }
-      if (lose && pile.name === 'discard' && x.discard.length > 1) { loseRow(ctx, row, card, 'discard'); return peekable(row, card); }
+      if (lose && pile.name === 'discard' && x.discard.length > (lose.rest ? 0 : 1)) { loseRow(ctx, row, card, 'discard'); return peekable(row, card); }
       draggable(row, () => ({
         card: card.id, from: pile.name,
         accepts: z => z === pile.name || (ctx.moveCards && MOVE_ZONES.includes(z)),

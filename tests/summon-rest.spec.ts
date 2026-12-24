@@ -28,6 +28,9 @@ for (const conditions of [[], ['immobilize']]) {
     const press = (name: string) => bar.getByRole('button', { name, exact: true }).click();
     for (let i = 0; i < 4 && (await viewOf(page))!.phase === 'select'; i++) { const go = bar.getByRole('button', { name: /ready|start/i }).first(); if (await go.isVisible()) await go.click(); await page.waitForTimeout(150); }
     await expect.poll(async () => (await viewOf(page))!.current?.kind, { timeout: 15_000 }).toBe('hero');
+    // The character is another player's, who is away: the host picks the card from a list.
+    await expect(bar.getByRole('button', { name: 'Lose it and rest' })).toBeDisabled();
+    await bar.getByLabel('Card to lose').selectOption({ index: 1 });
     await press('Lose it and rest');
     await press('End turn');
     // The summon's own turn: what it may do, and a way past it.

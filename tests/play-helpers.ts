@@ -151,6 +151,7 @@ export async function heroTurn(s: Seat, attackValue?: number) {
   let v = (await viewOf(s.page))!;
   const me = v.heroes.find(h => h.seat === s.seat)!;
   if (me.plan && 'rest' in me.plan) {
+    await s.page.locator('#tray .pile.discard [data-card]').first().press('Enter');
     await s.page.getByRole('button', { name: 'Lose it and rest' }).click();
     await expect(s.page.getByRole('button', { name: 'End turn' })).toBeVisible();
     await s.page.getByRole('button', { name: 'End turn' }).click();
