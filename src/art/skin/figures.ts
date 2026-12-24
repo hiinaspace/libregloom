@@ -31,6 +31,13 @@ export function modelFor(classId: string, kind: string): string | null {
   if (kind !== 'hero') return null;
   return HERO_MODELS[classId] ?? null;
 }
+/** The pack model a figure stands as, or null. A decoy without a model of its own is a ghost of its maker, the Tinkerer. */
+export function packLook(pack: Pack | null | undefined, classId: string, kind: string): { name: string; spectral: boolean } | null {
+  const name = modelFor(classId, kind);
+  if (!name || !pack) return null;
+  if (pack.models.has(name)) return { name, spectral: false };
+  return name === 'Decoy' && pack.models.has('Tinkerer') ? { name: 'Tinkerer', spectral: true } : null;
+}
 /** Model keys shared by the table, movement previews and camp. */
 export const HERO_MODELS: Record<string, string> = {
   mindthief: 'Mindthief', bruiser: 'Bruiser', cragheart: 'Cragheart', 'silent-knife': 'Silent-Knife', spellweaver: 'Spellweaver', tinkerer: 'Tinkerer',
@@ -201,9 +208,41 @@ export function miniature(model: T.Object3D, hero: boolean, tile?: T.Texture, el
   return stand;
 }
 
-/** A per-instance copy of a pack model, scaled to the studies' size. */
-export function instance(model: T.Object3D) {
+// A ghost's materials, one pair per source material and shared by its copies, like the solid ones.
+const spectres = new WeakMap<T.Material, T.Material>();
+const veil = new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide });
+function spectre(solid: T.Material) {
+  let ghost = spectres.get(solid);
+  if (!ghost) {
+    const map = (solid as T.MeshStandardMaterial).map ?? null;
+    ghost = new T.MeshBasicMaterial({ map, transparent: true, opacity: .74, depthWrite: false, side: solid.side });
+    // The skins are dark browns, which a tint would lose against the floor: their light and shade is repainted in pale blue.
+    ghost.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float glow = pow(clamp(dot(diffuseColor.rgb, vec3(.3, .59, .11)) * 2.2, 0., 1.), .55);
+        diffuseColor.rgb = mix(vec3(.03, .13, .24), vec3(.62, .93, 1.), glow);`);
+    };
+    ghost.name = 'spectre';
+    spectres.set(solid, ghost);
+  }
+  return ghost;
+}
+/** Makes a model see-through and pale. The models are overlapping shells, so depth goes down first: only the nearest surface shows. */
+function haunt(root: T.Object3D) {
+  const meshes: T.Mesh[] = [];
+  root.traverse(o => { if ((o as T.Mesh).isMesh) meshes.push(o as T.Mesh); });
+  for (const m of meshes) {
+    const depth = new T.Mesh(m.geometry, veil);
+    depth.renderOrder = 1; depth.raycast = () => {};
+    m.add(depth);
+    m.material = Array.isArray(m.material) ? m.material.map(spectre) : spectre(m.material);
+    m.renderOrder = 2; m.castShadow = false;
+  }
+}
+/** A per-instance copy of a pack model, scaled to the studies' size; `spectral` makes it a ghost. */
+export function instance(model: T.Object3D, spectral = false) {
   const copy = clone(model);
+  if (spectral) haunt(copy);
   copy.scale.setScalar(MODEL_SCALE);
   return copy;
 }

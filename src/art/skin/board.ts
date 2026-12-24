@@ -7,7 +7,7 @@ import { hexKey, hexToWorld, worldToHex, type Hex } from '../../hex';
 import { tileGeometry, type BoardProp, type BoardSpec, type Pickable } from '../scenario-board';
 import { ArtRoom, type Gate, type RoomData, type RoomLook } from './art-room';
 import { cutout, cutTurnaround, type Cutout, type Turnaround } from './standee';
-import { portrait, heightOf, instance, miniature, modelFor, spriteFor, type Pack } from './figures';
+import { portrait, heightOf, instance, miniature, packLook, spriteFor, type Pack } from './figures';
 import { artKinds, overlayCells, placement, solveMapping, STUDY_SCALE, type Mapping } from './mapping';
 import { placedPropLook } from '../prop-look';
 import type { ArtKey } from './library';
@@ -252,8 +252,8 @@ export class ArtBoard {
 
   /** Which art a figure would get, as a string that changes when it should be rebuilt. */
   lookOf(f: { kind: string; classId: string }) {
-    const name = modelFor(f.classId, f.kind);
-    if (name && this.pack?.models.has(name)) return `model:${name}`;
+    const model = packLook(this.pack, f.classId, f.kind);
+    if (model) return `${model.spectral ? 'ghost' : 'model'}:${model.name}`;
     if (portrait(this.pack, f.classId, f.kind)) return '';
     const unit = f.kind === 'monster' ? spriteFor(f.classId) : null;
     if (unit && this.sheets.has(unit)) return `sprite:${unit}`;
@@ -271,7 +271,7 @@ export class ArtBoard {
       model = cut.root; height = sheet.height;
     } else {
       const source = this.pack!.models.get(look.slice(6))!;
-      model = instance(source); height = heightOf(source);
+      model = instance(source, look.startsWith('ghost:')); height = heightOf(source);
     }
     const stand = miniature(model, f.kind !== 'monster', this.room.floorTile, Boolean(f.elite) && f.kind === 'monster');
     // A decoration never owns a click: only the compact proxy below answers the ray.

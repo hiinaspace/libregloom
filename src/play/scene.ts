@@ -6,7 +6,7 @@ import { cutout, hasSheet, loadSheet, type Cutout } from '../art/skin/standee';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeRenderer, noDraw } from '../gl';
 import { hexKey, hexToWorld, worldToHex, type Hex } from '../hex';
-import { miniature, instance, modelFor, portrait, cardModel } from '../art/skin/figures';
+import { miniature, instance, modelFor, packLook, portrait, cardModel } from '../art/skin/figures';
 import { STUDY_SCALE } from '../art/skin/mapping';
 import { token } from '../art/skin/tokens';
 import { Torchlight } from '../art/torchlight';
@@ -704,12 +704,11 @@ export class PlayScene {
   }
 
   private packModel(f: FigureView) {
-    const name = modelFor(f.classId, f.kind);
     const pack = library.pack.value;
-    const model = name && pack?.models.get(name);
-    if (model) return model;
+    const look = packLook(pack, f.classId, f.kind);
+    if (look) return { model: pack!.models.get(look.name)!, spectral: look.spectral };
     const card = portrait(pack, f.classId, f.kind, this.lastShow?.view.art?.edition);
-    return card && cardModel(card);
+    return card && { model: cardModel(card), spectral: false };
   }
   private stand(f: FigureView, hex: Hex) {
     const unit = f.classId.split(':').pop()!;
@@ -717,7 +716,7 @@ export class PlayScene {
     const directional = f.kind === 'monster' && hasSheet(unit) &&
       !(model && library.pack.value?.models.has(model));
     const source = this.packModel(f);
-    const body = source ? instance(source) : token(f.classId, f.kind);
+    const body = source ? instance(source.model, source.spectral) : token(f.classId, f.kind);
     const hero = f.kind !== 'monster' && (f.kind !== 'objective' || f.ally);
     const figure = new T.Group();
     const stand = miniature(body, Boolean(hero), undefined, f.elite);
@@ -891,7 +890,7 @@ export class PlayScene {
   private updateGhost(view: PlayView, g?: Ghost) {
     const f = g ? view.figures.find(x => x.id === g.figure) : undefined;
     if (!g || !f) { if (this.ghost) this.ghost.group.visible = false; return; }
-    const look = `${f.kind}:${f.classId}:${f.elite}:${this.art?.lookOf(f) || this.packModel(f)?.uuid || 'standee'}`;
+    const look = `${f.kind}:${f.classId}:${f.elite}:${this.art?.lookOf(f) || this.packModel(f)?.model.uuid || 'standee'}`;
     if (!this.ghost || this.ghost.look !== look) {
       this.ghost?.group.removeFromParent();
       this.ghost = { look, group: this.ghostOf(f, g.hex, `ghost:${f.id}`) };
@@ -908,7 +907,7 @@ export class PlayScene {
     for (const g of list) {
       const f = view.figures.find(x => x.id === g.figure);
       if (!f) continue;
-      const look = `${f.kind}:${f.classId}:${f.elite}:${this.art?.lookOf(f) || this.packModel(f)?.uuid || 'standee'}`;
+      const look = `${f.kind}:${f.classId}:${f.elite}:${this.art?.lookOf(f) || this.packModel(f)?.model.uuid || 'standee'}`;
       let have = this.batchGhosts.get(g.figure);
       if (have && have.look !== look) { have.group.removeFromParent(); have = undefined; }
       if (!have) { have = { look, group: this.ghostOf(f, g.hex, `batch-ghost:${f.id}`) }; this.batchGhosts.set(g.figure, have); }
@@ -994,7 +993,7 @@ export class PlayScene {
     for (const f of list) {
       seen.add(f.id);
       const selected = f.id === selectedId;
-      const look = `${f.kind}:${f.classId}:${f.elite}:${this.art?.lookOf(f) || this.packModel(f)?.uuid || 'standee'}`;
+      const look = `${f.kind}:${f.classId}:${f.elite}:${this.art?.lookOf(f) || this.packModel(f)?.model.uuid || 'standee'}`;
       let entry = this.figures.get(f.id);
       if (entry && entry.key !== look) { this.pickables = this.pickables.filter(p => p.object !== entry!.group); entry.group.removeFromParent(); this.figures.delete(f.id); entry = undefined; }
       if (!entry) {

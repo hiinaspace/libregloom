@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as T from 'three';
 import { Box3, Vector3 } from 'three';
 import { chestLook } from '../../src/art/prop-look';
 import { thresholdYaw, turnHex } from '../../src/art/scenario-board';
 import { token } from '../../src/art/skin/tokens';
 import { zipSync } from 'fflate';
-import { modelFor, readPack, portrait } from '../../src/art/skin/figures';
+import { instance, modelFor, packLook, readPack, portrait, type Pack } from '../../src/art/skin/figures';
 
 test('door spans the approach and ignores distant tiles', () => {
   assert.equal(thresholdYaw(10, 0, [{ x: 58, z: 0 }, { x: 10, z: 120 }], 0, 48), Math.PI / 2);
@@ -59,4 +60,19 @@ test('a doorway\'s posts turn to stand on either side of the way through; its gr
   }
   assert.ok(post(0)[0] * post(1)[0] + post(0)[1] * post(1)[1] < 0, 'on opposite sides');
   assert.deepEqual(v.slice(30), before.slice(30));
+});
+
+test('a decoy is a ghost of the Tinkerer unless the pack brings its own model', () => {
+  const skin = new T.MeshStandardMaterial(), body = new T.Group();
+  body.add(new T.Mesh(new T.BoxGeometry(), skin));
+  const pack = (...names: string[]) => ({ models: new Map(names.map(n => [n, body])) }) as unknown as Pack;
+  assert.deepEqual(packLook(pack('Tinkerer'), 'tinkerer:decoy', 'summon'), { name: 'Tinkerer', spectral: true });
+  assert.deepEqual(packLook(pack('Tinkerer', 'Decoy'), 'tinkerer:decoy', 'summon'), { name: 'Decoy', spectral: false });
+  assert.deepEqual(packLook(pack('Tinkerer'), 'tinkerer', 'hero'), { name: 'Tinkerer', spectral: false });
+  assert.equal(packLook(pack('Tinkerer'), 'mindthief:rat-swarm', 'summon'), null);
+  assert.equal(packLook(null, 'tinkerer:decoy', 'summon'), null);
+  const ghost = instance(body, true).children[0] as T.Mesh, solid = instance(body).children[0] as T.Mesh;
+  assert.ok((ghost.material as T.Material).transparent && ghost.children.length === 1, 'see-through, with a depth pass');
+  assert.equal(solid.material, skin, 'the Tinkerer keeps the solid skin');
+  assert.equal(solid.children.length, 0);
 });
