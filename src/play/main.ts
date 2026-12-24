@@ -30,6 +30,7 @@ import { formatAbilityRow } from '../ui-tokens';
 import { findFixture, fixtureName, saveFixture, savedFixtures, zooDeck } from '../debug/zoo';
 import { fixtureContent, fixtureJournal, toFixture } from '../engine/table';
 import { saveMoment } from '../bench/moment';
+import { catchUp } from '../autosave';
 import { campSaveOf, hostCamp, joinCamp, type PageHooks } from '../camp/page';
 import type { OpenBench } from '../bench/runtime';
 import type { Content } from './content';
@@ -404,8 +405,7 @@ const campHooks: PageHooks = {
 /** The open bench state: its fake network, and the flags to apply once the table has drawn. */
 let bench: OpenBench | null = null;
 if (params.get('bench')) void bootBench(params.get('bench')!);
-else if (params.get('host') && campSaveOf(params.get('host')!)) void hostCamp(params.get('host')!, campHooks).catch(error => endFlow('The camp did not open', (error as Error).message, [leaveAction()]));
-else if (params.get('host')) void bootHost(params.get('host')!);
+else if (params.get('host')) void openHost(params.get('host')!);
 else if (params.get('seat') && params.get('camp')) void joinCamp(params.get('seat')!, campHooks).catch(error => endFlow('That link is not an invitation', `${(error as Error).message} Ask the host for a new link.`, [leaveAction()]));
 else if (params.get('seat')) bootGuest(params.get('seat')!);
 else if (fixtureParam) fixtureLobby(fixtureParam);
@@ -571,6 +571,12 @@ async function lobby() {
   }
 }
 
+/** A host's own address: a camp or a single table, at its last move also after a crash. */
+async function openHost(code: string) {
+  if (!await catchUp(roomOf(code))) { endFlow('This game does not fit in the browser’s storage', NO_ROOM, [leaveAction()]); return; }
+  if (!campSaveOf(code)) { await bootHost(code); return; }
+  await hostCamp(code, campHooks).catch(error => endFlow('The camp did not open', (error as Error).message, [leaveAction()]));
+}
 async function bootHost(code: string) {
   isHost = true;
   hostCode = code;

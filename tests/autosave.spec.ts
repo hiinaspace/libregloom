@@ -29,6 +29,30 @@ test('a closed tab: Continue on the camp page opens the table at its last move, 
   }
 });
 
+test('a crash that left an older game in local storage: the newer copy wins, through Continue and at the host address itself', async ({ page, context }) => {
+  await host(page); await note(page, 'An early move.'); await kept(page, 'An early move.');
+  // What Firefox has on disk when it is killed: local storage as it was some seconds ago, and the second copy as of the last move.
+  const older = await page.evaluate(() => JSON.stringify(localStorage));
+  await note(page, 'The last move.'); await kept(page, 'The last move.');
+  const at = (await viewOf(page))!.revision, address = page.url();
+  await page.close();
+  for (const way of ['continue', 'address']) {
+    const back = await context.newPage(); await back.goto('/camp.html');
+    await back.evaluate(o => { localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(o) as Record<string, string>)) localStorage.setItem(k, v); }, older);
+    if (way === 'continue') await back.getByTestId('continue').getByRole('button', { name: 'Continue' }).first().click(); else await back.goto(address);
+    await ready(back);
+    await expect(back.locator('#game-log'), way).toContainText('The last move.');
+    expect((await viewOf(back))!.revision).toBe(at);
+    await back.close();
+  }
+  // And the other way round: a move that only local storage has is not undone by the copy.
+  const last = await context.newPage(); await last.goto(address); await ready(last);
+  await last.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new Error('no second copy'); }; });
+  await note(last, 'Only in local storage.'); await expect(last.locator('#game-log')).toContainText('Only in local storage.');
+  await last.reload(); await ready(last);
+  await expect(last.locator('#game-log')).toContainText('Only in local storage.');
+});
+
 test('moves made while local storage is full are in the second copy', async ({ page, context }) => {
   await host(page); await note(page, 'There was room.'); await kept(page, 'There was room.');
   await page.evaluate(() => { let n = 1 << 20; for (let i = 0; n > 0; i++) { try { localStorage.setItem(`filler${i}`, 'x'.repeat(n)); } catch { n = n >> 1; } } });

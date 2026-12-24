@@ -47,6 +47,15 @@ async function write(rows: Partial<Record<Name, object>>) {
   await finished;
 }
 
+/**
+ * When local storage was last in step with the second copy. Browsers write local storage to disk seconds late (Firefox), so after a
+ * crash it can hold an older game than the copy does. The stamp goes in before the copy is written and local storage keeps its order,
+ * so a stamp older than the copy means the game beside it is older too.
+ */
+const stampKey = (room: string) => `lg-kept:${room}`;
+const stampOf = (room: string) => Number(localStorage.getItem(stampKey(room)) ?? 0);
+const stamp = (room: string, at: number) => { try { localStorage.setItem(stampKey(room), String(at)); } catch { /* full: the copy is then the newer one, and right */ } };
+
 /** Keeps a hosted room from now on: once at the start and after every save. Returns what stops it. */
 export function keepSession(room: string, now: () => Keeping): () => void {
   // Only a page that is the host's own address can be opened again (the bench hosts tables on pages of its own).
@@ -61,7 +70,8 @@ export function keepSession(room: string, now: () => Keeping): () => void {
         again = false;
         await Promise.resolve(); // the caller writes first and updates its state after
         const { game, ...about } = now();
-        const at = Date.now();
+        const at = Math.max(Date.now(), stampOf(room) + 1); // later than the last, also when the clock was set back
+        stamp(room, at);
         const unsaved = unsavedKeys().filter(mine);
         const keys = new Set([...Object.keys(localStorage).filter(mine), ...unsaved]);
         const data = Object.fromEntries([...keys].map(k => [k, savedGame(k)!]));
@@ -81,13 +91,23 @@ const newest = <T extends { at: number }>(rows: T[]) => rows.sort((a, b) => b.at
 export const keptSessions = async () => newest(await read<KeptSession[]>('sessions', s => s.getAll()));
 export const keptGames = async () => newest(await read<KeptGame[]>('games', s => s.getAll()));
 
-/** Puts back what local storage lost or never had room for, so the host's address opens. False when there is no room for it. */
+/** Puts back what local storage lost, holds an older version of or never had room for, so the host's address opens at the last move. False when there is no room for it. */
 export function restore(s: KeptSession): boolean {
+  const behind = stampOf(s.room) < s.at;
   for (const [key, value] of Object.entries(s.data)) {
-    if (localStorage.getItem(key) !== null && !s.unsaved.includes(key)) continue;
+    if (!behind && localStorage.getItem(key) !== null && !s.unsaved.includes(key)) continue;
     try { localStorage.setItem(key, value); } catch { return false; }
   }
+  if (behind) stamp(s.room, s.at);
   return true;
+}
+/** Before a host's own page reads its game: brings local storage up to the second copy, however the page was opened. False when there is no room for it. */
+export async function catchUp(room: string): Promise<boolean> {
+  if (typeof indexedDB === 'undefined') return true;
+  try {
+    const kept = await Promise.race([read<KeptSession | undefined>('sessions', s => s.get(room)), new Promise<undefined>(done => setTimeout(done, 4000))]);
+    return kept ? restore(kept) : true;
+  } catch { return true; } // no second copy to be had: play from local storage
 }
 
 /** Screenshots of marks: local storage drops the older ones, this keeps them for the export. */
