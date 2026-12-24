@@ -241,3 +241,39 @@ test('a host with nothing to share says so', async () => {
   receiver.stop(); host.close();
   assert.ok(isAssetPacket({ type: 'asset', op: 'hello' }) && !isAssetPacket({ type: 'chat' }));
 });
+
+/** A store as a browser's: reading a file's bytes takes a while, and longer for a big one. Counts the reads. */
+class SlowStore extends MemoryStore {
+  reads = 0;
+  override async getByHash(hash: string) { this.reads++; const f = await super.getByHash(hash); await new Promise(r => setTimeout(r, f && f.size > 200_000 ? 12 : 3)); return f; }
+}
+
+test('two guests on different files: the host answers each in the order it asked, and reads a file once', async () => {
+  const store = new SlowStore();
+  const files = [entry('camp.json', noise(10 * CHUNK, 3)), entry('crypt.json', noise(8 * CHUNK, 4)), entry('standees.zip', noise(20 * CHUNK, 5))];
+  await importPacks(store, (await classify(files)).packs);
+  const pack = (await store.getPack(ART_PACK))!; store.reads = 0;
+  const host = new AssetHost(store); const heard: Record<string, number[]> = { a: [], b: [], c: [] }; let id = 0;
+  const jobs: Promise<void>[] = [];
+  // Every guest is on its own file, six requests ahead, and they take turns.
+  for (let k = 0; k < 8; k++) for (const [n, who] of ['a', 'b', 'c'].entries()) {
+    const f = pack.files[n];
+    jobs.push(host.handle({ type: 'asset', op: 'get', id: ++id, hash: f.hash, off: (k % 5) * CHUNK, len: CHUNK }, p => { if (p.op === 'chunk') heard[who].push(p.id); }));
+    if (k % 3 === 2) await new Promise(r => setTimeout(r, 2));
+  }
+  await Promise.all(jobs); host.close();
+  for (const [who, ids] of Object.entries(heard)) { assert.equal(ids.length, 8, who); assert.deepEqual(ids, [...ids].sort((x, y) => x - y), `guest ${who} was answered out of order`); }
+  assert.equal(store.reads, 3);
+});
+
+test('pieces that arrive in another order are kept: the file completes without being asked for twice', async () => {
+  const big = noise(12 * CHUNK + 5, 9); const host = new AssetHost(await hostWith({ 'camp.json': big }));
+  const hash = await sha256(big);
+  const store = new MemoryStore(); const asked: number[] = []; let held: AssetPacket[] = [];
+  const guest: AssetReceiver = new AssetReceiver(store, p => { if (p.op === 'get' && p.hash === hash) asked.push(p.off); void host.handle(p, r => { if (r.op !== 'chunk') { void guest.handle(r); return; } held.push(r); }); return true; }, { stallMs: 60_000 });
+  transferStatus.set({ state: 'none' }); guest.start();
+  const pump = setInterval(() => { const all = held; held = []; for (const p of all.reverse()) void guest.handle(p); }, 5);
+  try { await until(() => transferStatus.get().state === 'done'); } finally { clearInterval(pump); guest.stop(); host.close(); }
+  assert.deepEqual((await store.getFile(ART_PACK, 'camp.json'))!.bytes, big);
+  assert.equal(asked.length, 13); assert.equal(new Set(asked).size, 13);
+});

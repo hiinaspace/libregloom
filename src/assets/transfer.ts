@@ -39,13 +39,17 @@ export interface HostOffer {
   prepare?: () => Promise<void>;
 }
 
+/** Files the host keeps in memory while guests fetch them: guests who joined together are rarely on the same one. */
+const OPEN_FILES = 4;
+
 /** Answers a guest's requests from the host's store. One per session; `handle` is called with each asset packet of any link. */
 export class AssetHost {
-  private cache: { hash: string; bytes: Uint8Array } | null = null;
+  /** By hash, the least recently used first. The promise is kept, so requests that arrive during a read wait for it in their order. */
+  private readonly open = new Map<string, Promise<Uint8Array | null>>();
   private shared: Promise<{ packs: PackManifest[]; hashes: Set<string> }> | null = null;
   private off: () => void;
   constructor(private readonly store: AssetStore, private readonly opts: HostOffer = {}) {
-    this.off = store.onChange(() => { this.shared = null; this.cache = null; });
+    this.off = store.onChange(() => { this.shared = null; this.open.clear(); });
   }
   close() { this.off(); }
   private offered() {
@@ -56,6 +60,13 @@ export class AssetHost {
     })();
     return this.shared;
   }
+  private bytes(hash: string) {
+    const read = this.open.get(hash) ?? this.store.getByHash(hash).then(f => f?.bytes ?? null);
+    this.open.delete(hash); this.open.set(hash, read);
+    read.catch(() => { if (this.open.get(hash) === read) this.open.delete(hash); });
+    for (const old of this.open.keys()) { if (this.open.size <= OPEN_FILES) break; this.open.delete(old); }
+    return read;
+  }
   async handle(packet: AssetPacket, reply: (p: AssetPacket) => void): Promise<void> {
     if (packet.op === 'hello') { reply({ type: 'asset', op: 'offer', packs: (await this.offered()).packs }); return; }
     if (packet.op !== 'get') return;
@@ -63,12 +74,9 @@ export class AssetHost {
     const off = packet.off, len = packet.len;
     if (typeof hash !== 'string' || !HASH.test(hash) || !Number.isSafeInteger(off) || off < 0 || !Number.isSafeInteger(len) || len < 1 || !Number.isSafeInteger(id)) return;
     if (!(await this.offered()).hashes.has(hash)) { reply({ type: 'asset', op: 'gone', id, hash }); return; }
-    if (this.cache?.hash !== hash) {
-      const file = await this.store.getByHash(hash);
-      this.cache = file ? { hash, bytes: file.bytes } : null;
-    }
-    if (!this.cache || off >= this.cache.bytes.length) { reply({ type: 'asset', op: 'gone', id, hash }); return; }
-    reply({ type: 'asset', op: 'chunk', id, hash, off, data: toBase64(this.cache.bytes.subarray(off, off + Math.min(len, CHUNK))) });
+    const bytes = await this.bytes(hash);
+    if (!bytes || off >= bytes.length) { reply({ type: 'asset', op: 'gone', id, hash }); return; }
+    reply({ type: 'asset', op: 'chunk', id, hash, off, data: toBase64(bytes.subarray(off, off + Math.min(len, CHUNK))) });
   }
 }
 
@@ -94,7 +102,7 @@ export class AssetReceiver {
   private run = 0;
   private jobs: Job[] = [];
   private offers: PackManifest[] = [];
-  private cur: { job: Job; buf: Uint8Array; got: number; next: number; out: Map<number, number>; saved: number; tries: number; closing: boolean } | null = null;
+  private cur: { job: Job; buf: Uint8Array; got: number; next: number; out: Map<number, number>; early: Map<number, number>; saved: number; tries: number; closing: boolean } | null = null;
   private seq = 0;
   private lastChunk = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -186,7 +194,7 @@ export class AssetReceiver {
       if (part && part.length < job.file.size) { buf.set(part); got = part.length; }
     } catch { /* start over */ }
     if (run !== this.run) return;
-    this.cur = { job, buf, got, next: got, out: new Map(), saved: got, tries: 0, closing: false };
+    this.cur = { job, buf, got, next: got, out: new Map(), early: new Map(), saved: got, tries: 0, closing: false };
     this.lastChunk = this.now();
     transferStatus.set({ label: job.pack.label });
     this.report();
@@ -217,9 +225,11 @@ export class AssetReceiver {
     let data: Uint8Array;
     try { data = fromBase64(p.data); } catch { return; }
     c.out.delete(p.id);
-    if (p.off !== c.got || data.length === 0 || p.off + data.length > c.buf.length) { return; }
+    if (p.off < c.got || data.length === 0 || p.off + data.length > c.buf.length) { this.fill(); return; }
     c.buf.set(data, p.off);
-    c.got += data.length;
+    // A piece ahead of its turn is kept until the ones before it are here: `got` counts only what is whole from the start.
+    c.early.set(p.off, data.length);
+    for (let n = c.early.get(c.got); n !== undefined; n = c.early.get(c.got)) { c.early.delete(c.got); c.got += n; }
     this.lastChunk = this.now();
     this.report();
     if (c.got >= c.buf.length) { await this.complete(this.run); return; }
@@ -237,7 +247,7 @@ export class AssetReceiver {
       try { await this.store.dropPartial(job.file.hash); } catch { /* none */ }
       if (run !== this.run) return;
       if (c.tries >= 2) { this.cur = null; transferStatus.set({ state: 'failed', note: `${job.file.path} would not verify` }); return; }
-      const retry = { ...c, buf: new Uint8Array(job.file.size), got: 0, next: 0, out: new Map<number, number>(), saved: 0, tries: c.tries + 1, closing: false };
+      const retry = { ...c, buf: new Uint8Array(job.file.size), got: 0, next: 0, out: new Map<number, number>(), early: new Map<number, number>(), saved: 0, tries: c.tries + 1, closing: false };
       this.cur = retry; this.lastChunk = this.now(); this.report(); this.fill();
       return;
     }
@@ -261,9 +271,9 @@ export class AssetReceiver {
   private watch() {
     const c = this.cur;
     if (!c || c.closing || this.paused) return;
-    if (c.out.size && this.now() - this.lastChunk >= this.stallMs) {
+    if (this.now() - this.lastChunk >= this.stallMs) {
       // Requests went unanswered (a packet was lost, or the link was replaced): ask again from the last good byte.
-      c.out.clear(); c.next = c.got; this.lastChunk = this.now();
+      c.out.clear(); c.early.clear(); c.next = c.got; this.lastChunk = this.now();
       this.fill();
     }
   }
