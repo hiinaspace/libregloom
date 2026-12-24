@@ -30,7 +30,7 @@ import { formatAbilityRow } from '../ui-tokens';
 import { findFixture, fixtureName, saveFixture, savedFixtures, zooDeck } from '../debug/zoo';
 import { fixtureContent, fixtureJournal, toFixture } from '../engine/table';
 import { saveMoment } from '../bench/moment';
-import { catchUp } from '../autosave';
+import { catchUp, gameId } from '../autosave';
 import { campSaveOf, hostCamp, joinCamp, type PageHooks } from '../camp/page';
 import type { OpenBench } from '../bench/runtime';
 import type { Content } from './content';
@@ -337,10 +337,12 @@ let connText = '';
 let guestLink: { lostSince(): number | null; retries(): { count: number; at: number } | null; mark?(mark: Mark): boolean; replay?(from: number, to: number): Promise<{ before: PlayView; after: PlayView } | null> } | null = null;
 /** Marks (production annotate mode): the button, the trail and the way a guest's marks reach the host. */
 let seatName: string | undefined;
+const hostJournal = (): { name: string; value: Journal } | null => { try { const raw = hostCode ? savedGame(playKey(roomOf(hostCode))) : null; return raw ? { name: roomOf(hostCode), value: JSON.parse(raw) } : null; } catch { return null; } };
 if (!/flight=1/.test(location.hash)) feedback().install({
   view: () => view, role: () => (isHost ? 'host' : guestLink ? 'guest' : 'solo'), seat: () => view?.seat ?? null, name: () => seatName,
   room: () => (hostCode ? roomOf(hostCode) : undefined),
-  journal: () => { try { const raw = hostCode ? savedGame(playKey(roomOf(hostCode))) : null; return raw ? { name: roomOf(hostCode), value: JSON.parse(raw) } : null; } catch { return null; } },
+  journal: hostJournal,
+  game: () => { const j = view && isHost ? hostJournal() : null; return j ? gameId(j.name, j.value.seed) : null; },
   send: mark => Boolean(guestLink?.mark?.(mark)),
   pick: (x, y) => { const p = scene.pickAt(x, y); return p ? { hex: p.hex, figure: p.figure, prop: p.prop } : null; },
 });
@@ -573,6 +575,7 @@ async function lobby() {
 
 /** A host's own address: a camp or a single table, at its last move also after a crash. */
 async function openHost(code: string) {
+  hostCode = code; // from the start: marks exported in camp come with the room's journals too
   if (!await catchUp(roomOf(code))) { endFlow('This game does not fit in the browser’s storage', NO_ROOM, [leaveAction()]); return; }
   if (!campSaveOf(code)) { await bootHost(code); return; }
   await hostCamp(code, campHooks).catch(error => endFlow('The camp did not open', (error as Error).message, [leaveAction()]));

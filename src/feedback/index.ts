@@ -2,7 +2,7 @@
 // taken at that moment, where the player pointed, a note, the table as they saw it and the trail of what they did and
 // what went wrong just before. Marks are kept in this browser (bounded), sent to the host of the table over the session
 // link, and exported by the player as one zip of JSON to send over chat. Nothing else leaves the browser.
-import { dropShots, keepShot, keptShot } from '../autosave';
+import { dropMarks, gameId, keepMark, keptGames, keptMarks } from '../autosave';
 import './feedback.css';
 import { ENGINE_VERSION } from '../version';
 import { bundleMarks, bundleName } from './bundle';
@@ -22,6 +22,8 @@ export interface FeedbackContext {
   room(): string | undefined;
   /** The host's journal, for an export. */
   journal(): { name: string; value: unknown } | null;
+  /** The host's game on the table now (see `Mark.game`); null in camp and on a guest. */
+  game?(): string | null;
   /** Sends a mark to the host; false when there is no link now. */
   send(mark: Mark): boolean;
   /** What is under a screen point on the 3D table (a hex, a figure, a prop), if anything. */
@@ -124,6 +126,7 @@ export class Feedback {
   private build(note: string, pin: Pin | undefined, tag: string | undefined, cap: Captured | null): { mark: Mark; wire?: MarkImage } {
     const ctx = this.ctx!;
     const v = ctx.view() as { revision?: number } | null;
+    const game = ctx.game?.();
     const text = (sel: string, n = 300) => (document.querySelector(sel)?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
     const drawer = document.querySelector<HTMLElement>('#hud-drawers .hud-drawer:not([hidden])')?.id;
     const image = cap ? encodeImage(cap, pin) : undefined;
@@ -132,7 +135,7 @@ export class Feedback {
       schema: MARK_SCHEMA, id: crypto.randomUUID(), at: new Date().toISOString(), ms: Math.round(performance.now()),
       role: ctx.role(), seat: ctx.seat(), ...(ctx.name() ? { name: ctx.name() } : {}),
       note: note.trim().slice(0, LIMITS.note), ...(tag ? { tag } : {}), ...(pin ? { pin } : {}),
-      page: location.pathname.split('/').pop() || '/', build: ENGINE_VERSION, engine: ENGINE_VERSION, ...(ctx.room() ? { room: ctx.room() } : {}),
+      page: location.pathname.split('/').pop() || '/', build: ENGINE_VERSION, engine: ENGINE_VERSION, ...(ctx.room() ? { room: ctx.room() } : {}), ...(game ? { game } : {}),
       viewport: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }, ua: navigator.userAgent.slice(0, 200),
       revision: typeof v?.revision === 'number' ? v.revision : null, state: stateOf(v),
       screen: { message: text('#message'), decision: text('#decision'), round: text('#round', 60), title: text('#title', 80), drawer, gm: document.body.classList.contains('gm-mode'), top: document.querySelector('#top-view')?.getAttribute('aria-pressed') === 'true' },
@@ -149,7 +152,7 @@ export class Feedback {
     this.trail.push('mark', { id: mark.id.slice(0, 8) });
     mark.trail = this.trail.recent(LIMITS.trail);
     this.store.add(mark);
-    if (mark.image) keepShot(mark.id, mark.image);
+    keepMark(mark);
     if (wire) this.wire.set(mark.id, wire);
     this.paint();
     if (mark.role === 'guest') this.sendOne(mark);
@@ -178,9 +181,10 @@ export class Feedback {
     try { mark = validateMark(raw, true); } catch { return; }
     const { sent: _sent, ...rest } = mark;
     void _sent;
-    const kept: Mark = { ...rest, role: 'guest', seat, from: { seat, ...(name ? { name } : {}), receivedAt: new Date().toISOString() } };
+    const game = this.ctx?.game?.();
+    const kept: Mark = { ...rest, ...(game ? { game } : {}), role: 'guest', seat, from: { seat, ...(name ? { name } : {}), receivedAt: new Date().toISOString() } };
     if (!this.store.add(kept)) return;
-    if (kept.image) keepShot(kept.id, kept.image);
+    keepMark(kept);
     this.trail.push('mark', { from: seat, id: kept.id.slice(0, 8) });
     this.paint();
     this.toast(`${name || `Seat ${seat + 1}`} marked something${kept.note ? `: ${kept.note.slice(0, 80)}` : ''}`);
@@ -199,9 +203,15 @@ export class Feedback {
     }
     const now = new Date();
     const saved = this.store.snapshot();
-    // Local storage lets older screenshots go; the browser's second copy has them.
-    saved.marks = await Promise.all(saved.marks.map(async m => { const image = m.image ?? await keptShot(m.id); return image ? { ...m, image } : m; }));
-    const bytes = bundleMarks(saved, { build: ENGINE_VERSION, engine: ENGINE_VERSION, ...(journal ? { journal } : {}), ...(moment ? { moment } : {}), trail: this.trail.recent(600), now });
+    // Local storage lets older screenshots go, and then older marks; the browser's second copy has them.
+    const second = await keptMarks(), pictures = new Map(second.map(r => [r.id, r.image])), here = new Set(saved.marks.map(m => m.id));
+    saved.marks = [...saved.marks.map(m => { const image = m.image ?? pictures.get(m.id); return image ? { ...m, image } : m; }), ...second.flatMap(r => (r.mark && !here.has(r.id) ? [r.mark] : []))]
+      .sort((a, b) => a.at.localeCompare(b.at));
+    // Every scenario of this room, and any other a mark is about: an evening is more than the table that is open now.
+    const seed = (journal?.value as { seed?: number } | undefined)?.seed, room = this.ctx?.room(), about = new Set(saved.marks.map(m => m.game));
+    const current = journal && seed !== undefined ? gameId(journal.name, seed) : undefined;
+    const games = this.ctx?.role() === 'guest' ? [] : (await keptGames().catch(() => [])).filter(g => g.id !== current && (g.room === room || about.has(g.id))).reverse();
+    const bytes = bundleMarks(saved, { games, ...(current ? { current } : {}), build: ENGINE_VERSION, engine: ENGINE_VERSION, ...(journal ? { journal } : {}), ...(moment ? { moment } : {}), trail: this.trail.recent(600), now });
     return { name: bundleName(now, this.ctx?.room()), bytes };
   }
   private async download() {
@@ -254,7 +264,7 @@ export class Feedback {
     const host = this.ctx?.role() === 'host';
     const row = (m: Mark) => {
       const who = m.from ? `from ${m.from.name || `seat ${m.from.seat + 1}`}` : m.role === 'guest' ? (m.sent ? 'sent to the host' : 'waiting to reach the host') : 'kept here';
-      const del = el('button', { type: 'button', class: 'fb-x', textContent: '×', title: 'Delete this mark', onclick: () => { this.store.remove(m.id); void dropShots([m.id]); this.wire.delete(m.id); this.paint(); } });
+      const del = el('button', { type: 'button', class: 'fb-x', textContent: '×', title: 'Delete this mark', onclick: () => { this.store.remove(m.id); void dropMarks([m.id]); this.wire.delete(m.id); this.paint(); } });
       del.setAttribute('aria-label', 'Delete this mark');
       return el('li', {}, el('div', { class: 'fb-row-main' }, el('b', { textContent: m.note || '(no note)' }), el('span', { class: 'fb-row-meta', textContent: `${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${who}${m.tag ? ` · ${m.tag}` : ''}${m.revision !== null ? ` · revision ${m.revision}` : ''}` })), del);
     };
@@ -264,7 +274,7 @@ export class Feedback {
       el('ul', { class: 'fb-list' }, ...marks.map(row)),
       el('div', { class: 'fb-actions' },
         el('button', { type: 'button', class: 'fb-primary', textContent: 'Export zip', disabled: marks.length === 0 && this.store.errors().length === 0, onclick: () => void this.download() }),
-        el('button', { type: 'button', textContent: 'Clear all', disabled: marks.length === 0, onclick: () => { if (confirm('Delete every mark kept in this browser?')) { void dropShots(marks.map(m => m.id)); this.store.clear(); this.wire.clear(); this.paint(); } } })));
+        el('button', { type: 'button', textContent: 'Clear all', disabled: marks.length === 0, onclick: () => { if (confirm('Delete every mark kept in this browser?')) { void dropMarks(); this.store.clear(); this.wire.clear(); this.paint(); } } })));
   }
 
   /** The button: freeze a picture of the page, ask where, ask what. */

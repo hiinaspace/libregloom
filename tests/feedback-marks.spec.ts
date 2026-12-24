@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { unzipSync, strFromU8 } from 'fflate';
 import { openTable, viewOf } from './play-helpers';
+import { newWindow } from './windows';
 
 const out = process.env.LIBREGLOOM_FB7;
 if (out) mkdirSync(out, { recursive: true });
@@ -103,4 +104,56 @@ test('a screenshot local storage had to let go is still in the export', async ({
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export zip' }).click();
   const names = Object.keys(unzipSync(new Uint8Array(readFileSync((await (await download).path())!))));
   expect(names.some(n => /^marks\/001-.*\.(webp|png|jpg)$/.test(n))).toBe(true);
+});
+
+test('an evening of two scenarios: the export holds both journals, and each mark names its own', async ({ page: host, context }) => {
+  test.setTimeout(120_000);
+  const mark = async (page: Page, text: string) => { await page.locator('.fb-fab').click(); await page.keyboard.press('Enter'); await page.locator('.fb-note').fill(text); await page.locator('.fb-dialog .fb-primary').click(); };
+  const note = (page: Page, text: string) => page.evaluate(t => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'note', text: t }), text);
+  await host.goto('/camp.html?bundled'); await host.getByLabel('Your name').fill('Hiral'); await host.getByRole('button', { name: 'Pitch camp' }).click(); await expect(host.getByTestId('camp')).toBeVisible();
+  const ann = await newWindow(context);
+  await expect.poll(() => host.evaluate(() => (window as unknown as { campHost?: { room(): string } }).campHost?.room())).toBeTruthy();
+  await ann.goto(await host.evaluate(() => (window as unknown as { campHost: { room(): string } }).campHost.room())); await ann.getByLabel('Your name').fill('Ann'); await ann.getByRole('button', { name: 'Join' }).click();
+  await expect(ann.getByTestId('camp')).toBeVisible();
+  await host.getByRole('button', { name: /^Play Mirelle/ }).click(); await ann.getByRole('button', { name: /^Play Vessa/ }).click();
+  for (const round of ['first', 'second']) {
+    await host.getByRole('option', { name: /The Salt Vault/ }).click(); await host.getByTestId('start').click();
+    for (const page of [host, ann]) { await ready(page); await expect(page.locator('.camp')).toBeHidden(); }
+    await note(host, `The ${round} game.`); await expect(ann.locator('#game-log')).toContainText(`The ${round} game.`);
+    await mark(host, `host, ${round}`); await mark(ann, `Ann, ${round}`); await expect(host.locator('.fb-toast')).toContainText(`Ann, ${round}`);
+    await host.locator('[data-drawer="table-panel"]').click(); await host.getByRole('button', { name: 'Scenario won' }).click();
+    // The way back is a fresh page, for both.
+    for (const page of [host, ann]) await page.evaluate(() => { (window as unknown as { old: boolean }).old = true; });
+    await host.getByTestId('return-to-camp').click();
+    for (const page of [host, ann]) { await expect.poll(() => page.evaluate(() => 'old' in window).catch(() => true), { timeout: 30_000 }).toBe(false); await expect(page.getByTestId('camp')).toBeVisible({ timeout: 30_000 }); }
+  }
+  await host.reload(); await expect(host.getByTestId('camp')).toBeVisible({ timeout: 30_000 }); // the page that never saw either table
+  await host.locator('.fb-list-btn').click();
+  const download = host.waitForEvent('download'); await host.getByRole('button', { name: 'Export zip' }).click();
+  const zip = unzipSync(new Uint8Array(readFileSync((await (await download).path())!)));
+  const json = (name: string) => JSON.parse(strFromU8(zip[name]));
+  const lines = json('manifest.json').marks as { note: string; revision: number; journal?: string }[];
+  expect(lines.map(l => l.note).sort()).toEqual(['Ann, first', 'Ann, second', 'host, first', 'host, second']);
+  expect(lines.filter(l => !l.journal), `every mark has a journal; the zip holds ${Object.keys(zip).join(', ')}`).toEqual([]);
+  for (const l of lines) {
+    const journal = json(l.journal!) as { commands: { action: { type: string; text?: string } }[] };
+    const text = `The ${l.note.split(', ')[1]} game.`;
+    expect(journal.commands.slice(0, l.revision).some(c => c.action.text === text), `${l.note}: ${l.journal} at ${l.revision}`).toBe(true);
+  }
+  expect(new Set(lines.map(l => l.journal)).size).toBe(2);
+});
+
+test('more marks than local storage keeps: the export still has every one, and a deleted one stays deleted', async ({ page }) => {
+  await page.goto('/play.html#bench=gm-drag'); await ready(page);
+  const mark = async (text: string) => { await page.locator('.fb-fab').click(); await page.keyboard.press('Enter'); await page.locator('.fb-note').fill(text); await page.locator('.fb-dialog .fb-primary').click(); await expect(page.locator('.fb-dialog')).toHaveCount(0); };
+  for (const n of [1, 2, 3]) await mark(`Mark ${n}`);
+  // What the limit does after some forty marks: the oldest is gone from local storage.
+  await page.evaluate(() => { const k = 'libregloom-feedback:v1'; const s = JSON.parse(localStorage.getItem(k)!); s.marks = s.marks.slice(1); localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload(); await ready(page); await expect(page.locator('.fb-count')).toHaveText('2');
+  await page.locator('.fb-list-btn').click(); await page.locator('.fb-list li', { hasText: 'Mark 2' }).getByRole('button', { name: 'Delete this mark' }).click();
+  const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export zip' }).click();
+  const zip = unzipSync(new Uint8Array(readFileSync((await (await download).path())!)));
+  const marks = JSON.parse(strFromU8(zip['manifest.json'])).marks as { note: string; image?: string }[];
+  expect(marks.map(m => m.note)).toEqual(['Mark 1', 'Mark 3']);
+  expect(marks.every(m => m.image && zip[m.image].length > 500)).toBe(true);
 });

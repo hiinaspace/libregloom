@@ -9,6 +9,9 @@ export interface BundleExtras {
   build: string; engine: string;
   /** The table's journal, on the host (the zip then also holds it as a bench moment). */
   journal?: { name: string; value: unknown };
+  /** The id of the game `journal` is (a mark's `game`), and the other games to send along, oldest first. */
+  current?: string;
+  games?: { id: string; title: string; revision: number; at: number; journal: unknown }[];
   /** A bench moment made from the journal (the page builds it), so the exported table opens on the bench page as it was. */
   moment?: unknown;
   /** The trail as it stands at export. */
@@ -27,7 +30,7 @@ export function imageBytes(data: string): Uint8Array {
   return out;
 }
 
-const README = (count: number, hasJournal: boolean) => `Libregloom marks
+const README = (count: number, hasJournal: boolean, games: number) => `Libregloom marks
 ================
 
 ${count} mark${count === 1 ? '' : 's'} dropped while playing ("something is wrong here", with a note), exported by the player.
@@ -40,6 +43,8 @@ ${count} mark${count === 1 ? '' : 's'} dropped while playing ("something is wron
   trail.json             the last stretch of the trail at the moment of export
 ${hasJournal ? `  journal-*.json         the host's table journal (seed, setup and every command): replays the table to any revision
   moment.json            the same table as a bench state: load it on bench.html ("Load a state or flight file")
+` : ''}${games ? `  games/*.json           the journals of the other scenarios this browser hosted, in the order played; the manifest says which one each
+                         mark is about
 ` : ''}
 Nothing here was sent anywhere. It holds no mouse movement and no typed text; clicks are named by the button or panel
 they landed on. A mark's "revision" is the table's revision when it was dropped, so the journal replays to exactly there.
@@ -49,13 +54,19 @@ they landed on. A mark's "revision" is the table's revision when it was dropped,
 export function bundleMarks(saved: Saved, extras: BundleExtras): Uint8Array {
   const files: Zippable = {};
   const lines: Record<string, unknown>[] = [];
+  const journals = new Map<string, string>();
+  if (extras.journal && extras.current) journals.set(extras.current, `journal-${extras.journal.name}.json`);
+  extras.games?.forEach((g, i) => {
+    const file = `games/${pad(i + 1, 2)}-${g.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'game'}.json`;
+    files[file] = strToU8(JSON.stringify(g.journal)); journals.set(g.id, file);
+  });
   saved.marks.forEach((m: Mark, i) => {
     const base = `marks/${pad(i + 1)}-${m.id.slice(0, 8)}`;
     const { image, ...rest } = m;
     const imagePath = image ? `${base}.${EXT[image.type] ?? 'png'}` : undefined;
     files[`${base}.json`] = strToU8(JSON.stringify({ ...rest, ...(image && imagePath ? { image: { file: imagePath.slice('marks/'.length), type: image.type, w: image.w, h: image.h, ...(image.layers ? { layers: image.layers } : {}) } } : {}) }, null, 2));
     if (image && imagePath) files[imagePath] = [imageBytes(image.data), { level: 0 }];
-    lines.push({ file: `${base}.json`, id: m.id, at: m.at, role: m.role, seat: m.seat, ...(m.from ? { from: m.from } : {}), note: m.note, revision: m.revision, ...(imagePath ? { image: imagePath } : {}) });
+    lines.push({ file: `${base}.json`, id: m.id, at: m.at, role: m.role, seat: m.seat, ...(m.from ? { from: m.from } : {}), note: m.note, revision: m.revision, ...(m.game && journals.has(m.game) ? { journal: journals.get(m.game) } : {}), ...(imagePath ? { image: imagePath } : {}) });
   });
   files['errors.json'] = strToU8(JSON.stringify(saved.errors, null, 2));
   files['trail.json'] = strToU8(JSON.stringify(extras.trail ?? [], null, 1));
@@ -64,8 +75,9 @@ export function bundleMarks(saved: Saved, extras: BundleExtras): Uint8Array {
   files['manifest.json'] = strToU8(JSON.stringify({
     schema: 1, kind: 'libregloom-marks', exportedAt: (extras.now ?? new Date()).toISOString(), session: saved.session, build: extras.build, engine: extras.engine,
     marks: lines, errors: saved.errors.length, journal: extras.journal ? `journal-${extras.journal.name}.json` : null,
+    games: (extras.games ?? []).map(g => ({ file: journals.get(g.id), title: g.title, revision: g.revision, at: new Date(g.at).toISOString() })),
   }, null, 2));
-  files['README.txt'] = strToU8(README(saved.marks.length, Boolean(extras.journal)));
+  files['README.txt'] = strToU8(README(saved.marks.length, Boolean(extras.journal), extras.games?.length ?? 0));
   return zipSync(files, { level: 6 });
 }
 

@@ -29,6 +29,8 @@ export interface Mark {
   viewport: { w: number; h: number; dpr: number };
   ua: string;
   revision: number | null;
+  /** On the host: which of the games it hosted this is about (`gameId`, src/autosave.ts), so an export after several scenarios finds the right journal. */
+  game?: string;
   /** The table as this player saw it: the scenario, round, phase, whose turn, where the figures stood. */
   state: Record<string, unknown>;
   /** What was on screen: the status line, the decision bar, the open drawer. */
@@ -77,7 +79,7 @@ export function validateMark(raw: unknown, wire = false): Mark {
     ...(typeof raw.name === 'string' ? { name: str(raw.name, 40) } : {}),
     ...(isObject(raw.from) ? { from: { seat: num(raw.from.seat), ...(typeof raw.from.name === 'string' ? { name: str(raw.from.name, 40) } : {}), receivedAt: str(raw.from.receivedAt, 40) } } : {}),
     note: str(raw.note, LIMITS.note), ...(typeof raw.tag === 'string' && raw.tag ? { tag: str(raw.tag, 24) } : {}), ...(pin ? { pin } : {}),
-    page: str(raw.page, 200), build: str(raw.build, 80), engine: str(raw.engine, 80), ...(typeof raw.room === 'string' ? { room: str(raw.room, 80) } : {}),
+    page: str(raw.page, 200), build: str(raw.build, 80), engine: str(raw.engine, 80), ...(typeof raw.room === 'string' ? { room: str(raw.room, 80) } : {}), ...(typeof raw.game === 'string' ? { game: str(raw.game, 120) } : {}),
     viewport: { w: num(vp.w), h: num(vp.h), dpr: num(vp.dpr) || 1 }, ua: str(raw.ua, 240),
     revision: typeof raw.revision === 'number' ? raw.revision : null, state: small(raw.state, 24_000), screen: small(raw.screen, 6000), trail, ...(image ? { image } : {}),
     ...(typeof raw.sent === 'boolean' ? { sent: raw.sent } : {}),

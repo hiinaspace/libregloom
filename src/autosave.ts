@@ -2,15 +2,16 @@
 // local storage). It is what "Continue" on the camp page opens after a closed tab or a crash: the host's own address, which is
 // otherwise only in that tab. Every scenario played is kept as well, also after the party went back to camp, to save to a file later.
 import { onGameSaved, savedGame, unsavedKeys } from './save';
-import type { MarkImage } from './feedback/store';
+import type { Mark, MarkImage } from './feedback/store';
 
 /** A room this browser hosts, and everything it saved, by storage key. */
 export interface KeptSession { room: string; href: string; at: number; title: string; players: string[]; atTable: boolean; round?: number; data: Record<string, string>; /** Keys local storage had no room for: here is their only copy. */ unsaved: string[] }
 /** One scenario played, with its journal as of the last move. */
 export interface KeptGame { id: string; room: string; at: number; title: string; revision: number; journal: unknown }
+export const gameId = (room: string, seed: number) => `${room}:${seed}`;
 export interface Keeping { title: string; players: string[]; atTable: boolean; round?: number; game?: { seed: number; title: string; revision: number; journal: unknown } }
 
-export const KEEP = { sessions: 12, games: 60, shots: 200 };
+export const KEEP = { sessions: 12, games: 60, shots: 400 };
 type Name = 'sessions' | 'games' | 'shots';
 
 let opened: Promise<IDBDatabase> | undefined;
@@ -77,7 +78,7 @@ export function keepSession(room: string, now: () => Keeping): () => void {
         const data = Object.fromEntries([...keys].map(k => [k, savedGame(k)!]));
         await write({
           sessions: { room, href: location.pathname + location.search + location.hash, at, ...about, data, unsaved } satisfies KeptSession,
-          ...(game && game.revision > 0 ? { games: { id: `${room}:${game.seed}`, room, at, title: game.title, revision: game.revision, journal: game.journal } satisfies KeptGame } : {}),
+          ...(game && game.revision > 0 ? { games: { id: gameId(room, game.seed), room, at, title: game.title, revision: game.revision, journal: game.journal } satisfies KeptGame } : {}),
         });
       } while (again && !stopped);
     } catch (error) { console.warn('The second copy of this game could not be written.', error); } finally { busy = false; }
@@ -110,7 +111,7 @@ export async function catchUp(room: string): Promise<boolean> {
   } catch { return true; } // no second copy to be had: play from local storage
 }
 
-/** Screenshots of marks: local storage drops the older ones, this keeps them for the export. */
-export const keepShot = (id: string, image: MarkImage) => { if (typeof indexedDB !== 'undefined') void write({ shots: { id, at: Date.now(), image } }).catch(() => { /* the mark itself is kept */ }); };
-export const keptShot = async (id: string) => { try { return (await read<{ image: MarkImage } | undefined>('shots', s => s.get(id)))?.image; } catch { return undefined; } };
-export const dropShots = async (ids: string[]) => { try { const s = (await db()).transaction('shots', 'readwrite').objectStore('shots'); for (const id of ids) s.delete(id); } catch { /* nothing kept */ } };
+/** Every mark with its screenshot: local storage drops the older pictures and then the older marks, this keeps them for the export. */
+export const keepMark = (mark: Mark) => { if (typeof indexedDB !== 'undefined') void write({ shots: { id: mark.id, at: Date.now(), image: mark.image, mark } }).catch(() => { /* the mark itself is in local storage */ }); };
+export const keptMarks = async () => { try { return (await read<{ id: string; image?: MarkImage; mark?: Mark }[]>('shots', s => s.getAll())); } catch { return []; } };
+export const dropMarks = async (ids?: string[]) => { try { const s = (await db()).transaction('shots', 'readwrite').objectStore('shots'); if (ids) for (const id of ids) s.delete(id); else s.clear(); } catch { /* nothing kept */ } };
