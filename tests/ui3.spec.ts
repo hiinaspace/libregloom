@@ -149,9 +149,9 @@ test.describe('the decision bar contract', () => {
       await page.waitForTimeout(600);
       await expect(page.locator('#decision button.decide').first()).toBeVisible();
       expect(await strays(page)).toEqual([]);
-      // The bar sits at the bottom centre; with the cards beside the hand (choosing, playing) it moves right, clear of them.
+      // The bar sits at the bottom centre; with the cards beside the hand (choosing, playing, losing) it moves right, clear of them.
       const box = (await page.locator('#decision').boundingBox())!;
-      const beside = await page.locator('#tray[data-mode="pick"], #tray[data-mode="played"]').count();
+      const beside = await page.locator('#tray:is([data-mode="pick"], [data-mode="played"], [data-mode="lose"])').count();
       expect(Math.abs(box.x + box.width / 2 - (beside ? 890 : 720))).toBeLessThan(40);
       expect(box.y + box.height).toBeGreaterThan(700);
     });
