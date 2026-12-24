@@ -150,6 +150,9 @@ test('a guest cannot make table rulings, whatever their page sends', async ({ pa
   }
   await expect(ann.locator('#order .swap')).toHaveCount(0);
   await expect(ann.locator('#gm-toggle')).toBeHidden();
+  // Nor on the way in, before the host has answered.
+  const late = await newWindow(context); await late.goto('/play.html#seat=nobody.p.nothing'); await expect(late.locator('#stage')).toBeAttached();
+  await expect(late.locator('#gm-toggle')).toBeHidden();
 });
 
 test('a card line the table cannot run tells a guest to ask the host, without a button that does nothing for them', async ({ page: host, context }) => {
