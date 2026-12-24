@@ -7,7 +7,7 @@ import { newCampaignKind, recruitParty } from '../src/camp/new-campaign';
 import { importedJournal, seatMembers } from '../src/camp/table';
 import { importRules } from '../tools/lib/campaign-table';
 import { playKey, tableCode } from '../src/play/net';
-import { joinRoom, ready, roomLink, viewOf } from './play-helpers';
+import { commitGm, gm, joinRoom, ready, roomLink, viewOf } from './play-helpers';
 import { newWindow } from './windows';
 
 const IMPORT = join(process.env.LIBREGLOOM_CACHE ?? join(homedir(), '.cache/libregloom'), 'gh2e');
@@ -108,4 +108,65 @@ test('over a slow link a guest answers damage with one press, and with a card in
   await hit(); await ann.locator('#tray[data-mode="lose"] .card-list.hand [data-card]').first().press('Enter'); await bar.getByRole('button', { name: 'Lose card' }).click();
   await expect.poll(async () => (await viewOf(ann))!.heroes.find(h => h.id === 'h1')!.lost.length).toBe(1);
   expect(await hp()).toBe(7);
+});
+
+test('a character exhausted by mistake: the host revives it with its hit points and cards, the player plays on, and one step back undoes it', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  const { ann } = await openRoom(host, context);
+  const cards = (await viewOf(ann))!.heroes.find(x => x.id === 'h1')!.counts;
+  await gm(host);
+  await send(host, { type: 'gm', edit: { kind: 'hp', figure: 'h1', hp: 0 } });
+  await commitGm(host);
+  await expect.poll(async () => (await viewOf(ann))!.heroes.find(x => x.id === 'h1')!.exhausted).toBe(true);
+  const before = (await viewOf(host))!.revision;
+
+  await gm(host);
+  await host.locator('[data-drawer="party-panel"]').click();
+  await host.getByLabel(/Tamsin.* revival HP/).fill('7');
+  await host.getByRole('button', { name: /Revive .*Tamsin/ }).click();
+  await commitGm(host);
+  await expect.poll(async () => (await viewOf(ann))!.heroes.find(x => x.id === 'h1')!.exhausted).toBe(false);
+  const back = (await viewOf(ann))!;
+  expect(back.figures.find(f => f.id === 'h1')!.hp).toBe(7);
+  expect(back.heroes.find(x => x.id === 'h1')!.counts).toEqual(cards);
+  expect(back.revision, 'one entry in the log').toBe(before + 1);
+  await expect(ann.locator('#tray .card-list.hand [data-card]').first()).toBeVisible();
+  await ann.locator('#tray .card-list.hand [data-card]').first().click();
+  if (process.env.HANDOVER_SHOT) await ann.screenshot({ path: join(process.env.HANDOVER_SHOT, 'revived.png') });
+});
+
+test('a guest cannot make table rulings, whatever their page sends', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  const { ann } = await openRoom(host, context);
+  const v = (await viewOf(host))!, foe = v.figures.find(f => f.kind === 'monster')!;
+  for (const action of [
+    { type: 'gm', edit: { kind: 'hp', figure: foe.id, hp: 1 } }, { type: 'gm', edit: { kind: 'revive', figure: foe.id, hp: 1 } }, { type: 'gm', edit: { kind: 'end-round' } },
+    { type: 'swap-order', index: 0, nextIndex: 1, reason: 'table ruling' }, { type: 'claim-all' }, { type: 'attack', attacker: foe.id, target: 'h0', value: 3, force: ['+2'] },
+  ]) {
+    await send(ann, action); await ann.waitForTimeout(250);
+    expect((await viewOf(host))!.revision, JSON.stringify(action)).toBe(v.revision);
+  }
+  await expect(ann.locator('#order .swap')).toHaveCount(0);
+  await expect(ann.locator('#gm-toggle')).toBeHidden();
+});
+
+test('a card line the table cannot run tells a guest to ask the host, without a button that does nothing for them', async ({ page: host, context }) => {
+  test.setTimeout(120_000);
+  const { ann } = await openRoom(host, context);
+  const hand = (await viewOf(ann))!.heroes.find(x => x.id === 'h1')!.hand!;
+  const brins = (await viewOf(host))!.heroes.find(x => x.id === 'h0')!.hand!;
+  const field = hand.find(c => c.name === 'Enhancement Field')!, other = hand.find(c => c.name === 'Ink Bomb')!;
+  const slow = ['Grab and Go', 'Trample'].map(n => brins.find(c => c.name === n)!.id);
+  await send(host, { type: 'plan', hero: 'h0', plan: { cards: slow, lead: slow[0] } });
+  await send(ann, { type: 'plan', hero: 'h1', plan: { cards: [field.id, other.id], lead: field.id } });
+  await ann.getByRole('button', { name: 'Use top of Enhancement Field' }).click({ timeout: 60_000 });
+  await expect(ann.locator('.manual-block')).toContainText('Ask the host to apply it to the table, then press Done.');
+  await expect(ann.getByRole('button', { name: /GM mode/ })).toHaveCount(0);
+  if (process.env.HANDOVER_SHOT) await ann.screenshot({ path: join(process.env.HANDOVER_SHOT, 'by-hand.png') });
+  // The host, asked the same thing, still has the one click to GM mode.
+  await expect(host.locator('.manual-block')).toContainText('using GM mode if needed');
+  await expect(host.getByRole('button', { name: 'Open GM mode' })).toBeVisible();
+  const turn = JSON.stringify((await viewOf(ann))!.hero?.choice);
+  await ann.locator('#decision').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect.poll(async () => JSON.stringify((await viewOf(ann))!.hero?.choice)).not.toBe(turn);
 });

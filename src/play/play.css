@@ -338,6 +338,7 @@ body.play .hud-panel {
   border-radius: 8px;
 }
 
+.tool-btn[hidden] { display: none !important; }
 .tool-btn {
   display: inline-flex;
   align-items: center;

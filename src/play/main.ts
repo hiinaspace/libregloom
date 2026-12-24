@@ -655,6 +655,7 @@ function render(next: PlayView | null, message?: string, ended?: boolean) {
   connLost = /^(Lost the host|Reconnecting)/.test(connText) ? (connLost ?? guestLink?.lostSince() ?? Date.now()) : null;
   paintBanner();
   if (!next) return;
+  gmToggle.hidden = !isHost; // it does nothing for anyone else
   // A guest who was shown the host's staged table plays the commit out: back to the checkpoint, then forward to the new table.
   const was = liveView, shown = stagedShown;
   liveView = next;
@@ -932,7 +933,7 @@ function manualBlock(o: { lines: string[]; card: string[]; subject: string }) {
       h('ul', { className: 'card-lines' }, ...o.card.map(row => h('li', { className: hit(row) ? 'unresolved' : '' }, formatAbilityRow(row))))) : null,
     h('div', { className: 'manual-lines' }, h('div', { className: 'section-micro-label', textContent: o.lines.length === 1 ? 'The line the table cannot run' : 'The lines the table cannot run' }),
       h('ul', {}, ...o.lines.map(l => h('li', { className: 'unresolved', textContent: l })))),
-    h('p', { className: 'manual-do', textContent: "The table can't run this line. Apply it yourself, using GM mode if needed, then press Done." }));
+    h('p', { className: 'manual-do', textContent: isHost ? "The table can't run this line. Apply it yourself, using GM mode if needed, then press Done." : "The table can't run this line. Ask the host to apply it to the table, then press Done." }));
 }
 
 // ---- rendering -----------------------------------------------------------------
@@ -1450,7 +1451,7 @@ function monsterDecision(v: PlayView, c: { classId: string; name: string; initia
     notes.push(h('div', { className: 'monster-manual', role: 'status' }, manualBlock({ lines: mt.manual, card: card.filter(l => l !== '(no card data)'), subject: c.name })));
     extras.push(reasonInput('Why skip it? (optional)'));
     buttons.push(
-      { label: ui.gm ? 'GM mode is on' : 'Open GM mode', run: () => setGm(true), disabled: ui.gm, className: 'manual-gm' },
+      ...(isHost ? [{ label: ui.gm ? 'GM mode is on' : 'Open GM mode', run: () => setGm(true), disabled: ui.gm, className: 'manual-gm' }] : []),
       { label: 'Done', primary: true, run: () => { ui.actor = undefined; submit({ type: 'end-turn' }); } },
       { label: 'Skip it', aria: 'Skip this line', run: () => { const reason = ui.skipReason.trim(); if (isHost && reason) submit({ type: 'note', text: `Skipped by hand: ${reason}` }); ui.actor = undefined; submit({ type: 'end-turn' }); } });
     return { prompt, detail, notes, extras, buttons };
@@ -1551,7 +1552,7 @@ function heroStepDecision(v: PlayView): Decision {
     notes.push(manualBlock({ lines: [c.text], card: heroHalfRows(v), subject: hv.source }));
     extras.push(reasonInput('Why skip it? (optional)'));
     buttons.push(
-      { label: ui.gm ? 'GM mode is on' : 'Open GM mode', run: () => setGm(true), disabled: ui.gm, className: 'manual-gm' },
+      ...(isHost ? [{ label: ui.gm ? 'GM mode is on' : 'Open GM mode', run: () => setGm(true), disabled: ui.gm, className: 'manual-gm' }] : []),
       { label: 'Done', primary: true, run: () => submit({ type: 'hero', step: { kind: 'done', reason: ui.skipReason || undefined } }) },
       { label: 'Skip it', aria: 'Skip this line', run: () => submit({ type: 'hero', step: { kind: 'skip', reason: ui.skipReason || undefined } }) });
     return { prompt, notes, extras, buttons };
