@@ -20,6 +20,8 @@ const strong = process.env.ANY_CLASS_STRONG === '1';
 const guest = process.env.ANY_CLASS_GUEST === '1';
 /** `table` is a real evening: the host and two guests play one character each at the same time, and every few seconds somebody's page reloads. */
 const table = process.env.ANY_CLASS_TABLE === '1';
+/** `lag` holds every message between the pages for this many milliseconds, half again more or less, in order: players far apart. */
+const lag = Number(process.env.ANY_CLASS_LAG ?? 0);
 const parties = [['tinkerer', 'mindthief', 'cragheart'], ['spellweaver', 'cragheart', 'silent-knife'], ['mindthief', 'bruiser', 'spellweaver'], ['tinkerer', 'silent-knife', 'bruiser']];
 
 test.describe('any starting class', () => {
@@ -28,6 +30,13 @@ test.describe('any starting class', () => {
     test(`${party.join(', ')} in scenario ${scenario}: every offer leads somewhere`, async ({ page, context }, info) => {
       test.setTimeout((seconds + 60) * 1000);
       const seed = salt * 100 + i * 10 + Number(scenario);
+      if (lag) await context.addInitScript(ms => {
+        const d = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onmessage')!;
+        Object.defineProperty(RTCDataChannel.prototype, 'onmessage', { ...d, set(f: (e: MessageEvent) => void) {
+          let free = 0; // when the last message arrived: the next never overtakes it
+          d.set!.call(this, (e: MessageEvent) => { free = Math.max(free, Date.now() + ms * (.5 + Math.random())); setTimeout(() => f.call(this, e), free - Date.now()); });
+        } });
+      }, lag);
       const rules = await importRules(IMPORT);
       const { state } = recruitParty(rules, newCampaignKind('gh2e')!, party.map((classId, n) => ({ name: `P${n + 1}`, classId })));
       const ids = state.members.map(m => m.id);
@@ -68,7 +77,7 @@ test.describe('any starting class', () => {
         const look = () => `${w.playView().revision}|${document.querySelector('#decision')?.innerHTML}`; // the markup, since picking a card only changes its highlight
         const refused: Record<string, number> = {}; const pressed: Record<string, number> = {};
         /** After an action: the host's answer, which a guest waits for. */
-        const settle = async (from: number) => { await tick(); for (let i = 0; remote && i < 100 && w.playView().revision === from; i++) await tick(5); };
+        const settle = async (from: number) => { await tick(); for (let i = 0; remote && i < 400 && w.playView().revision === from; i++) await tick(5); };
         const send = (a: Any) => { w.playSubmit(a); };
         /** Steps over open floor from every hex to the nearest living monster on the board, else to the nearest closed door. */
         const field = () => {
@@ -127,7 +136,7 @@ test.describe('any starting class', () => {
           const before = look(); const label = (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\d+/g, 'N').slice(0, 60); const asked = (document.querySelector('#decision')?.textContent ?? '').slice(0, 120);
           pressed[label] = (pressed[label] ?? 0) + 1;
           const wasMine = v.current?.kind === 'hero' || v.pendingDefence;
-          b.click(); await settle(v.revision);
+          b.click(); if (b.matches('.negate-card')) await tick(30); else await settle(v.revision); // picking a card to lose is this page's own business
           if (wasMine && look() === before) { for (let i = 0; i < (remote ? 60 : 1) && look() === before; i++) await tick(60); if (own && look() === before) { bar().find(x => x.textContent === b.textContent)?.click(); await tick(1500); } if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
         }
         let v = w.playView(); while (!v) { await tick(20); v = w.playView(); }

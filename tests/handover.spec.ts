@@ -90,3 +90,22 @@ test('a guest leaves while cards are chosen, then another on her turn: each time
   await expect(end).toBeVisible(); await end.click();
   await expect.poll(async () => { const c = (await viewOf(host))!.current; return c?.kind === 'hero' && c.id === 'h1'; }).toBe(false);
 });
+
+test('over a slow link a guest answers damage with one press, and with a card in two', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  await context.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onmessage')!;
+    Object.defineProperty(RTCDataChannel.prototype, 'onmessage', { ...d, set(f: (e: MessageEvent) => void) { d.set!.call(this, (e: MessageEvent) => { setTimeout(() => f.call(this, e), 400); }); } });
+  });
+  const { ann } = await openRoom(host, context);
+  const foe = (await viewOf(host))!.figures.find(f => f.kind === 'monster')!;
+  const hp = async () => (await viewOf(ann))!.figures.find(f => f.id === 'h1')!.hp;
+  const hit = () => send(host, { type: 'attack', attacker: foe.id, target: 'h1', value: 3, force: ['+0'] });
+  const bar = ann.locator('#decision');
+  await hit(); await bar.getByRole('button', { name: 'Suffer 3 damage' }).click();
+  await expect.poll(hp).toBe(7);
+  await expect.poll(async () => (await viewOf(host))!.pendingDefence ?? null).toBeNull();
+  await hit(); await bar.locator('.negate-card').first().click(); await bar.getByRole('button', { name: 'Lose card' }).click();
+  await expect.poll(async () => (await viewOf(ann))!.heroes.find(h => h.id === 'h1')!.lost.length).toBe(1);
+  expect(await hp()).toBe(7);
+});
