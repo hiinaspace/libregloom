@@ -864,7 +864,7 @@ function heroPicked(v: PlayView, pick: Pick): boolean {
     const o = hex ? c.hexes.find(x => hexKey(x.hex) === hexKey(hex)) : undefined;
     if (!o) return false;
     // A click only shows the table's own path to the hex (the fallback to dragging); the move happens when it is confirmed.
-    if (c.kind === 'move' && c.mode !== 'teleport') ui.draw = { figure: hv.figure, route: o.path, rules: movePathRules(c), rev: v.revision, by: 'hero' };
+    if (c.kind === 'move' && c.mode !== 'teleport') ui.draw = { figure: hv.figure, route: o.path, rules: movePathRules(c), ground: groundOf(v), by: 'hero' };
     else ui.heroHex = o.hex;
     show(v);
     return true;
@@ -971,8 +971,8 @@ function show(v: PlayView) {
   const tieKey = pendingTie ? `${v.round}|${v.monsters.turn?.figure}|${pendingTie.kind}|${pendingTie.options.map(o => o.value).join(',')}` : '';
   if (tieKey !== ui.tieKey) { ui.tieKey = tieKey; ui.tiePick = null; }
   if (stepKey !== ui.heroKey) { ui.heroKey = stepKey; ui.heroPick = []; ui.heroHex = null; ui.area = null; ui.skipReason = ''; if (!ui.draw?.live) ui.draw = null; }
-  // A path staged on an older table is dropped: the board may have changed under it.
-  if (ui.draw && !ui.draw.live && ui.draw.rev !== v.revision) ui.draw = null;
+  // A staged path is dropped when the ground changes under it, and stays through anything else that happens at the table.
+  if (ui.draw && !ui.draw.live && ui.draw.ground !== groundOf(v)) ui.draw = null;
   // A push or pull with one place to end shows its arrow at once; the table only has to confirm.
   const lone = v.hero?.choice;
   if (lone?.kind === 'force' && lone.hexes.length === 1 && !ui.heroHex && heroActs(v)) ui.heroHex = lone.hexes[0].hex;
@@ -2618,6 +2618,8 @@ function drawSubject(v: PlayView | null): { figure: string; rules: PathRules; by
   const budget = moveBudget(v, actor);
   return budget ? { figure: actor.id, rules: { mode: 'walk', budget }, by: 'hand' } : null;
 }
+/** What a drawn path rests on: whose turn it is and what they have played, where every figure stands and its conditions, and the board's pieces. */
+const groundOf = (v: PlayView) => JSON.stringify([v.round, v.current?.index, v.heroes.map(h => h.used), v.figures.map(f => [f.id, f.hex, f.alive, f.conditions]), v.board.props.map(p => [p.id, p.hex, p.open])]);
 let drawBoardMemo: { v: PlayView; board: ReturnType<typeof boardFromView> } | null = null;
 const drawBoard = (v: PlayView) => (drawBoardMemo?.v === v ? drawBoardMemo.board : (drawBoardMemo = { v, board: boardFromView(v) }).board);
 scene.canDraw = id => Boolean(drawSubject(view)?.figure === id);
@@ -2625,7 +2627,7 @@ scene.onPathStart = id => {
   const v = view, sub = drawSubject(v), f = v && figureById(v, id);
   if (!v || !sub || !f) return;
   showTip(null);
-  ui.draw = { figure: id, route: [f.hex], rules: sub.rules, rev: v.revision, by: sub.by, live: true };
+  ui.draw = { figure: id, route: [f.hex], rules: sub.rules, ground: groundOf(v), by: sub.by, live: true };
   ui.drawHex = hexKey(f.hex);
   document.body.classList.add('drawing-path');
   scene.setPlan(drawnPlan(ui.draw));

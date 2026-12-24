@@ -38,8 +38,8 @@ export type Drawn = {
   figure: string; route: Hex[]; rules: PathRules;
   /** Why the last step the pointer tried was refused (shown beside the pointer and in the bar until the next legal step). */
   why?: string;
-  /** The revision the path was drawn on: any later change to the table drops it. */
-  rev: number;
+  /** What the path rests on (figures, pieces, whose turn it is): the path is dropped when this changes. */
+  ground: string;
   /** `hero`: the table plays the card action (a step); `hand`: a plain move for a table that resolves by hand. */
   by: 'hero' | 'hand';
   /** The pointer is still down. */

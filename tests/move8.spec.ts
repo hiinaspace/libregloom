@@ -78,10 +78,29 @@ test('a move is drawn by dragging: the detour is the path played, the budget is 
   expect((await viewOf(page))!.figures.find(f => f.id === 'rope')!.hex).toEqual(me);
   expect(await page.evaluate(() => (window as unknown as { playScene: { markCount(): number } }).playScene.markCount())).toBeGreaterThan(2);
   await shot(page, 'move8-drawn-detour');
+  // Something else at the table meanwhile (a note, a character changing hands) leaves the path alone.
+  const staged = (await draft(page))!.route;
+  await page.evaluate(() => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'note', text: 'Mind the trap.' }));
+  await expect(page.locator('#game-log')).toContainText('Mind the trap.');
+  expect((await draft(page))?.route).toEqual(staged);
   await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
   await expect(page.locator('#game-log')).toContainText('Ropewright moves 3 hexes');
   expect((await viewOf(page))!.figures.find(f => f.id === 'rope')!.hex).toEqual(route[2]);
   expect(errors).toEqual([]);
+});
+
+test('a staged path is dropped when a figure moves meanwhile', async ({ page }) => {
+  const v = await strideTurn(page); const me = v.figures.find(f => f.id === 'rope')!.hex; const route = ringOfThree(v, me);
+  await drag(page, me, route);
+  expect((await draft(page))?.route).toHaveLength(4);
+  const taken = new Set([...v.figures.map(f => hexKey(f.hex)), ...v.board.props.flatMap(p => p.hexes.map(hexKey)), ...route.map(hexKey)]);
+  const free = v.board.rooms.filter(r => r.revealed).flatMap(r => r.tiles).find(h => !taken.has(hexKey(h)))!;
+  const foe = v.figures.find(f => f.kind === 'monster')!;
+  await page.locator('#gm-toggle').click(); // moving a figure by hand is GM mode's
+  expect((await draft(page))?.route).toHaveLength(4);
+  await page.evaluate(([figure, hex]) => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'gm', edit: { kind: 'teleport', figure, hex } }), [foe.id, free] as const);
+  await expect.poll(async () => (await viewOf(page))!.figures.find(f => f.id === foe.id)!.hex).toEqual(free);
+  await expect.poll(() => draft(page)).toBeNull();
 });
 
 test('a path may loop back to the figure\'s own hex', async ({ page }) => {
