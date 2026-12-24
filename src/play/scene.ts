@@ -160,6 +160,8 @@ export class PlayScene {
   /** False until the first view has been laid out: what is there at the start is not animated in. */
   private shownOnce = false;
   private top = false;
+  /** The hexes of the rooms already open. */
+  private open: Hex[] = [];
   /** Where the player was looking from when they went to the top view. */
   private below: { eye: T.Vector3; target: T.Vector3 } | null = null;
   private readonly actor = new T.Mesh(markGeometry, actorMark);
@@ -319,6 +321,7 @@ export class PlayScene {
         art?.settle(this.camera);
       }));
       this.pickables = [...picks, ...this.pickables.filter(p => p.kind === 'figure')];
+      this.open = view.board.rooms.filter(r => r.revealed).flatMap(r => r.tiles);
       if (!this.framed) {
         // Look at the rooms already open, not at the whole board with its rooms still in the dark.
         const focus = new T.Box3();
@@ -1198,16 +1201,15 @@ export class PlayScene {
     const target = this.orbit.target;
     let distance = this.camera.position.distanceTo(target);
     if (top) {
-      // Fit the revealed board inside the clear center of the full-bleed HUD.
-      // Only the floor already revealed counts: never the outline of rooms still closed.
-      const box = this.art ? this.art.extent.clone().expandByScalar(1) : new T.Box3().setFromObject(this.board);
-      if (!box.isEmpty()) {
-        const size = box.getSize(new T.Vector3());
+      // The rooms already open (never the outline of closed ones) fill the part of the screen no panel covers.
+      const c = this.clearArea(), box = new T.Box3();
+      for (const h of this.open) { const { x, z } = hexToWorld(h); box.expandByPoint(new T.Vector3(x, 0, z)); }
+      if (!box.isEmpty() && c.h) {
+        const size = box.expandByScalar(1.6).getSize(new T.Vector3());
+        const perPixel = Math.max(size.x / (c.right - c.left), size.z / (c.bottom - c.top));
         box.getCenter(target).setY(0);
-        // Nudge camera target slightly south so the board sits above the bottom card hand.
-        target.z += Math.max(1.5, size.z * 0.16);
-        const half = Math.tan(T.MathUtils.degToRad(this.camera.fov) / 2);
-        distance = Math.max((size.z / 2 + 2.5) * 2.1, ((size.x / 2 + 2.5) * 1.85) / this.camera.aspect) / half + 3;
+        target.z += (c.h / 2 - (c.top + c.bottom) / 2) * perPixel;
+        distance = perPixel * c.h / 2 / Math.tan(T.MathUtils.degToRad(this.camera.fov) / 2);
       }
     }
     const offset = top ? new T.Vector3(0, distance, .001) : new T.Vector3(0, 1.9, 1.15).normalize().multiplyScalar(distance);
