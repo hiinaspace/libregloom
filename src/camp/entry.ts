@@ -11,6 +11,7 @@ import { startFilesLink } from '../assets/files-link';
 import { tableCode } from '../play/net';
 import { newCampaignKind } from './new-campaign';
 import { campKey, newSession, type CampSave } from './state';
+import { continuePanel } from './continue';
 import { h } from './ui';
 
 startFilesLink();
@@ -42,7 +43,7 @@ async function pitch() {
   location.href = `./play.html?edition=${edition}#host=${code}&camp=1`;
 }
 
-main.replaceChildren(h('div', { class: 'entry-stack' }, h('form', { class: 'camp-card entry', onsubmit: (e: Event) => { e.preventDefault(); void pitch(); } },
+const stack = h('div', { class: 'entry-stack' }, h('form', { class: 'camp-card entry', onsubmit: (e: Event) => { e.preventDefault(); void pitch(); } },
   h('h2', {}, 'Pitch a camp'),
   h('p', { class: 'muted' }, 'The camp is where your party gathers: pick who plays which character, choose the next scenario, and go to the table together.'),
   h('label', {}, 'Your name', name),
@@ -52,4 +53,6 @@ main.replaceChildren(h('div', { class: 'entry-stack' }, h('form', { class: 'camp
   h('label', { class: 'check' }, online, ' Online (friends on other networks)'),
   message,
   h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn primary' }, 'Pitch camp'))),
-  h('div', { class: 'camp-card entry' }, gameFilesPanel())));
+  h('div', { class: 'camp-card entry' }, gameFilesPanel()));
+main.replaceChildren(stack);
+void continuePanel().then(p => { if (p) stack.prepend(p); }, error => console.warn('The games kept in this browser could not be read.', error));

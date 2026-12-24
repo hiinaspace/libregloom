@@ -1228,7 +1228,7 @@ function fileParts(v: PlayView): Child[] {
   const row: Child[] = [button('Save scenario', () => saveScenario(v), { title: 'Download the exact state of this scenario, with its undo history' }),
     button('Load scenario…', () => pickScenarioFile(v), { title: 'Replace this table with a saved scenario' })];
   if (partyFiles) row.push(button('Save party…', () => openSaveDialog(partyFiles!), { title: 'Save the campaign or characters to a file' }), button('Load party…', () => openLoadDialog(partyFiles!), { title: 'Characters and campaign load in camp', disabled: true }));
-  return [h('div', { className: 'seat-tools' }, h('div', { className: 'insp-eyebrow', textContent: 'Files' }), h('div', { className: 'row' }, ...row))];
+  return [h('div', { className: 'seat-tools' }, h('div', { className: 'insp-eyebrow', textContent: 'Files' }), h('div', { className: 'row' }, ...row), h('p', { className: 'help', textContent: 'Every move is saved in this browser by itself. After a crash or a closed tab, open the camp page and press Continue.' }))];
 }
 function saveScenario(v: PlayView) {
   const raw = savedGame(playKey(roomOf(hostCode)));

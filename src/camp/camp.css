@@ -265,3 +265,5 @@ body:has(.camp) .bench-bar { top: auto; bottom: 10px; right: 10px; z-index: 60; 
 .gm-col .check input, .files-dialog label.check input { width: auto; margin: 0; flex: none; }
 
 .factions { padding: 12px 14px; display: grid; gap: 4px; flex: none; } .factions h3 { margin: 0 0 4px; } .factions .row { display: flex; justify-content: space-between; color: var(--ink-secondary); } .factions .row b { color: var(--ink-primary); font-variant-numeric: tabular-nums; }
+.continue-last { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .continue-last > div { min-width: 0; overflow-wrap: anywhere; } .continue-last .btn { flex: none; }
+.continue summary { cursor: pointer; color: var(--ink-secondary); } .continue details[open] { display: grid; gap: 8px; } .continue .gf-list { max-height: 210px; overflow: auto; }

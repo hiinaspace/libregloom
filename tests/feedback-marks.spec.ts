@@ -92,3 +92,15 @@ test('a guest\'s mark reaches the host with its screenshot and is acknowledged',
   await expect.poll(() => guest.evaluate(() => JSON.parse(localStorage.getItem('libregloom-feedback:v1') ?? 'null').marks.some((m: { sent?: boolean }) => m.sent))).toBe(true);
   await shot(page, 'host-got-mark');
 });
+
+test('a screenshot local storage had to let go is still in the export', async ({ page }) => {
+  await page.goto('/play.html#bench=gm-drag'); await ready(page);
+  await page.locator('.fb-fab').click(); await page.mouse.click(700, 380); await page.locator('.fb-note').fill('Look here'); await page.locator('.fb-dialog .fb-primary').click();
+  await expect(page.locator('.fb-count')).toHaveText('1');
+  await page.evaluate(() => { const k = 'libregloom-feedback:v1'; const s = JSON.parse(localStorage.getItem(k)!); delete s.marks[0].image; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload(); await ready(page);
+  await page.locator('.fb-list-btn').click();
+  const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export zip' }).click();
+  const names = Object.keys(unzipSync(new Uint8Array(readFileSync((await (await download).path())!))));
+  expect(names.some(n => /^marks\/001-.*\.(webp|png|jpg)$/.test(n))).toBe(true);
+});

@@ -23,11 +23,18 @@ function paint() {
   document.body.append(banner);
 }
 
+const listeners = new Set<(key: string) => void>();
+/** Calls back after every save of a piece of a game. Returns what stops it. */
+export const onGameSaved = (f: (key: string) => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+/** The pieces that are only in memory, for want of room. */
+export const unsavedKeys = () => [...waiting.keys()];
+
 /** Writes a piece of the game, or keeps it to write later. Never throws. */
 export function saveGame(key: string, value: unknown) {
   waiting.set(key, JSON.stringify(value));
   for (const [k, v] of waiting) if (put(k, v)) waiting.delete(k);
   paint();
+  for (const f of listeners) f(key);
 }
 
 /** The latest version of a piece of the game: the one still waiting for room, else the stored one. Read a running game with this, never from storage directly. */

@@ -2,6 +2,7 @@
 // taken at that moment, where the player pointed, a note, the table as they saw it and the trail of what they did and
 // what went wrong just before. Marks are kept in this browser (bounded), sent to the host of the table over the session
 // link, and exported by the player as one zip of JSON to send over chat. Nothing else leaves the browser.
+import { dropShots, keepShot, keptShot } from '../autosave';
 import './feedback.css';
 import { ENGINE_VERSION } from '../version';
 import { bundleMarks, bundleName } from './bundle';
@@ -148,6 +149,7 @@ export class Feedback {
     this.trail.push('mark', { id: mark.id.slice(0, 8) });
     mark.trail = this.trail.recent(LIMITS.trail);
     this.store.add(mark);
+    if (mark.image) keepShot(mark.id, mark.image);
     if (wire) this.wire.set(mark.id, wire);
     this.paint();
     if (mark.role === 'guest') this.sendOne(mark);
@@ -178,6 +180,7 @@ export class Feedback {
     void _sent;
     const kept: Mark = { ...rest, role: 'guest', seat, from: { seat, ...(name ? { name } : {}), receivedAt: new Date().toISOString() } };
     if (!this.store.add(kept)) return;
+    if (kept.image) keepShot(kept.id, kept.image);
     this.trail.push('mark', { from: seat, id: kept.id.slice(0, 8) });
     this.paint();
     this.toast(`${name || `Seat ${seat + 1}`} marked something${kept.note ? `: ${kept.note.slice(0, 80)}` : ''}`);
@@ -195,7 +198,10 @@ export class Feedback {
       } catch { /* a journal that is not a table's is exported as it is */ }
     }
     const now = new Date();
-    const bytes = bundleMarks(this.store.snapshot(), { build: ENGINE_VERSION, engine: ENGINE_VERSION, ...(journal ? { journal } : {}), ...(moment ? { moment } : {}), trail: this.trail.recent(600), now });
+    const saved = this.store.snapshot();
+    // Local storage lets older screenshots go; the browser's second copy has them.
+    saved.marks = await Promise.all(saved.marks.map(async m => { const image = m.image ?? await keptShot(m.id); return image ? { ...m, image } : m; }));
+    const bytes = bundleMarks(saved, { build: ENGINE_VERSION, engine: ENGINE_VERSION, ...(journal ? { journal } : {}), ...(moment ? { moment } : {}), trail: this.trail.recent(600), now });
     return { name: bundleName(now, this.ctx?.room()), bytes };
   }
   private async download() {
@@ -248,7 +254,7 @@ export class Feedback {
     const host = this.ctx?.role() === 'host';
     const row = (m: Mark) => {
       const who = m.from ? `from ${m.from.name || `seat ${m.from.seat + 1}`}` : m.role === 'guest' ? (m.sent ? 'sent to the host' : 'waiting to reach the host') : 'kept here';
-      const del = el('button', { type: 'button', class: 'fb-x', textContent: '×', title: 'Delete this mark', onclick: () => { this.store.remove(m.id); this.wire.delete(m.id); this.paint(); } });
+      const del = el('button', { type: 'button', class: 'fb-x', textContent: '×', title: 'Delete this mark', onclick: () => { this.store.remove(m.id); void dropShots([m.id]); this.wire.delete(m.id); this.paint(); } });
       del.setAttribute('aria-label', 'Delete this mark');
       return el('li', {}, el('div', { class: 'fb-row-main' }, el('b', { textContent: m.note || '(no note)' }), el('span', { class: 'fb-row-meta', textContent: `${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${who}${m.tag ? ` · ${m.tag}` : ''}${m.revision !== null ? ` · revision ${m.revision}` : ''}` })), del);
     };
@@ -258,7 +264,7 @@ export class Feedback {
       el('ul', { class: 'fb-list' }, ...marks.map(row)),
       el('div', { class: 'fb-actions' },
         el('button', { type: 'button', class: 'fb-primary', textContent: 'Export zip', disabled: marks.length === 0 && this.store.errors().length === 0, onclick: () => void this.download() }),
-        el('button', { type: 'button', textContent: 'Clear all', disabled: marks.length === 0, onclick: () => { if (confirm('Delete every mark kept in this browser?')) { this.store.clear(); this.wire.clear(); this.paint(); } } })));
+        el('button', { type: 'button', textContent: 'Clear all', disabled: marks.length === 0, onclick: () => { if (confirm('Delete every mark kept in this browser?')) { void dropShots(marks.map(m => m.id)); this.store.clear(); this.wire.clear(); this.paint(); } } })));
   }
 
   /** The button: freeze a picture of the page, ask where, ask what. */

@@ -16,6 +16,7 @@
 // device uses to come back as the same player), optional per-player links the host mints, and the seat links of older
 // versions, which keep working: seat N is player N.
 // TODO: move src/multiplayer.ts onto this once the zoo branch has landed.
+import { keepSession, type Keeping } from '../autosave';
 import { saveGame } from '../save';
 import { localLinks, type Connect, type Link } from '../link';
 import { remoteLinks } from '../remote-link';
@@ -224,6 +225,16 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
   const lastPing = new Map<string, number>();
   let stop = () => {};
   let release = () => {};
+  let stopKeeping = () => {};
+  /** What the browser's second copy says about this room (src/autosave.ts). */
+  const keeping = (): Keeping => {
+    const s = table?.history.at(-1) as { title?: string; round?: number } | undefined;
+    const journal = table?.journal as { seed?: number; commands: unknown[] } | undefined;
+    return {
+      title: s?.title ?? 'Camp', players: [hostName, ...[...members.values()].filter(m => m.id !== 0).map(m => m.name)], atTable: Boolean(table), ...(s?.round ? { round: s.round } : {}),
+      ...(journal ? { game: { seed: journal.seed ?? 0, title: s?.title ?? 'A table', revision: journal.commands.length, journal } } : {}),
+    };
+  };
   let ready = false;
   let closed = false;
   const phase = (): Phase => (table ? 'table' : 'camp');
@@ -491,6 +502,7 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
     if (closed) return;
     if (!lock) { render(null, 'This table is already hosted in another tab.', true); return; }
     if (table) saveGame(key, table.journal);
+    stopKeeping = keepSession(room, keeping);
     stop = password
       ? transport.remote({ room, password, onHostIdentity: id => { identity = id; options.onHostIdentity?.(id); }, onError: message => publish(0, undefined, message) }, connect)
       : transport.local(room, true, connect);
@@ -544,7 +556,7 @@ export function hostSession<A, S, V, C = never>(code: string, options: HostOptio
     /** Sends every player the current camp, players and table. Call after anything the camp changed behind the session's back. */
     refresh() { if (ready) publishAll(); },
     phase,
-    close() { closed = true; clearInterval(beat); stop(); release(); },
+    close() { closed = true; clearInterval(beat); stopKeeping(); stop(); release(); },
     /** The host removes a player: their characters have no player, their link no longer works, and they are told to stop. */
     kick(id: number) {
       const m = members.get(id);
