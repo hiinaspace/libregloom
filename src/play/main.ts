@@ -2704,9 +2704,9 @@ scene.onDrag = (figure, hex) => {
 // ---- GM drag: the piece lifts and follows the pointer, the hex it would land on lights, off the board removes it ----
 scene.canDrag = id => Boolean(ui.gm && !replay.active() && view && figureById(view, id) && canControl(view, figureById(view, id)!));
 /** Whether a hex is free for a piece: floor, no obstacle, nobody else standing there. */
-function hexFree(v: PlayView, hex: Hex, except?: string) {
+function hexFree(v: PlayView, hex: Hex, except?: string, under = false) {
   const k = hexKey(hex);
-  if (v.figures.some(f => f.id !== except && f.alive && hexKey(f.hex) === k)) return false;
+  if (!under && v.figures.some(f => f.id !== except && f.alive && hexKey(f.hex) === k)) return false;
   return !v.board.props.some(p => !p.gone && p.kind === 'obstacle' && p.hexes.some(x => hexKey(x) === k));
 }
 scene.canDrop = (id, hex) => Boolean(view && hexFree(view, hex, id));
@@ -2774,7 +2774,7 @@ scene.onDragOff = figure => {
 };
 
 // ---- the piece box: monsters of the scenario (normal and elite), obstacles, traps, coins and treasure, dragged onto the board ----
-interface Piece { key: string; label: string; icon?: string; elite?: boolean; spawn: (hex: Hex) => Action }
+interface Piece { key: string; label: string; icon?: string; elite?: boolean; spawn: (hex: Hex) => Action; /** It may lie under a figure. */ under?: boolean }
 function pieces(v: PlayView): Piece[] {
   const list: Piece[] = [];
   for (const m of v.monsterClasses) {
@@ -2784,7 +2784,9 @@ function pieces(v: PlayView): Piece[] {
   list.push(
     { key: 'obstacle', label: 'Obstacle', spawn: hex => ({ type: 'gm', edit: { kind: 'terrain', hex, terrain: 'obstacle' } }) },
     { key: 'trap', label: 'Trap', icon: 'trap', spawn: hex => ({ type: 'gm', edit: { kind: 'terrain', hex, terrain: 'trap' } }) },
-    { key: 'coin', label: 'Coin', icon: 'loot', spawn: hex => ({ type: 'gm', edit: { kind: 'coins', hex, coins: 1 } }) },
+    { key: 'coin', label: 'Coin', icon: 'loot', under: true,
+      // Coins dropped on coins add up.
+      spawn: hex => ({ type: 'gm', edit: { kind: 'coins', hex, coins: 1 + (v.board.props.find(x => !x.gone && x.kind === 'loot' && x.hexes.some(o => hexKey(o) === hexKey(hex)))?.value ?? 0) } }) },
     { key: 'treasure', label: 'Treasure', spawn: hex => ({ type: 'gm', edit: { kind: 'chest', hex } }) });
   return list;
 }
@@ -2816,7 +2818,7 @@ function startPieceDrag(event: PointerEvent, piece: Piece, chip: HTMLElement) {
   const move = (e: PointerEvent) => {
     card.style.left = `${e.clientX + 10}px`; card.style.top = `${e.clientY + 10}px`;
     const hex = scene.hexUnder(e.clientX, e.clientY);
-    const ok = Boolean(hex && view && hexFree(view, hex));
+    const ok = Boolean(hex && view && hexFree(view, hex, undefined, piece.under));
     scene.showDrop(hex, ok);
     if (hex) showDragNote(ok ? `Place at (${hex.q}, ${hex.r})` : 'Not here: the hex is taken', e.clientX, e.clientY, ok ? 'ok' : 'bad');
     else clearDragNote();
@@ -2825,7 +2827,7 @@ function startPieceDrag(event: PointerEvent, piece: Piece, chip: HTMLElement) {
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
     card.remove(); scene.showDrop(null, true); clearDragNote();
     const hex = e.type === 'pointerup' ? scene.hexUnder(e.clientX, e.clientY) : null;
-    if (hex && view && hexFree(view, hex)) submit(piece.spawn(hex));
+    if (hex && view && hexFree(view, hex, undefined, piece.under)) submit((pieces(view).find(p => p.key === piece.key) ?? piece).spawn(hex));
   };
   move(event);
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);

@@ -230,3 +230,10 @@ test('XP for each enemy attacked', () => {
   attackOn(t, 'hound-1', 'hound-2');
   assert.equal(rope(t).xp, xp + 2);
 });
+
+test('a consume the table applies by hand says what the element buys', () => {
+  const fire = (gain?: string) => readHalf({ text: '', actions: [{ type: 'element', value: 'fire', valueType: 'minus', subActions: gain ? [{ type: 'concatenation', value: '', subActions: [{ type: 'custom', value: '', text: gain }] }] : [] }] } as never)
+    .acts.filter(a => a.kind === 'manual').map(a => (a as { text: string }).text);
+  assert.deepEqual(fire('Gain a small flag this round.'), ['Consume fire: Gain a small flag this round.']);
+  for (const text of fire()) assert.equal(text, 'Consume fire');
+});

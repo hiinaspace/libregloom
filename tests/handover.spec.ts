@@ -206,3 +206,20 @@ test('clicking a trap offers nothing to do in play; in GM mode the host may spri
   await expect.poll(async () => (await viewOf(ann))!.revision, 'one entry').toBe(before + 1);
   await expect.poll(async () => (await viewOf(ann))!.board.props.find(p => p.id === trap.id)?.gone ?? true).toBe(true);
 });
+
+test('the host gives a character a coin by hand (a card that gains a money token): it lands under the figure, a second adds up, and a figure still needs a free hex', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  await openRoom(host, context); await gm(host);
+  const hero = (await viewOf(host))!.figures.find(f => f.id === 'h0')!;
+  const drop = async (name: string) => {
+    const at = await host.evaluate(h => (window as unknown as { playScene: { screenOf(h: object): { x: number; y: number } } }).playScene.screenOf(h), hero.hex);
+    const box = (await host.locator('#piece-box .piece', { hasText: name }).first().boundingBox())!;
+    await host.mouse.move(box.x + 10, box.y + 10); await host.mouse.down(); await host.mouse.move(at.x, at.y, { steps: 6 });
+    const note = await host.locator('#drag-note').textContent(); await host.mouse.up(); return note;
+  };
+  const coins = async () => (await viewOf(host))!.board.props.filter(p => p.kind === 'loot' && !p.gone && p.hex.q === hero.hex.q && p.hex.r === hero.hex.r).map(p => p.value);
+  expect(await drop('Obstacle')).toContain('the hex is taken');
+  expect(await drop('Coin')).toContain('Place at'); await expect.poll(coins).toEqual([1]);
+  await drop('Coin'); await expect.poll(coins).toEqual([2]);
+  await commitGm(host); await expect.poll(coins).toEqual([2]);
+});

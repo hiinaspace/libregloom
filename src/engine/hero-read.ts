@@ -659,7 +659,9 @@ function ghsConsume(a: GAction, ctx: { consumes: ConsumeOpt[]; info: Info } | un
   const els = any ? [] : parts;
   const { bonus, extra, ok } = consumeBonus(a, acts, ctx.info.rows ?? []);
   if (!ok || (!any && !els.every(e => elementList.includes(e)))) {
-    acts.push({ kind: 'manual', what: 'consume', text: a.text ?? `Consume ${parts.join(' or ')}` });
+    // What the element buys is part of the line the table applies by hand, or nobody knows what to do with it.
+    const gain = (a.subActions ?? []).map(textOf).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    acts.push({ kind: 'manual', what: 'consume', text: a.text ?? `Consume ${any ? 'any element' : parts.join(' or ')}${gain ? `: ${gain}` : ''}` });
     return;
   }
   ctx.consumes.push({ elements: els, any, bonus, extra, at: Math.max(at, -1), text: `Consume ${any ? 'any element' : els.join(' or ')}` });
