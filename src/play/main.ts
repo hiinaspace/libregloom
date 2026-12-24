@@ -1,7 +1,7 @@
 // Play an imported scenario at a three-seat table. The host loads the private
 // import, owns the journal and sends each seat a filtered view; every seat
 // (host included) renders only that view and sends commands back.
-import { NO_ROOM, remember, saveNow } from '../save';
+import { NO_ROOM, remember, saveNow, savedGame } from '../save';
 import { hexKey, type Hex } from '../hex';
 import { browserFetch, loadCatalog, loadContent, NEEDS_IMPORTER, type BookPage } from './content';
 import { ago } from './clock';
@@ -338,7 +338,7 @@ let seatName: string | undefined;
 if (!/flight=1/.test(location.hash)) feedback().install({
   view: () => view, role: () => (isHost ? 'host' : guestLink ? 'guest' : 'solo'), seat: () => view?.seat ?? null, name: () => seatName,
   room: () => (hostCode ? roomOf(hostCode) : undefined),
-  journal: () => { try { const raw = hostCode ? localStorage.getItem(playKey(roomOf(hostCode))) : null; return raw ? { name: roomOf(hostCode), value: JSON.parse(raw) } : null; } catch { return null; } },
+  journal: () => { try { const raw = hostCode ? savedGame(playKey(roomOf(hostCode))) : null; return raw ? { name: roomOf(hostCode), value: JSON.parse(raw) } : null; } catch { return null; } },
   send: mark => Boolean(guestLink?.mark?.(mark)),
   pick: (x, y) => { const p = scene.pickAt(x, y); return p ? { hex: p.hex, figure: p.figure, prop: p.prop } : null; },
 });
@@ -612,7 +612,7 @@ async function bootHost(code: string) {
   hostSubmit = action => table.submit(action);
   hostError = table.error;
   mountMomentTools();
-  Object.assign(window, { playHost: { journal: () => JSON.parse(localStorage.getItem(playKey(roomOf(code)))!) } });
+  Object.assign(window, { playHost: { journal: () => JSON.parse(savedGame(playKey(roomOf(code)))!) } });
 }
 
 function bootGuest(invite: string) {
@@ -1230,7 +1230,7 @@ function fileParts(v: PlayView): Child[] {
   return [h('div', { className: 'seat-tools' }, h('div', { className: 'insp-eyebrow', textContent: 'Files' }), h('div', { className: 'row' }, ...row))];
 }
 function saveScenario(v: PlayView) {
-  const raw = localStorage.getItem(playKey(roomOf(hostCode)));
+  const raw = savedGame(playKey(roomOf(hostCode)));
   if (!raw) { $('#message').textContent = 'There is no table to save.'; return; }
   const journal = JSON.parse(raw) as Journal;
   const file = scenarioFile(journal, v.title, journal.commands.length);
@@ -2472,7 +2472,7 @@ function mountMomentTools() {
   const label = h('input', { placeholder: 'One line: what is awkward here?', aria: { label: 'Bench state description' } } as Partial<HTMLInputElement>);
   const done = h('p', { className: 'help', role: 'status' });
   const save = () => {
-    const journal = JSON.parse(localStorage.getItem(playKey(roomOf(hostCode))) ?? 'null') as Journal | null;
+    const journal = JSON.parse(savedGame(playKey(roomOf(hostCode))) ?? 'null') as Journal | null;
     if (!journal || !title.value.trim()) { done.textContent = journal ? 'Give the moment a name first.' : 'This table is not stored in this browser.'; return; }
     const state = saveMoment(journal, { title: title.value, label: label.value, ui: {
       ...(openDrawer ? { drawer: openDrawer as 'monsters-panel' | 'party-panel' | 'history-panel' | 'table-panel' } : {}),

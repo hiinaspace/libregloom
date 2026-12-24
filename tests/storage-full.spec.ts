@@ -1,5 +1,7 @@
 // A browser whose storage is full must not stop the game: moves still count, and the host is told they are not being saved.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { readScenarioFile } from '../src/play/scenario-file';
 import { ready } from './play-helpers';
 
 /** Fills this origin's storage to the last character, or empties what it filled. */
@@ -33,6 +35,34 @@ test('a full browser storage does not stop the table, says so, and saving picks 
   await ready(page);
   await expect(log).toContainText('Note with no room left.');
   await expect(log).toContainText('Room again.');
+});
+
+test('the file the warning asks for has the moves storage had no room for, and opens in another browser', async ({ page, browser }) => {
+  await page.goto('/play.html?fixture=salt-vault');
+  await page.getByRole('button', { name: 'Host this table' }).click();
+  await ready(page);
+  await note(page, 'Saved note.');
+  await fill(page);
+  await note(page, 'Note with no room left.');
+  await expect(page.getByTestId('save-warning')).toBeVisible();
+  await page.locator('[data-drawer="table-panel"]').click();
+  const coming = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save scenario' }).click();
+  const file = (await (await coming).path())!;
+  const saved = readScenarioFile(readFileSync(file, 'utf8'));
+  expect(saved.journal.commands.map(c => (c.action as { text?: string }).text).filter(Boolean)).toEqual(['Saved note.', 'Note with no room left.']);
+
+  const elsewhere = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
+  await elsewhere.goto('/play.html?fixture=salt-vault');
+  await elsewhere.getByRole('button', { name: 'Host this table' }).click();
+  await ready(elsewhere);
+  await elsewhere.locator('[data-drawer="table-panel"]').click();
+  const choose = elsewhere.waitForEvent('filechooser');
+  await elsewhere.getByRole('button', { name: 'Load scenario…' }).click();
+  await (await choose).setFiles(file);
+  await elsewhere.getByRole('button', { name: 'Load it' }).click();
+  await expect(elsewhere.locator('#game-log')).toContainText('Note with no room left.', { timeout: 20_000 });
+  await elsewhere.context().close();
 });
 
 test('a camp keeps working with a full storage, and a new camp says why it cannot start', async ({ page }) => {

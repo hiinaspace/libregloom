@@ -30,8 +30,15 @@ export function saveGame(key: string, value: unknown) {
   paint();
 }
 
+/** The latest version of a piece of the game: the one still waiting for room, else the stored one. Read a running game with this, never from storage directly. */
+export const savedGame = (key: string) => waiting.get(key) ?? localStorage.getItem(key);
+
 export const NO_ROOM = 'This browser’s storage is full, so a new game cannot be saved here. Start it in another browser, or clear this site’s old data after saving any party you want to keep.';
 /** Writes something the next page needs before it can open. False when there is no room. */
-export const saveNow = (key: string, value: unknown) => put(key, JSON.stringify(value));
+export function saveNow(key: string, value: unknown) {
+  if (!put(key, JSON.stringify(value))) return false;
+  waiting.delete(key); paint(); // an older version still waiting must not replace it later
+  return true;
+}
 /** Remembers a small convenience, such as a name. Losing it is harmless. */
 export const remember = (key: string, value: string) => { put(key, value); };

@@ -2,7 +2,7 @@
 // scenario) and the step from camp to a table and back. The network layer (src/play/net.ts) carries its commands;
 // the page (src/play/main.ts) supplies the three things only it can do: open a table, read its result, close it.
 // No DOM; tests drive it headless over the bench's fake transport.
-import { saveGame } from '../save';
+import { saveGame, savedGame } from '../save';
 import type { CampaignRules } from '../campaign/data';
 import { randomItemPool, randomScenarioPool, startingGold } from '../campaign/progress';
 import { equipProblems } from '../campaign/rules';
@@ -215,7 +215,7 @@ export function openCamp(deps: CampDeps) {
     /** A host that reloaded: the table it was running, if the session was at one. Falls back to camp when the journal is gone. */
     async resume(): Promise<Table | undefined> {
       if (session.phase !== 'table') return undefined;
-      const raw = localStorage.getItem(playKey(room));
+      const raw = savedGame(playKey(room));
       try {
         if (!raw) throw Error('no table');
         const table = await deps.reopenTable(JSON.parse(raw) as Journal);
