@@ -269,11 +269,14 @@ test('@visual the art table comes back after a reload mid-scenario: same revisio
   let v = (await viewOf(page))!;
   const hero = v.figures.find(f => f.kind === 'hero')!;
   const door = v.board.props.find(p => p.kind === 'door' && !p.open)!;
-  await page.evaluate(([id]) => (window as unknown as W).playSubmit({ type: 'door', prop: id, reason: 'reload spec' }), [door.id] as const);
+  const mon = v.figures.find(f => f.kind === 'monster')!;
+  // Edits by hand are the host's in GM mode, sent as Commit sends them.
+  await page.evaluate(actions => (window as unknown as W).playSubmit({ type: 'gm-commit', actions, summary: ['reload spec'] }), [
+    { type: 'door', prop: door.id }, { type: 'move', figure: hero.id, hex: door.hex }, { type: 'hp', figure: mon.id, delta: -1 }]);
   await expect.poll(async () => (await viewOf(page))!.board.rooms.filter(r => r.revealed).length).toBeGreaterThan(1);
-  await page.evaluate(([id, hex]) => (window as unknown as W).playSubmit({ type: 'move', figure: id, hex, reason: 'reload spec' }), [hero.id, door.hex] as const);
-  const mon = (await viewOf(page))!.figures.find(f => f.kind === 'monster')!;
-  await page.evaluate(([id]) => (window as unknown as W).playSubmit({ type: 'hp', figure: id, delta: -1, reason: 'reload spec' }), [mon.id] as const);
+  v = (await viewOf(page))!;
+  expect(v.figures.find(f => f.id === hero.id)!.hex).toEqual(door.hex);
+  expect(v.figures.find(f => f.id === mon.id)!.hp).toBe(mon.hp - 1);
   await settle(page);
   v = (await viewOf(page))!;
   const plan = (x: PlayView) => JSON.stringify({ r: x.revision, f: x.figures.map(f => [f.id, f.hex, f.hp, f.alive]), rooms: x.board.rooms.map(r => r.revealed) });
