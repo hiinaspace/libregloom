@@ -41,12 +41,12 @@ body.play #stage {
 }
 
 /* Shared floating HUD panel */
+/* No backdrop-filter on the table's panels: --panel-face is nearly solid, so the blur could not be seen, and it halved Firefox's frame rate. */
 body.play .hud-panel {
   background: var(--panel-face);
   border: 1px solid var(--border-panel);
   box-shadow: var(--shadow-panel);
   border-radius: 8px;
-  backdrop-filter: blur(8px);
 }
 
 /* 1. TOP-LEFT: SCENARIO + ROUND + INITIATIVE TIMELINE */
@@ -336,7 +336,6 @@ body.play .hud-panel {
   border: 1px solid var(--border-panel);
   box-shadow: var(--shadow-panel);
   border-radius: 8px;
-  backdrop-filter: blur(8px);
 }
 
 .tool-btn {
@@ -401,7 +400,6 @@ body.play .hud-panel {
   border: 1px solid var(--border-panel);
   box-shadow: var(--shadow-panel);
   border-radius: 8px;
-  backdrop-filter: blur(8px);
 }
 .elements-bar[hidden] { display: none; }
 
@@ -1113,7 +1111,6 @@ body.play:has(#inspect:not([hidden])) #tray {
   gap: 6px;
   font-size: 11px;
   color: var(--ink-secondary);
-  backdrop-filter: blur(8px);
 }
 .tray-bar .basics { display: grid; gap: 5px; }
 
@@ -1443,7 +1440,6 @@ body.play .gm-tools input[type=number] { width: 56px; }
   color: var(--ink-secondary);
   cursor: pointer;
   white-space: nowrap;
-  backdrop-filter: blur(8px);
 }
 .hero-tab.on { border-color: var(--gold, #c9a24d); color: var(--ink-primary, #eef1f6); }
 .hero-tab.turn { box-shadow: 0 0 0 1px var(--gold, #c9a24d) inset; }
@@ -1464,7 +1460,6 @@ body.play .gm-tools input[type=number] { width: 56px; }
   box-shadow: var(--shadow-panel);
   font-size: 12px;
   color: var(--ink-secondary);
-  backdrop-filter: blur(8px);
 }
 .bench-pop[hidden] { display: none; }
 .bench-pop h3 { margin: 0 0 4px; font-size: 13px; color: var(--ink-primary); }
