@@ -78,6 +78,10 @@ test('a tie waits for the table: click a gold hex, mid-turn the route and target
   await page.mouse.click(at.x, at.y);
   // The first click only shows it: nothing is chosen until Confirm in the decision bar.
   await expect(page.locator('[data-testid="confirm-tie"]')).toBeVisible();
+  // Something else at the table meanwhile (a note, a character changing hands) leaves the pick alone.
+  await page.evaluate(() => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'note', text: 'Which way will it go?' }));
+  await expect(page.locator('#game-log')).toContainText('Which way will it go?');
+  await expect(page.locator('[data-testid="confirm-tie"]')).toBeVisible();
   expect((await viewOf(page))!.monsters.turn!.pending).not.toBeNull();
   await page.locator('[data-testid="confirm-tie"]').click();
   await expect(page.locator('.monster-feed')).toContainText(/chooses where Gravel Hound 1 moves/);

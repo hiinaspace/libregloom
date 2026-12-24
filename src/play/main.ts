@@ -967,7 +967,8 @@ function show(v: PlayView) {
   if (v.phase === 'select') ui.zones = {};
   const stepKey = v.hero ? JSON.stringify([v.hero.source, v.hero.steps.map(s => s.state), v.hero.choice?.kind, v.hero.forces, v.hero.left]) : '';
   const pendingTie = v.monsters.turn?.pending;
-  const tieKey = pendingTie ? `${v.revision}|${pendingTie.kind}|${pendingTie.options.map(o => o.value).join(',')}` : '';
+  // The option shown for a tie stays while the question is the same, whatever else happens at the table.
+  const tieKey = pendingTie ? `${v.round}|${v.monsters.turn?.figure}|${pendingTie.kind}|${pendingTie.options.map(o => o.value).join(',')}` : '';
   if (tieKey !== ui.tieKey) { ui.tieKey = tieKey; ui.tiePick = null; }
   if (stepKey !== ui.heroKey) { ui.heroKey = stepKey; ui.heroPick = []; ui.heroHex = null; ui.area = null; ui.skipReason = ''; if (!ui.draw?.live) ui.draw = null; }
   // A path staged on an older table is dropped: the board may have changed under it.

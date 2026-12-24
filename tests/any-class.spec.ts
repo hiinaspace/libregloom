@@ -22,6 +22,8 @@ const guest = process.env.ANY_CLASS_GUEST === '1';
 const table = process.env.ANY_CLASS_TABLE === '1';
 /** `lag` holds every message between the pages for this many milliseconds, half again more or less, in order: players far apart. */
 const lag = Number(process.env.ANY_CLASS_LAG ?? 0);
+/** `swap` (with `table`): the host keeps handing characters to other players at any moment, whatever is being asked, as when somebody drops out. */
+const swap = process.env.ANY_CLASS_SWAP === '1';
 const parties = [['tinkerer', 'mindthief', 'cragheart'], ['spellweaver', 'cragheart', 'silent-knife'], ['mindthief', 'bruiser', 'spellweaver'], ['tinkerer', 'silent-knife', 'bruiser']];
 
 test.describe('any starting class', () => {
@@ -67,7 +69,8 @@ test.describe('any starting class', () => {
           }, 100);
         });
       }
-      const playPage = async ([ms, s0, bold, remote, own]: readonly [number, number, boolean, boolean, string[] | null]) => {
+      const playPage = async ([ms, s0, bold, remote, kept, seats]: readonly [number, number, boolean, boolean, string[] | null, number[] | null]) => {
+        let own = kept; const host = kept?.includes('h0') ?? false; const swaps: Record<string, number> = {}; let nextSwap = Date.now() + 500;
         type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
         const w = window as Any; let r = s0 * 7919 + 1;
         const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
@@ -107,8 +110,18 @@ test.describe('any starting class', () => {
           const v = w.playView();
           if (!v) { await tick(20); continue; } // the host's page is reloading
           if (v.result) break;
+          if (seats) {
+            const asked = v.pendingDefence ? 'damage' : v.hero?.choice?.kind ?? (v.phase === 'select' ? 'cards' : v.current?.kind ?? v.phase);
+            if (host && Date.now() > nextSwap - (asked === 'monster' ? 0 : asked === 'summon' || asked === 'damage' ? 1000 : 600)) {
+              nextSwap = Date.now() + 1500; swaps[asked] = (swaps[asked] ?? 0) + 1;
+              // Whoever is being asked loses the character, most of the time.
+              const h = rnd() < .7 && v.heroes.find((x: Any) => x.id === (v.pendingDefence?.target ?? v.current?.id)) || pick(v.heroes) as Any;
+              send({ type: 'claim', hero: h.id, seat: pick(seats.filter(x => x !== h.seat)), keep: true }); await tick(); continue;
+            }
+            own = v.controls;
+          }
           if (own) { /* the test watches a shared table for quiet spells, across reloads */ }
-          else if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > (remote ? 160 : 60)) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, summonRests, result: null };
+          else if (v.revision !== last) { last = v.revision; same = 0; } else if (++same > (remote ? 160 : 60)) return { stuck: document.querySelector('#decision')?.textContent ?? '(no bar)', revision: v.revision, round: v.round, refused, pressed, swaps, summonRests, result: null };
           if (v.phase === 'select') {
             const h = v.heroes.find((x: Any) => !x.ready && !x.exhausted && (!own || own.includes(x.id)));
             if (h) {
@@ -119,7 +132,7 @@ test.describe('any starting class', () => {
             await settle(v.revision); continue;
           }
           // Each player answers for their own character; the host's page answers for the monsters.
-          if (own && !(v.pendingDefence ? (own.includes(v.pendingDefence.target) || (own.includes('h0') && !v.heroes.some((x: Any) => x.id === v.pendingDefence.target))) : v.current?.kind === 'hero' ? own.includes(v.current.id) : own.includes('h0'))) { await tick(20); continue; }
+          if (own && !(v.pendingDefence ? (own.includes(v.pendingDefence.target) || (host && !v.heroes.some((x: Any) => x.id === v.pendingDefence.target))) : v.current?.kind === 'hero' ? own.includes(v.current.id) : host)) { await tick(20); continue; }
           const c = v.hero?.choice; const me = v.current?.kind === 'hero' ? v.heroes.find((x: Any) => x.id === v.current.id) : null;
           if (me && v.hero && me.plan && 'rest' in me.plan) summonRests++;
           if (!v.pendingDefence && same < 40) {
@@ -136,35 +149,37 @@ test.describe('any starting class', () => {
           const before = look(); const label = (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\d+/g, 'N').slice(0, 60); const asked = (document.querySelector('#decision')?.textContent ?? '').slice(0, 120);
           pressed[label] = (pressed[label] ?? 0) + 1;
           const wasMine = v.current?.kind === 'hero' || v.pendingDefence;
-          b.click(); if (b.matches('.negate-card')) await tick(30); else await settle(v.revision); // picking a card to lose is this page's own business
+          b.click(); if (b.matches('.negate-card, .monster-choice [data-option]')) await tick(30); else await settle(v.revision); // picking a card to lose, or an option of a monster's tie, is this page's own business
           if (wasMine && look() === before) { for (let i = 0; i < (remote ? 60 : 1) && look() === before; i++) await tick(60); if (own && look() === before) { bar().find(x => x.textContent === b.textContent)?.click(); await tick(1500); } if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
         }
         let v = w.playView(); while (!v) { await tick(20); v = w.playView(); }
-        return { left: v.figures.filter((f: Any) => f.kind === 'monster' && f.alive !== false).length, closed: v.board.props.filter((x: Any) => x.kind === 'door' && !x.open).length, bar: document.querySelector('#decision')?.textContent, stuck: null, revision: v.revision, round: v.round, refused, pressed, summonRests, result: v.result };
+        return { left: v.figures.filter((f: Any) => f.kind === 'monster' && f.alive !== false).length, closed: v.board.props.filter((x: Any) => x.kind === 'door' && !x.open).length, bar: document.querySelector('#decision')?.textContent, stuck: null, revision: v.revision, round: v.round, refused, pressed, swaps, summonRests, result: v.result };
       };
       let out = {} as Awaited<ReturnType<typeof playPage>>; let reloads = 0;
-      if (!table) out = await player.evaluate(playPage, [seconds * 1000, seed, strong, guest, null] as const);
+      if (!table) out = await player.evaluate(playPage, [seconds * 1000, seed, strong, guest, null, null] as const);
       else {
-        const seats = [page]; const room = await roomLink(page);
+        const seats = [page]; const ids = [0]; const swaps: Record<string, number> = {}; const room = await roomLink(page);
         for (const n of [1, 2]) {
-          const p = await context.newPage(); await joinRoom(p, room, `Guest ${n}`); const seat = (await viewOf(p))!.seat; seats.push(p);
+          const p = await context.newPage(); await joinRoom(p, room, `Guest ${n}`); const seat = (await viewOf(p))!.seat; seats.push(p); ids.push(seat);
           await page.evaluate(([h, s]) => (window as unknown as { playSubmit(a: unknown): void }).playSubmit({ type: 'claim', hero: h, seat: s, keep: true }), [`h${n}`, seat] as const);
           await expect.poll(async () => (await viewOf(p))!.controls).toEqual([`h${n}`]);
         }
         const all: Record<string, number> = {}; const end = Date.now() + seconds * 1000;
         let quiet = 0, seen = -1;
         for (let turn = 0; Date.now() < end; turn++) {
-          const outs = await Promise.all(seats.map((p, n) => p.evaluate(playPage, [5000, seed * 100 + turn * 3 + n, strong, true, [`h${n}`]] as const)));
+          const outs = await Promise.all(seats.map((p, n) => p.evaluate(playPage, [5000, seed * 100 + turn * 3 + n, strong, true, [`h${n}`], swap ? ids : null] as const)));
           for (const o of outs) for (const [k, n] of Object.entries(o.refused)) all[k] = (all[k] ?? 0) + n;
           out = { ...(outs.find(o => o.stuck) ?? outs[0]), refused: all };
-          if (out.revision === seen) quiet++; else { quiet = 0; seen = out.revision; }
+          for (const o of outs) for (const [k, n] of Object.entries(o.swaps)) swaps[k] = (swaps[k] ?? 0) + n;
+          const moved = out.revision - Object.values(swaps).reduce((a, b) => a + b, 0); // a character changing hands is not the game going on
+          if (moved === seen) quiet++; else { quiet = 0; seen = moved; }
           if (quiet >= 3) out.stuck = (await Promise.all(seats.map(p => p.evaluate(() => document.querySelector('#decision')?.textContent ?? '(no bar)')))).join(' || ');
           if (out.stuck || out.result) break;
           const who = seats[turn % 3]; await who.reload(); await ready(who); reloads++;
         }
         const last = await Promise.all(seats.map(viewOf));
         await expect.poll(async () => new Set((await Promise.all(seats.map(viewOf))).map(v => v?.revision)).size, { message: `every page shows the same table (${last.map(v => v?.revision)})` }).toBe(1);
-        console.log(`${party.join('+')} s${scenario}: ${reloads} reloads, revision ${out.revision}, round ${out.round}, ${out.result ?? 'running'}`);
+        console.log(`${party.join('+')} s${scenario}: ${reloads} reloads, revision ${out.revision}, round ${out.round}, ${out.result ?? 'running'}${swap ? `, changed hands during ${JSON.stringify(swaps)}` : ''}`);
       }
       const dir = process.env.ANY_CLASS_OUT;
       if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${party.join('+')}-s${scenario}-${seed}.json`), JSON.stringify({ out, helped: guest ? await page.evaluate(() => (window as unknown as { helped: unknown }).helped) : {}, journal: await page.evaluate(k => JSON.parse(localStorage.getItem(k)!), kept) })); }
