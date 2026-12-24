@@ -133,6 +133,8 @@ test('a character exhausted by mistake: the host revives it with its hit points 
   await expect(ann.locator('#tray .card-list.hand [data-card]').first()).toBeVisible();
   await ann.locator('#tray .card-list.hand [data-card]').first().click();
   if (process.env.HANDOVER_SHOT) await ann.screenshot({ path: join(process.env.HANDOVER_SHOT, 'revived.png') });
+  await host.getByRole('button', { name: 'Undo last' }).click();
+  await expect.poll(async () => (await viewOf(ann))!.heroes.find(x => x.id === 'h1')!.exhausted, 'the step back takes the revival away').toBe(true);
 });
 
 test('a guest cannot make table rulings, whatever their page sends', async ({ page: host, context }) => {
