@@ -144,7 +144,9 @@ test.describe('any starting class', () => {
             }
           }
           // The host's engine ends monster turns. A guest pressing that too, a millisecond before the next press, has the next one dropped: guests send one action at a time.
-          const b = pick(bar().filter(x => !remote || v.current?.kind !== 'monster' || !/^End .* turn$/.test(x.textContent ?? '')));
+          // A strong party has hit points to spare and needs its cards to last until the win.
+          const suffer = bold && v.pendingDefence ? bar().find(x => /^Suffer/.test(x.textContent ?? '')) : undefined;
+          const b = suffer ?? pick(bar().filter(x => !remote || v.current?.kind !== 'monster' || !/^End .* turn$/.test(x.textContent ?? '')));
           if (!b) { await tick(20); continue; }
           const before = look(); const label = (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\d+/g, 'N').slice(0, 60); const asked = (document.querySelector('#decision')?.textContent ?? '').slice(0, 120);
           pressed[label] = (pressed[label] ?? 0) + 1;

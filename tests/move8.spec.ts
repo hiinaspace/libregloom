@@ -2,6 +2,7 @@
 // who is selectable and who is selected, the initiative bar shows and selects what it stands for, and a monster's and a hero's turn
 // cards share one layout in the figure panel. The rules of a drawn path are checked headlessly in tests/engine/draw-path.test.ts.
 // LIBREGLOOM_SHOTS=<dir> saves 1440x900 screenshots.
+import { openTable } from './play-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { zooDeck, bundledFixture } from '../src/content/zoo';
 import type { Action, PlayView } from '../src/play/rules';
@@ -277,4 +278,23 @@ test('the initiative bar drops a monster group as soon as its last figure dies, 
   await commit.click();
   await expect(entry).toHaveCount(0);
   await expect(page.locator('#order li.hero').first()).toBeVisible();
+});
+
+test('a guest on turn when the scenario ends is no longer told how to move and attack', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  const seats = await openTable(context, page, 'Scenario_Campaign_001');
+  const submit = (p: Page, a: object) => p.evaluate(x => (window as unknown as { playSubmit(a: object): void }).playSubmit(x), a);
+  for (const x of seats) { const h = (await viewOf(x.page))!.heroes.find(y => y.seat === x.seat)!; await submit(x.page, { type: 'plan', hero: h.id, plan: { cards: [h.hand![0].id, h.hand![1].id], lead: h.hand![0].id } }); }
+  await expect.poll(async () => (await viewOf(page))!.phase).toBe('turns');
+  // On to a guest's turn, whoever comes before.
+  let guest: Page | undefined;
+  await expect.poll(async () => {
+    const v = (await viewOf(page))!, c = v.current; const seat = c?.kind === 'hero' ? v.heroes.find(h => h.id === c.id)!.seat : null;
+    guest = seat ? seats.find(s => s.seat === seat)?.page : undefined;
+    if (!guest) await submit(page, { type: 'end-turn' });
+    return Boolean(guest);
+  }, { timeout: 20_000 }).toBe(true);
+  await submit(page, { type: 'result', result: 'won', reason: 'Declared by the table.' });
+  await expect(guest!.locator('#decision')).toContainText('Scenario won.');
+  await expect(guest!.locator('#decision')).not.toContainText('drag your figure');
 });

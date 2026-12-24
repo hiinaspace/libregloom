@@ -1378,7 +1378,7 @@ function showYou(v: PlayView) {
 /** The line above the buttons when nothing is being decided: what the acting figure can do, and how. */
 function hintText(v: PlayView): string {
   const actor = figureById(v, ui.actor);
-  if (!actor || v.hero || v.phase !== 'turns' || !onTurn(v, actor)) return '';
+  if (!actor || v.hero || v.result || v.phase !== 'turns' || !onTurn(v, actor)) return '';
   const engineActs = (v.monsters.mode ?? 'off') !== 'off' && (Boolean(v.monsters.turn?.figure) || actor.kind === 'monster');
   if (engineActs) return '';
   const budget = moveBudget(v, actor);
