@@ -309,7 +309,9 @@ export class Feedback {
     const under = document.elementsFromPoint(x, y).find(e => !e.closest('.fb-root, .fb-aim')) ?? null;
     layer.style.pointerEvents = '';
     const picked = under?.tagName === 'CANVAS' ? this.ctx?.pick(x, y) ?? null : null;
-    return { x: x / innerWidth, y: y / innerHeight, el: elementName(under), ...(picked?.hex ? { hex: picked.hex } : {}), ...(picked?.figure ? { figure: picked.figure } : {}), ...(picked?.prop ? { prop: picked.prop } : {}) };
+    const row = under?.closest('#game-log li'), revision = Number(row?.querySelector('.log-revision')?.textContent ?? NaN);
+    const log = row && Number.isInteger(revision) ? { revision, text: (row.querySelector('.log-text')?.textContent ?? '').slice(0, 300) } : undefined;
+    return { x: x / innerWidth, y: y / innerHeight, el: elementName(under), ...(log ? { log } : {}), ...(picked?.hex ? { hex: picked.hex } : {}), ...(picked?.figure ? { figure: picked.figure } : {}), ...(picked?.prop ? { prop: picked.prop } : {}) };
   }
   private ask(pin: Pin | undefined) {
     const flow = this.flow;

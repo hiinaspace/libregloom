@@ -9,7 +9,7 @@ export const KEY = 'libregloom-feedback:v1';
 /** A screenshot kept with a mark (base64, no data: prefix). */
 export interface MarkImage { type: 'image/webp' | 'image/jpeg' | 'image/png'; w: number; h: number; data: string; layers?: 'page' | 'canvas' }
 /** What the player pointed at, if they did. `x` and `y` are fractions of the viewport. */
-export interface Pin { x: number; y: number; el: string; hex?: { q: number; r: number }; figure?: string; prop?: string }
+export interface Pin { x: number; y: number; el: string; hex?: { q: number; r: number }; figure?: string; prop?: string; /** The entry of the game log it is on. */ log?: { revision: number; text: string } }
 export interface Mark {
   schema: typeof MARK_SCHEMA;
   id: string;
@@ -67,7 +67,8 @@ export function validateMark(raw: unknown, wire = false): Mark {
   const pin = isObject(raw.pin) && typeof raw.pin.x === 'number' && typeof raw.pin.y === 'number'
     ? { x: Math.min(1, Math.max(0, raw.pin.x)), y: Math.min(1, Math.max(0, raw.pin.y)), el: str(raw.pin.el, 160),
       ...(isObject(raw.pin.hex) && typeof raw.pin.hex.q === 'number' && typeof raw.pin.hex.r === 'number' ? { hex: { q: raw.pin.hex.q, r: raw.pin.hex.r } } : {}),
-      ...(typeof raw.pin.figure === 'string' ? { figure: str(raw.pin.figure, 60) } : {}), ...(typeof raw.pin.prop === 'string' ? { prop: str(raw.pin.prop, 60) } : {}) } : undefined;
+      ...(typeof raw.pin.figure === 'string' ? { figure: str(raw.pin.figure, 60) } : {}), ...(typeof raw.pin.prop === 'string' ? { prop: str(raw.pin.prop, 60) } : {}),
+      ...(isObject(raw.pin.log) && typeof raw.pin.log.revision === 'number' ? { log: { revision: raw.pin.log.revision, text: str(raw.pin.log.text, 300) } } : {}) } : undefined;
   let image: MarkImage | undefined;
   if (isObject(raw.image) && typeof raw.image.data === 'string' && /^image\/(webp|jpeg|png)$/.test(String(raw.image.type)) && /^[A-Za-z0-9+/=]+$/.test(raw.image.data)
     && raw.image.data.length <= (wire ? LIMITS.wireImage : LIMITS.image)) {

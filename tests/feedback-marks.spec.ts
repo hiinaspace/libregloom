@@ -157,3 +157,26 @@ test('more marks than local storage keeps: the export still has every one, and a
   expect(marks.map(m => m.note)).toEqual(['Mark 1', 'Mark 3']);
   expect(marks.every(m => m.image && zip[m.image].length > 500)).toBe(true);
 });
+
+test('a mark on the game log names its entry, and its picture shows the icons on the cards', async ({ page }) => {
+  await page.goto('/play.html#bench=cards-three-heroes'); await ready(page);
+  await page.evaluate(() => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'note', text: 'Look at this entry.' }));
+  await page.locator('[data-drawer="history-panel"]').click();
+  const row = page.locator('#game-log li', { hasText: 'Look at this entry.' }); await expect(row).toBeVisible();
+  const box = (await row.locator('.log-text').boundingBox())!, icon = (await page.locator('#tray [data-card] svg').first().boundingBox())!;
+  const full = (await viewOf(page))!.figures.find(f => f.kind === 'monster' && f.hp === f.maxHp)!;
+  const bar = (await page.locator(`.plate[data-figure="${full.id}"] .plate-bar`).boundingBox())!;
+  await page.locator('.fb-fab').click(); await page.mouse.click(box.x + 10, box.y + box.height / 2);
+  await page.locator('.fb-note').fill('This line'); await page.locator('.fb-dialog .fb-primary').click();
+  const mark = await page.evaluate(() => JSON.parse(localStorage.getItem('libregloom-feedback:v1')!).marks[0]);
+  expect(mark.pin.log).toEqual({ revision: (await viewOf(page))!.revision, text: expect.stringContaining('Look at this entry.') });
+  // The icon's own colours are in the picture where the icon is on the page (the card behind it is dark blue).
+  const bright = (at: { x: number; y: number; width: number; height: number }) => page.evaluate(async ({ image, at }) => {
+    const img = new Image(); img.src = `data:${image.type};base64,${image.data}`; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0);
+    const k = img.width / innerWidth, d = x.getImageData(at.x * k, at.y * k, at.width * k, at.height * k).data;
+    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 110) n++; return n / (d.length / 4);
+  }, { image: mark.image, at });
+  expect(await bright(icon)).toBeGreaterThan(.1);
+  expect(await bright(bar), 'a full bar looks full').toBeGreaterThan(.6);
+});
