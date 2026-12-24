@@ -160,6 +160,8 @@ export class PlayScene {
   /** False until the first view has been laid out: what is there at the start is not animated in. */
   private shownOnce = false;
   private top = false;
+  /** Where the player was looking from when they went to the top view. */
+  private below: { eye: T.Vector3; target: T.Vector3 } | null = null;
   private readonly actor = new T.Mesh(markGeometry, actorMark);
   private readonly target = new T.Mesh(inspectGeometry, inspectMark);
   private readonly active = new T.Mesh(activeGeometry, activeMark);
@@ -1189,7 +1191,10 @@ export class PlayScene {
 
   /** Looks straight down at the board (true) or from the usual angle (false). */
   setTopView(top: boolean) {
+    if (top && !this.top && this.framed) this.below = { eye: this.camera.position.clone(), target: this.orbit.target.clone() };
+    const back = !top && this.top ? this.below : null;
     this.top = top;
+    if (back) { this.below = null; this.orbit.target.copy(back.target); this.camera.position.copy(back.eye); this.orbit.update(); return; }
     const target = this.orbit.target;
     let distance = this.camera.position.distanceTo(target);
     if (top) {
