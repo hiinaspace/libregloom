@@ -1300,6 +1300,11 @@ body.play:has(#inspect:not([hidden])) #tray {
   box-shadow: var(--shadow-inspector);
 }
 .lobby-modal[hidden] { display: none; }
+/* Never taller than the window: the button that hosts stays in view at its end. The classes of an edition stand in two columns. */
+.lobby-modal { max-height: calc(100vh - 32px); overflow-y: auto; }
+.lobby-modal .quick-party { grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.lobby-modal:has(.quick-party) { width: min(540px, 92vw); }
+.lobby-modal > button.primary { position: sticky; bottom: -22px; flex: none; }
 .lobby-modal h2 {
   font-family: var(--font-display);
   font-size: 20px;
