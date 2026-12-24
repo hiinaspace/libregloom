@@ -161,7 +161,7 @@ test.describe('modifier decks and the attack by hand', () => {
     await page.locator('#gm-toggle').click();
     await expect(page.locator('#gm-toggle')).toHaveAttribute('aria-pressed', 'true');
     // The hero's deck on hover: every card still to draw as a pip.
-    const chip = page.locator('#you .zone-chip[data-deck]');
+    const chip = page.locator('#you .deck-btn[data-deck]');
     await chip.hover();
     const pop = page.locator('.deck-pop');
     await expect(pop).toBeVisible();

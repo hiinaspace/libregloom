@@ -44,10 +44,11 @@ import { createReplay, type ReplayState, type ReplayStep } from './replay';
 import { roundSteps, undoneBy } from './replay-span';
 import { confirmReset, guardInput, paintBar } from './replay-ui';
 import { cardEl, linkHalves, monsterCardEl } from './card-view';
-import { itemColumn, peekable, pilesEl, selectParts, type HandCtx } from './hand';
+import { itemColumn, loseParts, peekable, pilesEl, selectParts, type HandCtx } from './hand';
 import { emptyPick, isComplete, pickedIds, within, type Pick as CardPick } from './hand-pick';
 import { readRows } from '../ui/card-text';
 import { hpTicksBar } from './plates';
+import { nextLevelXp, XP_FOR_LEVEL } from '../campaign/rules';
 import { deckPips, drawPopEl, installDeckHover, modCardEl, type DeckView } from './mod-deck';
 import { glossOf } from '../ui/glossary';
 import { iconHtml } from '../ui/icons';
@@ -709,10 +710,10 @@ const controlled = (v: PlayView) => v.heroes.filter(x => v.controls.includes(x.i
 function me(v: PlayView) {
   const mine = controlled(v);
   const active = v.current?.kind === 'hero' ? mine.find(x => x.id === (v.current as { id: string }).id) : undefined;
-  if (active && v.phase === 'turns') return active;
-  // Asked about a defensive item: show the character it is about, not whoever was open.
+  // Asked about a defensive item, or whether to lose cards: show the character it is about, not whoever is acting or open.
   const asked = v.pendingDefence && mine.find(x => x.id === v.pendingDefence!.target);
   if (asked) return asked;
+  if (active && v.phase === 'turns') return active;
   return mine.find(x => x.id === ui.focus) ?? mine.find(x => !x.exhausted && !x.ready) ?? mine[0];
 }
 const figureById = (v: PlayView, id?: string) => v.figures.find(f => f.id === id);
@@ -1325,52 +1326,56 @@ function hpBar(f: { hp: number; maxHp: number }) {
     fill(Math.round(100 * f.hp / Math.max(1, f.maxHp))), h('span', { className: 'num', textContent: `${f.hp}/${f.maxHp}` }));
 }
 
+/** Turns to a character of your own (hand, panel and camera), or shows the stats of anyone else's. */
+function openHero(v: PlayView, id: string) {
+  if (v.controls.includes(id)) ui.focus = id; else ui.inspect = id;
+  const f = figureById(v, id);
+  if (f) scene.focusOn(f.hex);
+  show(v);
+}
+
+/** Experience towards the next level: what the character came with, and what this scenario has added. */
+function xpBar(x: SeatHero) {
+  const from = XP_FOR_LEVEL[x.level] ?? 0, to = nextLevelXp(x.level);
+  const share = (xp: number) => to === null ? 100 : Math.max(0, Math.min(100, 100 * (xp - from) / (to - from)));
+  const had = share(x.careerXp), now = share(x.careerXp + x.xp);
+  const bar = h('span', { className: 'xp', data: { tip: 'xp', tipName: 'Experience', tipText: `${x.xp} gained in this scenario. ${x.careerXp + x.xp} in all${to === null ? '.' : `, ${to} for level ${x.level + 1}.`}` }, aria: { label: `${x.xp} experience gained` } },
+    fill(had), fill(now), h('span', { className: 'num', textContent: `${x.xp} XP` }));
+  return bar;
+}
+
+/** The party at a glance: everyone's hit points and experience. Your own characters are tabs: one is open, with its hand under the panel. */
 function showYou(v: PlayView) {
   const panel = $('#you');
-  const x = me(v);
-  if (!x) { panel.replaceChildren(); return; }
-  const f = figureById(v, x.id);
-  const modTotal = x.modifiers.draw + x.modifiers.discard.length;
-  panel.replaceChildren(...nodes(
-    h('div', { className: 'hero-id-row' },
-      svgBox(heroCrestSvg(f?.classId ?? x.className), 'hero-portrait-frame'),
-      h('div', { className: 'hero-name-block' },
-        h('h2', {}, `${x.name} `, h('small', { textContent: `${x.className} · Lv ${x.level}` })),
-        x.exhausted ? h('span', { className: 'warn', textContent: 'Exhausted' }) : null,
-      ),
-    ),
-    h('div', { className: 'hero-vitals' },
-      h('div', { className: 'vital-pill' },
-        h('span', { className: 'vital-label', textContent: 'HP' }),
-        h('span', { className: 'vital-val hp-text', textContent: f ? `${f.hp}/${f.maxHp}` : '—' }),
-      ),
-      h('div', { className: 'vital-pill' },
-        h('span', { className: 'vital-label', textContent: 'XP' }),
-        h('span', { className: 'vital-val xp-text', textContent: String(x.xp) }),
-        ui.gm && isHost ? h('span', { className: 'xp-btns' },
-          button('+', () => submit({ type: 'xp', hero: x.id, delta: 1 }), { className: 'mini', aria: { label: 'Gain 1 XP' } }),
-          button('−', () => submit({ type: 'xp', hero: x.id, delta: -1, reason: 'correction' }), { className: 'mini', aria: { label: 'Lose 1 XP' } }),
-        ) : null,
-      ),
-      h('div', { className: 'vital-pill' },
-        h('span', { className: 'vital-label', textContent: 'Gold' }),
-        h('span', { className: 'vital-val gold-text', textContent: String(x.coins) }),
-      ),
-    ),
-    f && f.conditions.length ? conditionChips(f) : null,
-    h('div', { className: 'deck-zones' },
-      h('div', { className: 'zone-chip' }, h('div', { className: 'zone-num', textContent: String(x.counts.hand) }), h('div', { className: 'zone-lbl', textContent: 'Hand' })),
-      h('div', { className: 'zone-chip' }, h('div', { className: 'zone-num', textContent: String(x.counts.discard) }), h('div', { className: 'zone-lbl', textContent: 'Disc' })),
-      h('div', { className: 'zone-chip' }, h('div', { className: 'zone-num', textContent: String(x.counts.lost) }), h('div', { className: 'zone-lbl', textContent: 'Lost' })),
-      h('div', { className: 'zone-chip' }, h('div', { className: 'zone-num', textContent: String(x.counts.active) }), h('div', { className: 'zone-lbl', textContent: 'Active' })),
-      h('div', { className: 'zone-chip', data: { deck: `hero:${x.id}` }, tabIndex: 0, title: `Modifier deck: ${x.modifiers.draw} to draw; discarded ${x.modifiers.discard.join(' ') || 'none'}${x.modifiers.reshuffle ? ' (reshuffle at round end)' : ''}` },
-        h('div', { className: 'zone-num', textContent: `${x.modifiers.draw}/${modTotal}` }),
-        h('div', { className: 'zone-lbl', textContent: 'Mods' }),
-      ),
-    ),
-    v.heroMode && x.active.some(c => (x.uses[c.id] ?? 0) > 0) ? h('div', { className: 'hero-bonuses' }, ...x.active.filter(c => (x.uses[c.id] ?? 0) > 0).map(c =>
-      button(`Use ${c.name} (${x.uses[c.id]} left)`, () => submit({ type: 'hero', step: { kind: 'bonus', card: c.id } }), { className: 'mini', aria: { label: `Spend a use of ${c.name}` } }))) : null,
-  ));
+  const open = me(v);
+  const turnId = v.phase === 'turns' && v.current?.kind === 'hero' ? (v.current as { id: string }).id : undefined;
+  const rows = v.heroes.map(x => {
+    const f = figureById(v, x.id), own = v.controls.includes(x.id), on = x.id === open?.id;
+    const state = x.exhausted ? 'exhausted' : x.id === turnId ? 'turn' : v.phase === 'select' && x.ready ? 'ready' : '';
+    return h('button', {
+      type: 'button', className: `party-row${own ? ' hero-tab' : ''}${on ? ' on' : ''}${x.id === turnId ? ' turn' : ''}${x.id === ui.inspect ? ' inspected' : ''}${x.exhausted ? ' out' : ''}`,
+      ...(own ? { role: 'tab' } : {}), title: own ? (on ? `${x.name}: hand and turn below` : `Show ${x.name}'s hand`) : `Show ${x.name}'s stats`,
+      aria: own ? { selected: String(on) } : {}, onclick: () => openHero(v, x.id),
+    } as Partial<HTMLButtonElement>,
+    svgBox(heroCrestSvg(x.classId), 'party-crest'),
+    h('span', { className: 'party-name' }, x.name, state ? h('i', { className: `party-state ${state}`, textContent: state }) : null),
+    hpBar({ hp: f?.hp ?? x.hp, maxHp: f?.maxHp ?? x.maxHp }), xpBar(x));
+  });
+  const parts: (Child | null)[] = [h('div', { className: 'hero-tabs', role: 'tablist', aria: { label: 'The party' } }, ...rows)];
+  if (open) {
+    const x = open, f = figureById(v, x.id);
+    parts.push(h('div', { className: 'hero-line' },
+      h('h2', {}, h('span', { className: 'sr-only', textContent: `${x.name} ` }), h('small', { textContent: `${x.className} · Lv ${x.level}` })),
+      h('span', { className: 'hero-gold', textContent: `${x.coins} gold` }),
+      ui.gm && isHost ? h('span', { className: 'xp-btns' }, 'XP ',
+        button('+', () => submit({ type: 'xp', hero: x.id, delta: 1 }), { className: 'mini', aria: { label: 'Gain 1 XP' } }),
+        button('−', () => submit({ type: 'xp', hero: x.id, delta: -1, reason: 'correction' }), { className: 'mini', aria: { label: 'Lose 1 XP' } })) : null,
+      f && f.conditions.length ? conditionChips(f) : null,
+      h('button', { type: 'button', className: 'deck-btn', data: { deck: `hero:${x.id}` }, aria: { label: `${x.name}'s modifier deck: ${x.modifiers.draw} to draw` } } as Partial<HTMLButtonElement>, 'Modifier deck')));
+    if (v.heroMode && x.active.some(c => (x.uses[c.id] ?? 0) > 0)) parts.push(h('div', { className: 'hero-bonuses' }, ...x.active.filter(c => (x.uses[c.id] ?? 0) > 0).map(c =>
+      button(`Use ${c.name} (${x.uses[c.id]} left)`, () => submit({ type: 'hero', step: { kind: 'bonus', card: c.id } }), { className: 'mini', aria: { label: `Spend a use of ${c.name}` } }))));
+  }
+  panel.replaceChildren(...nodes(...parts));
 }
 
 // ---- the decision bar ------------------------------------------------------------------------------------------------
@@ -1695,29 +1700,26 @@ function gmPendingDecision(v: PlayView): Decision | null {
   };
 }
 
-/** The damage is known: suffer it, or lose one card from the hand or two from the discard pile. */
-function negateDecision(v: PlayView, x: SeatHero, attacker: string, damage: number): Decision {
+/** The character on screen may lose cards instead of suffering a hit: the cards that can go, and those chosen so far. */
+function losing(v: PlayView, x: SeatHero | undefined) {
+  if (!x || v.pendingDefence?.target !== x.id || v.pendingDefence.damage === undefined) return null;
   const key = `${v.revision}`;
   if (ui.negate?.key !== key) ui.negate = { key, cards: [] };
-  const chosen = ui.negate.cards;
-  const hp = figureById(v, x.id)?.hp ?? 0;
   // The two cards chosen for this round lie in front of the character: they cannot be lost.
   const planned = v.phase === 'turns' && x.plan && 'cards' in x.plan ? x.plan.cards.map(c => c.id) : [];
-  const spare = (x.hand ?? []).filter(c => !planned.includes(c.id));
-  const pile = (cards: CardFace[], from: 'hand' | 'discard', title: string) => cards.length >= (from === 'hand' ? 1 : 2) ? h('div', { className: 'negate-pile', role: 'group', aria: { label: title } },
-    h('span', { className: 'section-micro-label', textContent: title }), ...cards.map(c => h('button', {
-      type: 'button', className: `negate-card${chosen.includes(c.id) ? ' on' : ''}`, aria: { pressed: String(chosen.includes(c.id)) }, textContent: `${c.initiative} ${c.name}`,
-      onclick: () => {
-        // One card from the hand, or two from the discard: a pick from the other pile starts over.
-        const kept = from === 'hand' ? [] : chosen.filter(id => x.discard.some(d => d.id === id));
-        ui.negate = { key, cards: chosen.includes(c.id) ? kept.filter(id => id !== c.id) : [...kept, c.id].slice(-2) };
-        showDecision(v);
-      } }))) : null;
-  const ready = chosen.length === 1 ? spare.some(c => c.id === chosen[0]) : chosen.length === 2;
+  return { spare: (x.hand ?? []).filter(c => !planned.includes(c.id)), chosen: ui.negate.cards, set: (cards: number[]) => { ui.negate = { key, cards }; showTray(v); showDecision(v); } };
+}
+
+/** The damage is known: suffer it, or lose one card from the hand or two from the discard pile. The cards are chosen in the tray, by moving them to the lost pile. */
+function negateDecision(v: PlayView, x: SeatHero, attacker: string, damage: number): Decision {
+  const { spare, chosen } = losing(v, x)!;
+  const hp = figureById(v, x.id)?.hp ?? 0;
+  const ready = chosen.length === 2 || (chosen.length === 1 && spare.some(c => c.id === chosen[0]));
+  const names = [...spare, ...x.discard].filter(c => chosen.includes(c.id)).map(c => c.name).join(' and ');
+  const ways = [spare.length ? '1 card from your hand' : '', x.discard.length > 1 ? '2 from your discard pile' : ''].filter(Boolean).join(', or ');
   return {
     prompt: `${x.name}: ${attacker} hits for ${damage} damage (${hp} HP${damage >= hp ? ', this exhausts you' : ` → ${hp - damage}`}).`,
-    detail: 'Suffer it, or lose 1 card from your hand or 2 from your discard pile to negate it.',
-    extras: [pile(spare, 'hand', 'Hand: lose 1'), pile(x.discard, 'discard', 'Discard: lose 2')],
+    detail: !v.controls.includes(x.id) ? 'Its player can lose cards instead. To choose them yourself, take the character over in the party list.' : ready ? `Losing ${names} negates it.` : chosen.length ? `Drag one more discarded card to Lost, to go with ${names}.` : ways ? `Suffer it, or drag ${ways} to Lost to negate it.` : 'You have no card to lose instead.',
     buttons: [
       { label: `Suffer ${damage} damage`, primary: !ready, run: () => submit({ type: 'defend' }) },
       { label: chosen.length === 2 ? 'Lose 2 cards' : 'Lose card', primary: ready, disabled: !ready, run: () => submit({ type: 'defend', lose: chosen }) },
@@ -2277,19 +2279,6 @@ function pickOf(x: SeatHero, hand: CardFace[]) {
   return pick;
 }
 
-/** Tabs for a seat that plays several characters: one hand at a time, in one place; a tick marks who has chosen. Always there, even on an exhausted character, so there is a way back. */
-function heroTabs(v: PlayView, current: SeatHero) {
-  const mine = controlled(v);
-  if (mine.length < 2) return null;
-  const turnId = v.phase === 'turns' && v.current?.kind === 'hero' ? (v.current as { id: string }).id : undefined;
-  return h('div', { className: 'hero-tabs', role: 'tablist', aria: { label: 'Your characters' } }, ...mine.map(x => h('button', {
-    type: 'button', role: 'tab', className: `hero-tab${x.id === current.id ? ' on' : ''}${x.id === turnId ? ' turn' : ''}${x.id === ui.inspect ? ' inspected' : ''}${x.exhausted ? ' out' : ''}`,
-    title: `${x.id === current.id ? 'Hand and turn: this character. ' : ''}${x.id === ui.inspect ? 'Stats shown: this character.' : ''}`.trim() || `Show ${x.name}'s hand`,
-    aria: { selected: String(x.id === current.id) }, textContent: `${x.name}${x.exhausted ? ' · exhausted' : v.phase === 'select' ? (x.ready ? ' · ready' : '') : x.id === turnId ? ' · turn' : ''}`,
-    onclick: () => { ui.focus = x.id; const f = figureById(v, x.id); if (f) scene.focusOn(f.hex); show(v); },
-  } as Partial<HTMLButtonElement>)));
-}
-
 /** What the hand and the piles need from the table: the choice so far, and how a move or a change is sent. */
 function handCtx(v: PlayView, x: SeatHero, extra: Partial<HandCtx> = {}): HandCtx {
   const pick = pickOf(x, x.hand ?? []);
@@ -2331,8 +2320,13 @@ function drawTray(v: PlayView) {
   $('#card-peek').hidden = true;
   tray.dataset.mode = '';
   if (!x) { tray.replaceChildren(); return; }
-  const tabs = heroTabs(v, x);
-  if (x.exhausted || v.result) { tray.replaceChildren(...nodes(tabs)); return; }
+  if (x.exhausted || v.result) { tray.replaceChildren(); return; }
+  const lose = losing(v, x);
+  if (lose) {
+    tray.dataset.mode = 'lose';
+    tray.replaceChildren(...loseParts({ ...handCtx(v, x), moveCards: false, gm: false, lose }));
+    return;
+  }
   if (v.phase === 'select') {
     tray.dataset.mode = 'pick';
     if (x.ready && x.plan) {
@@ -2341,10 +2335,10 @@ function drawTray(v: PlayView) {
       const row = h('div', { className: 'ps-row' }, ...('cards' in plan ? plan.cards.map(c => h('div', { className: 'pick-zone filled' },
         cardEl(c, { size: 'small', lead: c.id === plan.lead, picked: c.id !== plan.lead, half: () => ({ state: 'preview' }), basic: () => ({ state: 'preview' }) }))) : []));
       linkHalves(row);
-      tray.replaceChildren(...nodes(tabs, 'cards' in plan ? h('div', { className: 'pick-slots' }, row) : h('p', { className: 'tray-note', textContent: 'Long resting this round (initiative 99).' }), pilesEl(handCtx(v, x))));
+      tray.replaceChildren(...nodes('cards' in plan ? h('div', { className: 'pick-slots' }, row) : h('p', { className: 'tray-note', textContent: 'Long resting this round (initiative 99).' }), pilesEl(handCtx(v, x))));
       return;
     }
-    tray.replaceChildren(...nodes(tabs, ...selectParts(handCtx(v, x))));
+    tray.replaceChildren(...nodes(...selectParts(handCtx(v, x))));
     return;
   }
   tray.dataset.mode = 'played';
@@ -2353,7 +2347,7 @@ function drawTray(v: PlayView) {
   if (!plan || 'rest' in plan) {
     const losing = plan && mine && !x.rested ? ui.restLose[x.id] ?? x.discard[0]?.id ?? null : null;
     const ctx = handCtx(v, x, losing === null ? {} : { choose: { pile: 'discard', chosen: losing, on: c => { ui.restLose[x.id] = c.id; showTray(v); showDecision(v); } } });
-    tray.replaceChildren(...nodes(tabs, plan ? h('p', { className: 'tray-note', textContent: x.rested ? 'Long rested this round.' : 'Long resting this round: pick the card to lose from the discard pile.' }) : null, pilesEl(ctx)));
+    tray.replaceChildren(...nodes(plan ? h('p', { className: 'tray-note', textContent: x.rested ? 'Long rested this round.' : 'Long resting this round: pick the card to lose from the discard pile.' }) : null, pilesEl(ctx)));
     return;
   }
   const used = x.used;
@@ -2380,7 +2374,7 @@ function drawTray(v: PlayView) {
         target.defence.retaliate ? 'Retaliate ' + target.defence.retaliate : ''].filter(Boolean);
       return effects.length ? [target.label + ' · ' + effects.join(', ')] : [];
     })].join(' · ') : '';
-  tray.replaceChildren(...nodes(tabs,
+  tray.replaceChildren(...nodes(
     preview ? h('div', { className: 'tray-note', textContent: preview }) : null,
     h('div', { className: 'turn-cards' }, itemColumn(x, mine, index => submit({ type: 'item', hero: x.id, index, to: 'use' })), committed),
     pilesEl(handCtx(v, x))));

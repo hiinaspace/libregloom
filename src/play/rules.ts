@@ -3123,7 +3123,7 @@ export function createRules(content: Content) {
       const plan: PlanView | null = h.plan && (own || revealedPlans) ? ('rest' in h.plan ? { rest: true } : { cards: faces(h.plan.cards, h), lead: h.plan.lead }) : null;
       return {
         id: h.id, seat: h.seat, name: h.member.name, classId: h.member.classId, className: h.className, level: h.level,
-        hp: f.hp, maxHp: f.maxHp, xp: h.xp, coins: h.coins, exhausted: h.exhausted, ready: Boolean(h.plan), plan,
+        hp: f.hp, maxHp: f.maxHp, xp: h.xp, careerXp: h.member.xp ?? 0, coins: h.coins, exhausted: h.exhausted, ready: Boolean(h.plan), plan,
         used: h.used, rested: h.rested, shortRest: h.shortRest && own ? { lost: cardFace(content.cards.get(h.shortRest.lost), h.shortRest.lost), redrawn: h.shortRest.redrawn } : null,
         counts: { hand: h.hand.length, discard: h.discard.length, lost: h.lost.length, active: h.active.length },
         hand: own ? faces(h.hand, h) : null,

@@ -105,7 +105,7 @@ test('over a slow link a guest answers damage with one press, and with a card in
   await hit(); await bar.getByRole('button', { name: 'Suffer 3 damage' }).click();
   await expect.poll(hp).toBe(7);
   await expect.poll(async () => (await viewOf(host))!.pendingDefence ?? null).toBeNull();
-  await hit(); await bar.locator('.negate-card').first().click(); await bar.getByRole('button', { name: 'Lose card' }).click();
+  await hit(); await ann.locator('#tray[data-mode="lose"] .card-list.hand [data-card]').first().press('Enter'); await bar.getByRole('button', { name: 'Lose card' }).click();
   await expect.poll(async () => (await viewOf(ann))!.heroes.find(h => h.id === 'h1')!.lost.length).toBe(1);
   expect(await hp()).toBe(7);
 });

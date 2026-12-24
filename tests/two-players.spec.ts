@@ -141,7 +141,7 @@ async function playScenario(host: Page, pages: Page[], scenario: string) {
       } else if (a.type === 'end-turn') { await press(page, played.by === 'host' ? /^End .* turn$/ : 'End turn'); did(played.by === 'host' ? 'ended a monster turn by hand' : 'ended a turn'); }
       else if (a.type === 'defend') {
         if (v.pendingDefence!.damage !== undefined) {
-          for (const id of a.lose ?? []) { const c = [...(hero!.hand ?? []), ...hero!.discard].find(x => x.id === id)!; await decision(page).getByRole('button', { name: `${c.initiative} ${c.name}`, exact: true }).click(); }
+          for (const id of a.lose ?? []) await page.locator(`#tray[data-mode="lose"] [data-card="${id}"]`).press('Enter'); // the keyboard's way of moving a card to the lost pile
           await press(page, a.lose?.length === 2 ? 'Lose 2 cards' : a.lose?.length ? 'Lose card' : /^Suffer \d+ damage$/);
           did(a.lose?.length ? 'lost cards instead of suffering damage' : 'suffered damage');
         } else if (a.items?.length) { await press(page, new RegExp(`^Use ${escape(v.pendingDefence!.items.find(x => x.index === a.items![0])!.name)}`)); did('used a defensive item'); }

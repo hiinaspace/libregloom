@@ -82,8 +82,7 @@ export function cardEl(card: CardFace, o: CardOptions): HTMLElement {
     // The table's basic action in place of a half: icon and 2, dashed, in the band either side of the initiative.
     // Every card at this size shows the two basics, so a card looks the same wherever it is drawn; only a turn can play them.
     const strip = (which: 'top' | 'bottom') => {
-      const st = o.basic ? o.basic(which) : { state: 'preview' as const };
-      if (!st) return null;
+      const st = o.basic?.(which) ?? { state: 'preview' as const };
       const label = which === 'top' ? 'Attack 2' : 'Move 2';
       const kids = [svgBox(iconHtml(which === 'top' ? 'attack' : 'move') ?? '', 'gc-ic'), h('span', { className: 'gc-val', textContent: '2' })];
       const cls = `gc-basic ${which} ${st.state}${st.state === 'ready' || st.state === 'preview' ? ' playable' : ''}`;

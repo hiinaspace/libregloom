@@ -28,6 +28,13 @@ export interface HandCtx {
   repaint(): void;
   /** A pile whose cards are the choice (a long rest: which discard to lose): a click picks one. */
   choose?: { pile: PileName; chosen: number | null; on(card: CardFace): void };
+  /** Cards may be lost instead of suffering damage: they go to the lost pile as a choice, and the table hears of it only when it is confirmed. */
+  lose?: { spare: CardFace[]; chosen: number[]; set(ids: number[]): void };
+}
+
+/** The cards chosen to lose after one more goes to the lost pile: one from the hand, or two from the discard pile, never both. */
+export function loseAlso(chosen: number[], card: number, from: 'hand' | 'discard', discard: number[]) {
+  return from === 'hand' ? [card] : [...chosen.filter(id => id !== card && discard.includes(id)), card].slice(-2);
 }
 
 // ---- the order the player keeps the hand and each pile in (a view of their own; the table does not know it) ----
@@ -164,12 +171,40 @@ export function selectParts(ctx: HandCtx): HTMLElement[] {
   return [slots, list, pilesEl(ctx)];
 }
 
+/** Asked whether to lose cards instead of suffering damage: the hand that can be lost, and the piles, with the lost pile to drag them to. */
+export function loseParts(ctx: HandCtx): HTMLElement[] {
+  const lose = ctx.lose!;
+  const hand = sorted(ctx.hero.id, 'hand', lose.spare).filter(c => !lose.chosen.includes(c.id));
+  const list = dropZone(h('div', { className: 'card-list hand grid', aria: { label: 'Your hand' } },
+    ...(hand.length ? hand.map(card => {
+      const el = cardEl(card, { size: 'list' });
+      loseRow(ctx, el, card, 'hand');
+      return peekable(el, card);
+    }) : [h('p', { className: 'tray-note', textContent: 'No other card in your hand.' })])), 'hand', 'grid');
+  return [list, pilesEl(ctx)];
+}
+/** Makes a card's row one that goes to the lost pile (or comes back from it) by dragging, or with Enter. */
+function loseRow(ctx: HandCtx, el: HTMLElement, card: CardFace, from: 'hand' | 'discard' | 'lost') {
+  const lose = ctx.lose!;
+  const act = () => lose.set(from === 'lost' ? lose.chosen.filter(id => id !== card.id) : loseAlso(lose.chosen, card.id, from, ctx.hero.discard.map(c => c.id)));
+  el.dataset.card = String(card.id);
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', from === 'lost' ? `${card.name}, about to be lost. Drag it back, or press Enter to keep it.` : `${card.name}. Drag it to the lost pile, or press Enter, to lose it.`);
+  el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); refocus(card.id); } };
+  draggable(el, () => ({ card: card.id, from, accepts: z => from === 'lost' ? z === 'hand' || z === 'discard' : z === 'lost', onDrop: act }));
+}
+
 // ---- the piles ----
 /** Discarded, lost and active cards, under the hand. Rows reorder by dragging; with "move cards" on, they also move between the zones. */
 export function pilesEl(ctx: HandCtx): HTMLElement {
   const x = ctx.hero;
   const mk = (pile: { name: PileName; title: string }) => {
-    const cards = sorted(x.id, pile.name, x[pile.name]);
+    const lose = ctx.lose;
+    const canLose = lose && (lose.spare.length > 0 || x.discard.length > 1);
+    // Cards about to be lost stand in the lost pile already, marked, until the choice is confirmed.
+    const pending = lose && pile.name === 'lost' ? [...lose.spare, ...x.discard].filter(c => lose.chosen.includes(c.id)) : [];
+    const cards = [...pending, ...sorted(x.id, pile.name, x[pile.name]).filter(c => pile.name !== 'discard' || !lose?.chosen.includes(c.id))];
     const picking = ctx.choose?.pile === pile.name ? ctx.choose : null;
     const rows = cards.map(card => {
       const row = h('div', { className: `pile-row${picking ? ' choosable' : ''}${picking?.chosen === card.id ? ' chosen' : ''}${card.top.lost || card.bottom.lost ? ' has-lost' : ''}`,
@@ -179,6 +214,8 @@ export function pilesEl(ctx: HandCtx): HTMLElement {
         row.onclick = () => picking.on(card);
         row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picking.on(card); } };
       }
+      if (pending.includes(card)) { row.classList.add('pending'); row.append(h('span', { className: 'pd', textContent: 'pending' })); loseRow(ctx, row, card, 'lost'); return peekable(row, card); }
+      if (lose && pile.name === 'discard' && x.discard.length > 1) { loseRow(ctx, row, card, 'discard'); return peekable(row, card); }
       draggable(row, () => ({
         card: card.id, from: pile.name,
         accepts: z => z === pile.name || (ctx.moveCards && MOVE_ZONES.includes(z)),
@@ -187,8 +224,9 @@ export function pilesEl(ctx: HandCtx): HTMLElement {
       return peekable(row, card);
     });
     if (!cards.length && pile.name === 'active' && !ctx.moveCards) return null;
-    return dropZone(h('section', { className: `pile ${pile.name}${rows.length ? '' : ' empty'}`, aria: { label: `${pile.title} cards` } },
+    return dropZone(h('section', { className: `pile ${pile.name}${rows.length ? '' : ' empty'}${canLose && pile.name === 'lost' ? ' wanted' : ''}`, aria: { label: `${pile.title} cards` } },
       h('h4', {}, h('span', { textContent: pile.title }), h('span', { className: 'pile-n', textContent: String(cards.length) })),
+      canLose && pile.name === 'lost' && !pending.length ? h('p', { className: 'pile-hint', textContent: 'drag a card here to lose it' }) : null,
       h('div', { className: 'pile-rows' }, ...rows)), pile.name, true);
   };
   return h('div', { className: 'piles' },

@@ -145,13 +145,18 @@ test.describe('any starting class', () => {
           }
           // The host's engine ends monster turns. A guest pressing that too, a millisecond before the next press, has the next one dropped: guests send one action at a time.
           // A strong party has hit points to spare and needs its cards to last until the win.
+          // Losing cards instead of the damage: move one to the lost pile first (the keyboard's way), now and then two.
+          if (!bold && v.pendingDefence?.damage !== undefined && !document.querySelector('#tray .pile.lost .pending') && rnd() < .5) {
+            const rows = [...document.querySelectorAll<HTMLElement>('#tray[data-mode="lose"] :is(.card-list.hand, .pile.discard) [data-card][role="button"]')];
+            for (const r of rows.slice(0, 2)) { r.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(10); }
+          }
           const suffer = bold && v.pendingDefence ? bar().find(x => /^Suffer/.test(x.textContent ?? '')) : undefined;
           const b = suffer ?? pick(bar().filter(x => !remote || v.current?.kind !== 'monster' || !/^End .* turn$/.test(x.textContent ?? '')));
           if (!b) { await tick(20); continue; }
           const before = look(); const label = (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\d+/g, 'N').slice(0, 60); const asked = (document.querySelector('#decision')?.textContent ?? '').slice(0, 120);
           pressed[label] = (pressed[label] ?? 0) + 1;
           const wasMine = v.current?.kind === 'hero' || v.pendingDefence;
-          b.click(); if (b.matches('.negate-card, .monster-choice [data-option]')) await tick(30); else await settle(v.revision); // picking a card to lose, or an option of a monster's tie, is this page's own business
+          b.click(); if (b.matches('.monster-choice [data-option]')) await tick(30); else await settle(v.revision); // picking an option of a monster's tie is this page's own business
           if (wasMine && look() === before) { for (let i = 0; i < (remote ? 60 : 1) && look() === before; i++) await tick(60); if (own && look() === before) { bar().find(x => x.textContent === b.textContent)?.click(); await tick(1500); } if (look() === before) { const k = `${label} @ ${asked} -> ${document.querySelector('#message')?.textContent ?? ''}`; refused[k] = (refused[k] ?? 0) + 1; } }
         }
         let v = w.playView(); while (!v) { await tick(20); v = w.playView(); }

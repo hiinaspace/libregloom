@@ -163,23 +163,28 @@ body.play:has(#inspect:not([hidden])) .piece-box { right: 396px; bottom: 170px; 
 }
 #hud-hero-cluster > * { pointer-events: auto; }
 #you { width: var(--hand-w); padding: 8px 10px; gap: 6px; }
-#you .hero-id-row { gap: 8px; }
-#you .hero-portrait-frame { width: 34px; height: 34px; }
-#you h2 { font-size: 14px; }
-#you .hero-vitals { gap: 4px; }
-#you .vital-pill { padding: 2px 6px; }
-#you .deck-zones { gap: 3px; }
-#you .zone-chip { padding: 2px 0; }
-#you .zone-num { font-size: 12px; }
+/* The party panel (showYou): a row for each character, then the open one's own line. */
+.hero-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 5px; pointer-events: auto; }
+.party-row { font: inherit; text-align: left; display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 3px 6px; align-items: center; padding: 4px 7px 5px 5px; border-radius: 5px; border: 1px solid var(--border-inset); background: var(--panel-inset); color: var(--ink-secondary); cursor: pointer; }
+.party-row:hover { border-color: var(--border-strong); }
+.party-crest { grid-row: 1 / 3; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; background: #141922; }
+.party-name { grid-column: 2 / 4; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font: 600 13px/1.1 var(--font-display); color: var(--ink-primary); overflow-wrap: anywhere; }
+.party-state { font: 500 10px var(--font-mono); color: var(--ink-muted); } .party-state.ready { color: var(--jade-end); } .party-state.turn { color: var(--brass-end); }
+.party-row .hp, .party-row .xp { position: relative; display: block; width: auto; min-width: 0; height: 13px; margin: 0; border-radius: 3px; overflow: hidden; background: #0a0e14; border: 1px solid var(--border-inset); }
+.party-row .fill { position: absolute; inset: 0 auto 0 0; height: 100%; background: #2f8a62; } .party-row .xp .fill { background: #3f86cf; } .party-row .xp .fill:first-child { background: #26507e; z-index: 1; }
+.party-row .num { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 700 10px/1 var(--font-mono); color: #fff; text-shadow: 0 1px 2px #000; }
+.party-row.on { border-color: #f0cf6e; background: rgba(240, 207, 110, .13); } .party-row.turn { box-shadow: 0 0 0 1px var(--gold, #c9a24d) inset; }
+.party-row.inspected { outline: 2px solid #7fd4ff; outline-offset: 1px; } .party-row.out { opacity: .6; }
+.hero-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .hero-line .deck-btn { margin-left: auto; font-size: 11px; padding: 3px 9px; }
+.hero-gold { font: 700 11px var(--font-mono); color: var(--gold-end); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#you h2 { font-size: 13px; }
 #tray { position: static; display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: var(--hand-w); padding: 0; overflow: visible; pointer-events: none; flex: 1; min-height: 0; z-index: 21; }
 #tray > * { pointer-events: auto; }
 #tray:empty { display: none; }
 #tray[data-mode="played"] { width: 484px; flex: none; }
-#tray[data-mode="pick"] { width: 484px; }
-#hud-hero-cluster:has(#tray[data-mode="played"]) #you, #hud-hero-cluster:has(#tray[data-mode="pick"]) #you { width: 484px; }
-#tray .hero-tabs { flex-direction: row; flex-wrap: wrap; gap: 4px; align-self: stretch; }
-#tray .hero-tab { padding: 4px 8px; font-size: 11px; }
-#tray .hero-tab.out { opacity: .6; font-style: italic; }
+#tray[data-mode="pick"], #tray[data-mode="lose"] { width: 484px; }
+#hud-hero-cluster:has(#tray[data-mode="played"]) #you, #hud-hero-cluster:has(#tray:is([data-mode="pick"], [data-mode="lose"])) #you { width: 484px; }
 .card-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding: 2px 4px 2px 2px; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .tray-note { margin: 0; font-size: 12px; color: var(--ink-secondary); padding: 6px 8px; background: var(--panel-face); border-radius: 6px; }
 .committed-cards { display: flex; gap: 8px; align-items: flex-start; }
@@ -196,8 +201,8 @@ body.play:has(#inspect:not([hidden])) .piece-box { right: 396px; bottom: 170px; 
 #decision-wrap[data-open="false"] { display: none; }
 /* With the cards beside the hand (choosing, or playing), the bar moves right so it never covers the hand list or the piles under the cards. */
 /* With the wide card tray out, the bar sits in the space between it and the right edge, clear of the Mark button, and of the figure panel when that is open. */
-body:has(#tray[data-mode="pick"]) #decision-wrap, body:has(#tray[data-mode="played"]) #decision-wrap { left: 510px; right: 120px; transform: none; width: auto; max-width: 760px; min-width: 420px; margin-inline: auto; }
-body.play:has(#tray[data-mode="pick"]):has(#inspect:not([hidden])) #decision-wrap, body.play:has(#tray[data-mode="played"]):has(#inspect:not([hidden])) #decision-wrap { right: 330px; }
+body:has(#tray:is([data-mode="pick"], [data-mode="lose"])) #decision-wrap, body:has(#tray[data-mode="played"]) #decision-wrap { left: 510px; right: 120px; transform: none; width: auto; max-width: 760px; min-width: 420px; margin-inline: auto; }
+body.play:has(#tray:is([data-mode="pick"], [data-mode="lose"])):has(#inspect:not([hidden])) #decision-wrap, body.play:has(#tray[data-mode="played"]):has(#inspect:not([hidden])) #decision-wrap { right: 330px; }
 #decision-wrap > * { pointer-events: auto; }
 #decision-notes { max-height: min(42vh, 360px); overflow-y: auto; padding: 8px 10px; display: grid; gap: 8px; }
 #decision-notes[hidden] { display: none; }
@@ -443,6 +448,13 @@ body.dragging-card .card-peek { display: none; }
 .piles { flex: none; max-height: 220px; overflow-y: auto; display: grid; gap: 6px; padding: 2px 4px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; align-content: start; }
 .piles-move, .piles-note { font-size: 11px; color: var(--ink-secondary); margin: 0; }
 #tray[data-mode="pick"] .piles { max-height: 176px; }
+/* Choosing what to lose: the discard and lost piles side by side, the lost one marked as the place to drop. */
+#tray[data-mode="lose"] .piles { grid-template-columns: 1fr 1fr; gap: 8px; max-height: 300px; align-items: stretch; }
+#tray[data-mode="lose"] .card-list { flex: 0 1 auto; }
+.pile.wanted { border: 1px dashed #f08a6a; background: var(--panel-face); min-height: 84px; padding: 5px 6px; }
+.pile-hint { margin: 14px 0; text-align: center; font-size: 11px; color: var(--ink-secondary); }
+.pile-row.pending { border-color: #f08a6a; color: #fff3cf; background: rgba(240, 138, 106, .18); grid-template-columns: 22px 1fr auto; }
+.pile-row .pd { font: 500 10px var(--font-mono); color: #f08a6a; }
 .pile { border: 1px solid transparent; border-radius: 6px; padding: 3px 2px; min-height: 22px; }
 .pile.drop-over { border-color: var(--brass-end); background: rgba(216, 180, 92, .1); }
 .pile h4 { margin: 0 0 3px; display: flex; justify-content: space-between; font: 600 10px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
@@ -603,11 +615,6 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
 }
 
 /* The cards to lose instead of suffering damage. */
-.negate-pile { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-height: 92px; overflow-y: auto; }
-.negate-pile .section-micro-label { width: 100%; }
-.negate-card { padding: 4px 8px; font-size: 11.5px; border-radius: 5px; border: 1px solid var(--border-btn); background: var(--panel-inset); color: var(--ink-primary); cursor: pointer; }
-.negate-card:hover, .negate-card:focus-visible { border-color: var(--brass-end); }
-.negate-card.on { border-color: var(--brass-end); background: rgba(216, 180, 92, .2); color: #fff3cf; }
 
 /* At the table: the gap above the board, clear of the hand, the decision bar and the drawers (which hold Save scenario). */
 .save-warning { left: 510px; bottom: auto; top: 142px; transform: none; max-width: min(360px, calc(100vw - 920px)); min-width: 240px; }
