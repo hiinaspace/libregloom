@@ -7,7 +7,7 @@ import { newCampaignKind, recruitParty } from '../src/camp/new-campaign';
 import { importedJournal, seatMembers } from '../src/camp/table';
 import { importRules } from '../tools/lib/campaign-table';
 import { playKey, tableCode } from '../src/play/net';
-import { commitGm, gm, joinRoom, ready, roomLink, viewOf } from './play-helpers';
+import { clickHex, commitGm, gm, joinRoom, ready, roomLink, viewOf } from './play-helpers';
 import { newWindow } from './windows';
 
 const IMPORT = join(process.env.LIBREGLOOM_CACHE ?? join(homedir(), '.cache/libregloom'), 'gh2e');
@@ -141,7 +141,9 @@ test('a guest cannot make table rulings, whatever their page sends', async ({ pa
   test.setTimeout(90_000);
   const { ann } = await openRoom(host, context);
   const v = (await viewOf(host))!, foe = v.figures.find(f => f.kind === 'monster')!;
+  const door = v.board.props.find(p => p.kind === 'door')!;
   for (const action of [
+    { type: 'door', prop: door.id, reason: 'opened by hand' },
     { type: 'gm', edit: { kind: 'hp', figure: foe.id, hp: 1 } }, { type: 'gm', edit: { kind: 'revive', figure: foe.id, hp: 1 } }, { type: 'gm', edit: { kind: 'end-round' } },
     { type: 'swap-order', index: 0, nextIndex: 1, reason: 'table ruling' }, { type: 'claim-all' }, { type: 'attack', attacker: foe.id, target: 'h0', value: 3, force: ['+2'] },
   ]) {
@@ -174,4 +176,33 @@ test('a card line the table cannot run tells a guest to ask the host, without a 
   const turn = JSON.stringify((await viewOf(ann))!.hero?.choice);
   await ann.locator('#decision').getByRole('button', { name: 'Done', exact: true }).click();
   await expect.poll(async () => JSON.stringify((await viewOf(ann))!.hero?.choice)).not.toBe(turn);
+});
+
+test('clicking a trap offers nothing to do in play; in GM mode the host may spring it, and that waits for Commit', async ({ page: host, context }) => {
+  test.setTimeout(90_000);
+  const { ann } = await openRoom(host, context);
+  const v = (await viewOf(host))!, trap = v.board.props.find(p => p.kind === 'trap' && !p.gone)!;
+  const spring = (page: Page) => page.getByRole('button', { name: /^Spring trap/ });
+  await host.locator('[data-drawer="table-panel"]').click(); // the drawer lies over the trap
+  for (const page of [host, ann]) {
+    await page.evaluate(() => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'note', text: 'look' }));
+    await clickHex(page, v.figures.find(f => f.id === 'h1')!.hex); // the character it could be sprung on
+    await clickHex(page, trap.hex);
+    if (process.env.HANDOVER_SHOT) await page.screenshot({ path: join(process.env.HANDOVER_SHOT, `trap-${page === host ? 'host' : 'guest'}.png`) });
+    await expect(page.getByText('Springs when a figure stops on it')).toBeVisible();
+    await expect(spring(page)).toHaveCount(0);
+  }
+  await gm(host);
+  await clickHex(host, v.figures.find(f => f.id === 'h1')!.hex); await clickHex(host, trap.hex);
+  if (process.env.HANDOVER_SHOT) await host.screenshot({ path: join(process.env.HANDOVER_SHOT, 'trap-gm.png') });
+  const before = (await viewOf(host))!.revision;
+  await spring(host).click();
+  await expect(host.getByRole('button', { name: 'Commit changes' })).toBeVisible();
+  // The host's own page counts its staged edit; the table everyone plays on, as the host's browser saves it, has not moved.
+  const saved = () => host.evaluate(() => Object.entries(localStorage).filter(([k]) => /play/.test(k)).map(([, x]) => (x.match(/"type":"trap"/g) ?? []).length).reduce((a, b) => a + b, 0));
+  expect(await saved(), 'nothing is in the log yet').toBe(0);
+  await commitGm(host);
+  await expect.poll(saved).toBe(1);
+  await expect.poll(async () => (await viewOf(ann))!.revision, 'one entry').toBe(before + 1);
+  await expect.poll(async () => (await viewOf(ann))!.board.props.find(p => p.id === trap.id)?.gone ?? true).toBe(true);
 });

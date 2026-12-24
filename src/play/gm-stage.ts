@@ -152,8 +152,8 @@ export const paused = (pending: PendingBatch | null | undefined, live: PlayView 
 
 /** What a seat other than the host may still send while the table is paused: choosing cards, taking a character, answering an attack on it, asking to go back. */
 export const ALLOWED_WHILE_PAUSED = new Set(['plan', 'claim', 'propose', 'dismiss', 'note', 'defend']);
-/** Edits by hand: the table's own numbers, piles and tokens. Only the host makes them, and only in GM mode. */
-export const HAND_EDITS = new Set(['hp', 'condition', 'bonus', 'element', 'zone', 'xp', 'modifier-card', 'gm']);
+/** Edits by hand: the table's own numbers, piles and tokens, and a door, trap or treasure worked without a figure walking there (moves and the end of a turn do those by themselves). Only the host makes them, and only in GM mode. */
+export const HAND_EDITS = new Set(['hp', 'condition', 'bonus', 'element', 'zone', 'xp', 'modifier-card', 'gm', 'door', 'trap', 'loot']);
 /** Everything a seat other than the host may not send: the hand edits, and the host's own rulings. */
 export const DIRECT_EDITS = new Set([...HAND_EDITS, 'gm-batch', 'gm-commit', 'result']);
 /** Why a command from `seat` is refused while the host has the table paused (or null). Run on the host before the rules see the command. */

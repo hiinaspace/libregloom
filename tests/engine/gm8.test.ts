@@ -177,7 +177,7 @@ test('viewPatch lists only the fields that differ', () => {
 // ---- what a paused table lets a seat send --------------------------------------------------------------------------------
 
 test('hand edits are the host\'s alone; while the host adjusts the table a seat may only choose cards, take a character, or ask to go back', () => {
-  for (const type of ['hp', 'condition', 'bonus', 'element', 'zone', 'xp', 'modifier-card', 'gm', 'gm-commit', 'result']) {
+  for (const type of ['door', 'trap', 'loot', 'hp', 'condition', 'bonus', 'element', 'zone', 'xp', 'modifier-card', 'gm', 'gm-commit', 'result']) {
     assert.match(pauseGate(2, { type }, { gm: false }) ?? '', /Only the host/, type);
     assert.equal(pauseGate(0, { type }, { gm: true }), null, `${type}: the host may`);
   }

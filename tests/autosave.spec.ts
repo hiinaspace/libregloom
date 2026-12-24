@@ -74,3 +74,28 @@ test('every scenario played can be saved to a file afterwards', async ({ page })
   const file = readScenarioFile(readFileSync((await (await coming).path())!, 'utf8'));
   expect(JSON.stringify(file.journal.commands)).toContain('First game.');
 });
+
+test('the host opens the same game in a second tab: it is refused, the first plays on, and takes over with every move once the first is closed', async ({ page, context }) => {
+  await host(page); await note(page, 'Before the second tab.'); await kept(page, 'Before the second tab.');
+  const address = page.url();
+  for (const way of ['address', 'continue']) {
+    const second = await context.newPage();
+    if (way === 'address') await second.goto(address);
+    else { await second.goto('/camp.html'); await second.getByTestId('continue').getByRole('button', { name: 'Continue' }).first().click(); }
+    await expect(second.locator('#flow-end'), way).toContainText('This table is open in another tab', { timeout: 15_000 });
+    await note(page, `Played on, ${way}.`); await kept(page, `Played on, ${way}.`);
+    if (way === 'address') { await second.close(); continue; }
+    const at = (await viewOf(page))!.revision;
+    await page.close();
+    await second.getByRole('button', { name: 'Try again' }).click(); await ready(second);
+    await expect(second.locator('#game-log')).toContainText('Played on, continue.');
+    expect((await viewOf(second))!.revision).toBe(at);
+  }
+});
+
+test('a camp opened in a second tab is refused too', async ({ page, context }) => {
+  await page.goto('/camp.html?new'); await page.getByLabel('Your name').fill('Hiral'); await page.getByRole('button', { name: 'Pitch camp' }).click();
+  await expect(page.getByTestId('camp')).toBeVisible({ timeout: 20_000 });
+  const second = await context.newPage(); await second.goto(page.url());
+  await expect(second.locator('body')).toContainText('another tab', { timeout: 15_000 });
+});
