@@ -4,6 +4,9 @@
 import type { Connect, Link } from './link';
 import type { RemoteOptions } from './remote-link';
 
+/** How often each end asks the relay for a sign of life, and how long it waits for any before it takes the connection for dead. */
+const PING_MS = 10_000, SILENT_MS = 20_000;
+
 const randomId = (bytes = 12) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), b => b.toString(16).padStart(2, '0')).join('');
 
 async function roomKey(room: string, password: string) {
@@ -69,10 +72,35 @@ export function relayLinks(base: string, options: RemoteOptions, connected: Conn
     const url = `${origin}/room/${await key}?role=${isHost ? 'host' : 'guest'}&peer=${self}&host=${identity}`;
     if (stopped) return;
     const ws = socket = new WebSocket(url);
+    // A connection can die without a word (a laptop that slept, a switch of networks): the socket says it is open for minutes more.
+    // `asked` is when the oldest unanswered ping went out; anything heard, or an upload that is still moving, answers it.
+    let asked: number | null = null, queued = 0;
+    const down = (code: number) => {
+      if (socket !== ws) return;
+      socket = undefined;
+      clearInterval(beat);
+      for (const peer of [...peers.keys()]) forget(peer);
+      const callbacks = hostSide;
+      hostSide = undefined;
+      callbacks?.closed();
+      if (stopped) return;
+      if (code === 4001) { stopped = true; options.onError('This table was opened in another tab.'); return; }
+      options.onError(code === 4004 ? 'Waiting for the host…' : 'Reconnecting to the relay…');
+      const delay = code === 4004 ? 1500 : Math.min(500 * 2 ** attempt, 5000);
+      attempt++;
+      retry = setTimeout(() => void open(), delay);
+    };
     ws.onopen = () => {
       if (stopped || socket !== ws) return ws.close();
       attempt = 0;
-      beat = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send('ping'); }, 30_000);
+      beat = setInterval(() => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        if (ws.bufferedAmount < queued) asked = null;
+        queued = ws.bufferedAmount;
+        if (asked !== null && Date.now() - asked >= SILENT_MS) { down(0); ws.close(); return; }
+        asked ??= Date.now();
+        ws.send('ping');
+      }, PING_MS);
       if (!isHost) {
         hostSide = connected({
           send(packet) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(packet)); },
@@ -80,21 +108,8 @@ export function relayLinks(base: string, options: RemoteOptions, connected: Conn
         });
       }
     };
-    ws.onmessage = event => { if (socket === ws && typeof event.data === 'string') onFrame(event.data); };
-    ws.onclose = event => {
-      if (socket !== ws) return;
-      clearInterval(beat);
-      for (const peer of [...peers.keys()]) forget(peer);
-      const callbacks = hostSide;
-      hostSide = undefined;
-      callbacks?.closed();
-      if (stopped) return;
-      if (event.code === 4001) { stopped = true; options.onError('This table was opened in another tab.'); return; }
-      options.onError(event.code === 4004 ? 'Waiting for the host…' : 'Reconnecting to the relay…');
-      const delay = event.code === 4004 ? 1500 : Math.min(500 * 2 ** attempt, 5000);
-      attempt++;
-      retry = setTimeout(() => void open(), delay);
-    };
+    ws.onmessage = event => { asked = null; if (socket === ws && typeof event.data === 'string') onFrame(event.data); };
+    ws.onclose = event => down(event.code);
     ws.onerror = () => {}; // onclose follows
   }
 
