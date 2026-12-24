@@ -23,3 +23,10 @@ test('a journal attack preserves every modifier flip and marks the chosen card',
   t.act({ type: 'note', text: 'The table takes note.' });
   assert.deepEqual(t.rules.view(t.history, 0).log.at(-1)!.flips, [], 'later entries do not repeat the old modifier draw');
 });
+
+test('a word inside a name is not an effect', () => {
+  assert.deepEqual(journalDetails('Earth Demon turn ends. Next: P1 (99).', null).icons, []);
+  assert.deepEqual(journalDetails('P1 long rests and loses Stun Shot. P1 heals 1, 8/8 HP.', null).icons, ['heal', 'discard']);
+  assert.deepEqual(journalDetails('Decoy is immobilized. Earth Demon 2 is done.', null).icons, ['immobilize']);
+  assert.deepEqual(journalDetails('Earth Demon consumes earth.', null).icons, ['earth']);
+});

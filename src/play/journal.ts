@@ -27,14 +27,15 @@ export function journalDetails(text: string, draw: Draw | null): JournalDetails 
   else if (/\bpulled\b/.test(words)) add('pull');
   else if (/\bmoves?\b/.test(words)) add('move');
   if (/\bheals?\b/.test(words)) add('heal');
-  if (/\bshield\b/.test(words)) add('shield');
+  // The rules write conditions and elements in small letters; a capital is a name (Earth Demon, Stun Shot, Shield Bash).
+  if (/\bshield\b|\bShield \d/.test(text)) add('shield');
   if (/\bretaliat/.test(words)) add('retaliate');
   if (/\b(?:loot|coins?)\b/.test(words)) add('loot');
   if (/\b(?:gains?|loses?) \d+ xp\b/.test(words)) add('xp');
   if (/\b(?:short|long) rests?\b|\bcard is lost\b/.test(words)) add('discard');
   if (/\b(?:dies|dead|exhausted|is out of the round)\b/.test(words)) add('cross');
-  for (const condition of conditions) if (new RegExp(`\\b${condition}\\b`).test(words)) add(condition);
-  for (const element of elements) if (new RegExp(`\\b${element}\\b`).test(words)) add(element);
+  for (const condition of conditions) if (new RegExp(`\\b${condition}(?:d|ed)?\\b`).test(text)) add(condition);
+  for (const element of elements) if (new RegExp(`\\b${element}\\b`).test(text)) add(element);
 
   // `lastDraw` stays on the table until another attack replaces it. Associate
   // flips only with the event that actually reports that draw, not the later
