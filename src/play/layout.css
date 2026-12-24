@@ -445,7 +445,7 @@ body.dragging-card { cursor: grabbing; user-select: none; }
 body.dragging-card .card-peek { display: none; }
 .drop-before { box-shadow: 0 -3px 0 0 var(--brass-end); }
 .drop-after { box-shadow: 0 3px 0 0 var(--brass-end); }
-.piles { flex: none; max-height: 220px; overflow-y: auto; display: grid; gap: 6px; padding: 2px 4px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; align-content: start; }
+.piles { flex: none; max-height: 220px; overflow-y: auto; display: grid; grid-auto-rows: max-content; gap: 6px; padding: 2px 4px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; align-content: start; }
 .piles-move, .piles-note { font-size: 11px; color: var(--ink-secondary); margin: 0; }
 #tray[data-mode="pick"] .piles { max-height: 176px; }
 /* Choosing what to lose: the discard and lost piles side by side, the lost one marked as the place to drop. */
@@ -589,8 +589,8 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
   #hud-hero-cluster { top: 126px; gap: 6px; }
   #you { padding: 6px 8px; gap: 4px; }
   #tray[data-mode="pick"] .piles { max-height: 64px; }
-  /* Two empty piles share a line, and the empty slots are thinner: a full hand of ten fits. */
-  #tray[data-mode="pick"] .piles:not(:has(.pile-row)) { grid-template-columns: 1fr 1fr; gap: 24px; }
+  /* The piles stand side by side, and the empty slots are thinner: a full hand of ten fits. */
+  #tray[data-mode="pick"] .piles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
   #tray[data-mode="pick"] { gap: 5px; }
   .pick-zone:not(.filled) { height: 50px; }
   .pz-empty { padding: 4px 6px; gap: 2px; }

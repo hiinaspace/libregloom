@@ -44,3 +44,15 @@ test('the initiative stays in the middle of a card when it is not your turn', as
     expect(Math.abs(a.x + a.width / 2 - b.x - b.width / 2)).toBeLessThan(2);
   }
 });
+
+test('in a short window the discarded and lost cards do not cover each other', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, 'cards-three-heroes');
+  const send = (card: number, to: string) => page.evaluate(([card, to, hero]) => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'zone', hero, card, to, reason: 'test' }), [card, to, first.id] as const);
+  const first = (await viewOf(page)).heroes[0];
+  for (const [i, c] of first.hand!.slice(0, 4).entries()) { await send(c.id, i < 3 ? 'discard' : 'lost'); await expect.poll(async () => (await viewOf(page)).heroes[0].hand!.length).toBe(first.hand!.length - i - 1); }
+  await expect(page.locator('#tray .pile.discard .pile-row')).toHaveCount(3);
+  const box = async (s: string) => (await page.locator(`#tray ${s}`).boundingBox())!;
+  const rows = await page.locator('#tray .pile.discard .pile-row').all(), lost = await box('.pile.lost');
+  for (const row of rows) { const r = (await row.boundingBox())!; expect(r.x + r.width <= lost.x || r.y + r.height <= lost.y).toBe(true); }
+});
