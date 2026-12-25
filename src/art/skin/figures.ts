@@ -15,6 +15,7 @@ export function spriteFor(classId: string): 'Cultist' | 'Night' | 'Earth' | 'Fro
   if (/^(the-)?frost-demon/.test(classId)) return 'Frost';
   return null;
 }
+const STANDEE_MODELS = { Cultist: 'Ritual-Cultist', Night: 'Night-Demon', Earth: 'Earth-Demon', Frost: 'Frost-Demon' } as const;
 /** Model name in the pack for a class, or null. */
 export function modelFor(classId: string, kind: string): string | null {
   if (kind === 'summon') {
@@ -26,7 +27,9 @@ export function modelFor(classId: string, kind: string): string | null {
     for (const name of ['Bandit-Guard', 'Bandit-Commander', 'Bandit-Scout', 'Bandit-Archer', 'Living-Bones', 'City-Archer', 'City-Guard', 'Living-Corpse', 'Vermling-Scout']) {
       if (classId === name.toLowerCase() || classId.startsWith(name.toLowerCase() + '-')) return name;
     }
-    return null;
+    // These have a flat standee of the project's own, which stays in use when the pack has no model.
+    const unit = spriteFor(classId);
+    return unit && STANDEE_MODELS[unit];
   }
   if (kind !== 'hero') return null;
   return HERO_MODELS[classId] ?? null;

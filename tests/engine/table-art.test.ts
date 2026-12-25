@@ -76,3 +76,12 @@ test('a decoy is a ghost of the Tinkerer unless the pack brings its own model', 
   assert.equal(solid.material, skin, 'the Tinkerer keeps the solid skin');
   assert.equal(solid.children.length, 0);
 });
+
+test('a monster with a flat standee stands as its model only when the pack has one', () => {
+  const pack = (...names: string[]) => ({ models: new Map(names.map(n => [n, new T.Group()])), problems: [] }) as Pack;
+  for (const [id, name] of [['dark-ritual-cultist', 'Ritual-Cultist'], ['night-demon', 'Night-Demon'], ['the-earth-demon', 'Earth-Demon'], ['frost-demon', 'Frost-Demon']]) {
+    assert.deepEqual(packLook(pack(name), id, 'monster'), { name, spectral: false }, id);
+    assert.equal(packLook(pack('Bandit-Guard'), id, 'monster'), null, `${id} keeps its standee`);
+  }
+  assert.equal(modelFor('flame-demon', 'monster'), null);
+});
