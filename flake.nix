@@ -19,6 +19,8 @@
             inherit nodejs;
             derivationArgs.npmFlags = [ "--ignore-scripts" ];
           };
+          # Only Firefox: chromium is the nixpkgs one above. Its version matches the locked @playwright/test.
+          firefox = pkgs.playwright-driver.browsers.override { withChromium = false; withChromiumHeadlessShell = false; withWebkit = false; withFfmpeg = false; };
           fonts = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         in {
           default = pkgs.mkShell {
@@ -28,8 +30,11 @@
               CHROMIUM_PATH = "${pkgs.chromium}/bin/chromium";
               NODE_MODULES_DIR = "${deps}/node_modules";
               FONTCONFIG_FILE = "${fonts}";
+              PLAYWRIGHT_BROWSERS_PATH = "${firefox}";
+              LIBREGLOOM_FIREFOX = "1";
             };
             shellHook = ''
+              export PLAYWRIGHT_BROWSERS_PATH="${firefox}"
               export CHROMIUM_PATH="${pkgs.chromium}/bin/chromium"
             '';
           };

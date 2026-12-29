@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "verify": "playwright test",
     "verify:slow": "LIBREGLOOM_SLOW=1 playwright test",
+    "verify:firefox": "LIBREGLOOM_FIREFOX=1 playwright test --project=firefox",
     "test:visual": "LIBREGLOOM_WORKERS=${LIBREGLOOM_WORKERS:-2} playwright test --project=visual",
     "test:smoke": "playwright test -g \"ui3.spec|hero-turn.spec|camp.spec|solo.spec|play-tumor-setup|bench state (camp-host-three-peers|cards-three-heroes|committed-cards)\"",
     "test": "node --import tsx --test tests/engine/*.test.ts",

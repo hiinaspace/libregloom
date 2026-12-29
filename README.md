@@ -19,6 +19,7 @@ Working on miniatures or boards? Start with the [art handoff for incidentalstoat
   import present against hashes recorded before the engines merged.
 - `tools/cluster-test [-- specs...]`: the Playwright suite on a cluster job through `cc-job` (flake.nix supplies chromium and node_modules); needs nix and `cc-job` on the host.
 - The two whole-game specs are tagged `@slow` and left out: before a merge add `--slow` to `tools/cluster-test`, or run `npm run verify:slow`.
+- `tests/acceptance.spec.ts` is the join flow clicked as a person would, in Chromium and (`npm run verify:firefox`, and the cluster suite) Firefox. `LIBREGLOOM_URL=https://...` runs it against a deployed build.
 - `npm run build && npm run verify`: the Playwright browser suite. Run
   `npx playwright install chromium` once; on NixOS set `CHROMIUM_PATH` to the
   path from `command -v chromium` inside `nix shell nixpkgs#chromium`.

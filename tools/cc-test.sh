@@ -33,7 +33,7 @@ export PLAYWRIGHT_HTML_OPEN=never
 # A phase with nothing to run for the given specs passes. Results: out/report, out/junit.xml and out/report-visual, out/junit-visual.xml.
 run_phase() { # name workers args...
   name=$1 workers=$2; shift 2
-  suffix=""; [ "$name" = visual ] && suffix="-visual"
+  suffix=""; [ "$name" = functional ] || suffix="-$name"
   PLAYWRIGHT_HTML_OUTPUT_DIR="$PWD/out/report$suffix" PLAYWRIGHT_JUNIT_OUTPUT_FILE="$PWD/out/junit$suffix.xml" \
     npx playwright test --project="$name" --workers "$workers" --pass-with-no-tests --reporter=list,html,junit --output "out/test-results$suffix" "$@" 2>&1
 }
@@ -43,6 +43,7 @@ set +e
 {
   run_phase functional "${CC_TEST_WORKERS:-${CC_JOB_CPU:-1}}" "$@"; rc1=$?
   run_phase visual "${CC_VISUAL_WORKERS:-2}" "$@"; rc2=$?
-  echo $((rc1 != 0 || rc2 != 0)) > out/rc
+  rc3=0; [ -z "${LIBREGLOOM_FIREFOX:-}" ] || { run_phase firefox 1 "$@"; rc3=$?; }
+  echo $((rc1 != 0 || rc2 != 0 || rc3 != 0)) > out/rc
 } | tee out/run.log
 exit "$(cat out/rc)"
