@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { readScenarioFile } from '../src/play/scenario-file';
-import { ready, viewOf } from './play-helpers';
+import { hostAddressOf, ready, viewOf } from './play-helpers';
 
 const note = (page: Page, text: string) => page.evaluate(t => (window as unknown as { playSubmit(a: object): void }).playSubmit({ type: 'note', text: t }), text);
 const host = async (page: Page) => { await page.goto('/play.html?fixture=salt-vault&host'); await ready(page); };
@@ -34,7 +34,7 @@ test('a crash that left an older game in local storage: the newer copy wins, thr
   // What Firefox has on disk when it is killed: local storage as it was some seconds ago, and the second copy as of the last move.
   const older = await page.evaluate(() => JSON.stringify(localStorage));
   await note(page, 'The last move.'); await kept(page, 'The last move.');
-  const at = (await viewOf(page))!.revision, address = page.url();
+  const at = (await viewOf(page))!.revision, address = await hostAddressOf(page);
   await page.close();
   for (const way of ['continue', 'address']) {
     const back = await context.newPage(); await back.goto('/camp.html');
@@ -77,7 +77,7 @@ test('every scenario played can be saved to a file afterwards', async ({ page })
 
 test('the host opens the same game in a second tab: it is refused, the first plays on, and takes over with every move once the first is closed', async ({ page, context }) => {
   await host(page); await note(page, 'Before the second tab.'); await kept(page, 'Before the second tab.');
-  const address = page.url();
+  const address = await hostAddressOf(page);
   for (const way of ['address', 'continue']) {
     const second = await context.newPage();
     if (way === 'address') await second.goto(address);
@@ -96,6 +96,6 @@ test('the host opens the same game in a second tab: it is refused, the first pla
 test('a camp opened in a second tab is refused too', async ({ page, context }) => {
   await page.goto('/camp.html?bundled'); await page.getByLabel('Your name').fill('Hiral'); await page.getByRole('button', { name: 'Pitch camp' }).click();
   await expect(page.getByTestId('camp')).toBeVisible({ timeout: 20_000 });
-  const second = await context.newPage(); await second.goto(page.url());
+  const second = await context.newPage(); await second.goto(await hostAddressOf(page));
   await expect(second.locator('body')).toContainText('another tab', { timeout: 15_000 });
 });

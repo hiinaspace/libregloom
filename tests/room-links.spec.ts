@@ -34,8 +34,10 @@ test("a friend with a camp host's own address is told what to ask for, and a sec
   await page.getByLabel('Your name').fill('Host');
   await page.getByRole('button', { name: 'Pitch camp' }).click();
   await expect(page.getByTestId('room-link').first()).toBeVisible({ timeout: 30_000 });
-  const address = page.url();
-  expect(address).toContain('#host=');
+  // The host's code is not in the address to be copied, and a reload still finds the game (#20).
+  const address = page.url(), code = await page.evaluate(() => (history.state as { host: string }).host);
+  expect(new URL(address).hash).toBe('#host&camp=1');
+  expect(address).not.toContain(code.split('.')[1] ?? code);
   const friend = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
     const theirs = await friend.newPage();
@@ -45,4 +47,18 @@ test("a friend with a camp host's own address is told what to ask for, and a sec
   } finally { await friend.close(); }
   await page.reload();
   await expect(page.getByTestId('room-link').first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("a table's host address carries no code, survives a reload, and hosts nothing anywhere else", async ({ page, browser }) => {
+  await page.goto('/play.html?fixture=salt-vault&host'); await ready(page);
+  expect(new URL(page.url()).hash).toBe('#host');
+  await page.reload(); await ready(page);
+  await expect(page.locator('#flow-end')).toBeHidden();
+  const friend = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const theirs = await friend.newPage();
+    await theirs.goto(page.url());
+    await expect(theirs.locator('#flow-end')).toContainText('not an invitation');
+    expect(await theirs.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('libregloom-play')))).toEqual([]);
+  } finally { await friend.close(); }
 });

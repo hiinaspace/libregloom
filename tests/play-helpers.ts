@@ -253,3 +253,10 @@ export async function takeHero(page: Page, name: string, host = false) {
   if (host || opened) { if (await play.count() === 0 && await page.locator('#seats').isVisible()) await tab.click(); }
   await expect(page.locator('#you h2')).toContainText(name);
 }
+
+/** The host's full address, code and all. The page takes the code out of the address bar, so it is read from the tab's own history entry. */
+export const hostAddressOf = async (page: Page) => {
+  const code = await page.evaluate(() => (history.state as { host?: string } | null)?.host);
+  if (!code) throw Error('This page holds no host code.');
+  return page.url().replace('#host', `#host=${code}`);
+};

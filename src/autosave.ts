@@ -1,6 +1,7 @@
 // A second copy of every game this browser hosts, kept by itself as play goes on (IndexedDB, so it does not share the 5 MB of
 // local storage). It is what "Continue" on the camp page opens after a closed tab or a crash: the host's own address, which is
 // otherwise only in that tab. Every scenario played is kept as well, also after the party went back to camp, to save to a file later.
+import { hostAddress } from './play/host-address';
 import { onGameSaved, savedGame, unsavedKeys } from './save';
 import type { Mark, MarkImage } from './feedback/store';
 
@@ -60,7 +61,7 @@ const stamp = (room: string, at: number) => { try { localStorage.setItem(stampKe
 /** Keeps a hosted room from now on: once at the start and after every save. Returns what stops it. */
 export function keepSession(room: string, now: () => Keeping): () => void {
   // Only a page that is the host's own address can be opened again (the bench hosts tables on pages of its own).
-  if (typeof indexedDB === 'undefined' || typeof location === 'undefined' || !location.hash.startsWith(`#host=${room}`)) return () => {};
+  if (typeof indexedDB === 'undefined' || !hostAddress(room)) return () => {};
   const mine = (key: string) => key.startsWith('libregloom') && key.endsWith(`:${room}`);
   let busy = false, again = false, stopped = false;
   const save = async () => {
@@ -77,7 +78,7 @@ export function keepSession(room: string, now: () => Keeping): () => void {
         const keys = new Set([...Object.keys(localStorage).filter(mine), ...unsaved]);
         const data = Object.fromEntries([...keys].map(k => [k, savedGame(k)!]));
         await write({
-          sessions: { room, href: location.pathname + location.search + location.hash, at, ...about, data, unsaved } satisfies KeptSession,
+          sessions: { room, href: hostAddress(room) ?? '', at, ...about, data, unsaved } satisfies KeptSession,
           ...(game && game.revision > 0 ? { games: { id: gameId(room, game.seed), room, at, title: game.title, revision: game.revision, journal: game.journal } satisfies KeptGame } : {}),
         });
       } while (again && !stopped);

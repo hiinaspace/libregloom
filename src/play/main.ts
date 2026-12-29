@@ -8,6 +8,7 @@ import { ago } from './clock';
 import { guestAssets, hostAssets } from '../assets/session';
 import { startFilesLink } from '../assets/files-link';
 startFilesLink();
+import { takeHostAddress } from './host-address';
 import { heartbeat, joinSession, LOST, hostTable, isOnline, parseInvite, playKey, roomInvite, roomOf, signals, tableCode, type PlayerInfo } from './net';
 import { readScenarioFile, scenarioFile, scenarioFileName } from './scenario-file';
 import { peoplePanel, type PeopleIO } from '../camp/people';
@@ -366,6 +367,11 @@ installTooltips();
 let hosted: { content: Content; history: PlayState[]; rules: Rules } | null = null;
 
 const params = new URLSearchParams(location.hash.slice(1));
+const NOT_AN_INVITE_TITLE = 'This is a host’s own address, not an invitation';
+const NOT_AN_INVITE = 'It opens only in the tab the game runs in. To join a friend, ask them to press “Copy room link”, beside the Players list, and send you that link. If this is your own game, open the camp page in the browser you started it in and press Continue.';
+
+/** This page's host code, taken out of the address as soon as it is read. */
+const hostArrival = takeHostAddress();
 const fixtureParam = new URLSearchParams(location.search).get('fixture');
 /** What the camp (src/camp) needs from this page: to draw the table's view, and to learn that a table opened or closed. */
 /** True when this session came from a camp: its seat links open in the camp, and a finished scenario offers the way back to it. */
@@ -407,7 +413,8 @@ const campHooks: PageHooks = {
 /** The open bench state: its fake network, and the flags to apply once the table has drawn. */
 let bench: OpenBench | null = null;
 if (params.get('bench')) void bootBench(params.get('bench')!);
-else if (params.get('host')) void openHost(params.get('host')!);
+else if (hostArrival) void openHost(hostArrival);
+else if (hostArrival === '') { stage.dataset.ready = 'broken'; endFlow(NOT_AN_INVITE_TITLE, NOT_AN_INVITE, [leaveAction()]); }
 else if (params.get('seat') && params.get('camp')) void joinCamp(params.get('seat')!, campHooks).catch(error => endFlow('That link is not an invitation', `${(error as Error).message} Ask the host for a new link.`, [leaveAction()]));
 else if (params.get('seat')) bootGuest(params.get('seat')!);
 else if (fixtureParam) fixtureLobby(fixtureParam);
@@ -584,7 +591,7 @@ async function bootHost(code: string) {
   isHost = true;
   hostCode = code;
   const raw = localStorage.getItem(playKey(roomOf(code)));
-  if (!raw) { endFlow('This is a host’s own address, not an invitation', 'It opens only in the browser the table was started in. To join a friend, ask them to press “Copy room link”, beside the Players list, and send you that link. If this was your own table, it is no longer stored in this browser.', [leaveAction()]); return; }
+  if (!raw) { endFlow(NOT_AN_INVITE_TITLE, `${NOT_AN_INVITE} If it was your own table, it is no longer stored in this browser.`, [leaveAction()]); return; }
   const journal = JSON.parse(raw) as Journal;
   // The table keeps the edition it was set up with, whatever the lobby shows now.
   if (journal.setup.edition) get = browserFetch(importBase(journal.setup.edition));
