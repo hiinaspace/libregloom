@@ -621,6 +621,9 @@ export interface JoinOptions<V, C> {
   onLink?: (up: boolean) => void;
 }
 
+/** What of a table view says whose moment it is (PlayView has these; no `turn`). */
+type Moment = { round?: number; phase?: string; current?: { index: number } | null };
+
 export function joinSession<A, V extends { revision: number }, C = never>(invite: string, options: JoinOptions<V, C>) {
   const { render } = options;
   const parsed = parseInvite(invite);
@@ -635,6 +638,17 @@ export function joinSession<A, V extends { revision: number }, C = never>(invite
   /** True from the first snapshot until the link goes. The view is null in camp, where there is no table. */
   let linked = false;
   let pending: GuestPacket<A> | undefined;
+  /** A press made while the last one was unanswered, with the table it was made on: sent when the answer comes. */
+  let held: { action: A; on: V } | undefined;
+  /** Whether it is still the same round, phase and turn: a press held over into another would mean something else. */
+  const sameMoment = (a: V, b: V) => {
+    const [x, y] = [a as Moment, b as Moment];
+    return x.round === y.round && x.phase === y.phase && x.current?.index === y.current?.index;
+  };
+  const send = (action: A, revision: number) => {
+    pending = { type: 'command', id: crypto.randomUUID(), revision, action };
+    active?.send(pending);
+  };
   /** Camp commands the host has not acknowledged, sent again until it does. */
   const campPending = new Map<string, GuestPacket<A>>();
   let joinRetry: ReturnType<typeof setInterval> | undefined;
@@ -684,13 +698,13 @@ export function joinSession<A, V extends { revision: number }, C = never>(invite
         if (next?.type === 'mark-ack') { if (typeof next.id === 'string') options.onMarkAck?.(next.id); return; }
         if (next?.type === 'pointed') { const hex = pingHex(next.hex); if (hex && !options.quiet) signals.ping?.({ from: cleanName(next.from) || 'Someone', hex }); return; }
         if (next?.type === 'superseded') {
-          active = undefined; view = null; linked = false; pending = undefined; campPending.clear();
+          active = undefined; view = null; linked = false; pending = undefined; held = undefined; campPending.clear();
           clearInterval(joinRetry); clearTimeout(silence); stop();
           render(null, 'You are in this room from another tab, so this one has stopped.', true);
           return;
         }
         if (next?.type === 'refused') {
-          active = undefined; view = null; linked = false; pending = undefined; campPending.clear();
+          active = undefined; view = null; linked = false; pending = undefined; held = undefined; campPending.clear();
           clearInterval(joinRetry); clearTimeout(silence); stop();
           render(null, 'This invitation is no longer valid. Ask the host for a new link.', true);
           return;
@@ -701,7 +715,12 @@ export function joinSession<A, V extends { revision: number }, C = never>(invite
         const reconnect = !linked;
         lost = false; lostAt = null; linked = true; everSeen = true; tries = { count: 0, at: 0 };
         view = next.view ?? null;
-        if (pending?.type === 'command' && next.ack === pending.id) pending = undefined;
+        if (pending?.type === 'command' && next.ack === pending.id) {
+          pending = undefined;
+          // A refused press takes the one made after it down with it: that one was made expecting this to happen.
+          const then = held; held = undefined;
+          if (then && view && !next.error && sameMoment(then.on, view)) send(then.action, view.revision);
+        }
         if (next.ack) campPending.delete(next.ack);
         if (reconnect) options.onLink?.(true);
         if (reconnect) { if (pending) link.send(pending); for (const p of campPending.values()) link.send(p); }
@@ -715,7 +734,7 @@ export function joinSession<A, V extends { revision: number }, C = never>(invite
       closed() {
         if (active !== link) return;
         clearInterval(joinRetry);
-        view = null; linked = false; active = undefined;
+        view = null; linked = false; active = undefined; held = undefined;
         options.onLink?.(false);
         lostAt ??= lastHeard; noticed = Date.now();
         render(null, everSeen ? LOST : 'Reconnecting…');
@@ -755,10 +774,13 @@ export function joinSession<A, V extends { revision: number }, C = never>(invite
   return {
     /** This player's id: known from the first snapshot (at once for an older seat link). */
     get seat() { return seat; },
+    /** Sends a command, or holds it until the one before is answered. False when neither can be done. */
     submit(action: A) {
-      if (!view || pending) return false;
-      pending = { type: 'command', id: crypto.randomUUID(), revision: view.revision, action };
-      active?.send(pending);
+      if (!view) return false;
+      if (!pending) { send(action, view.revision); return true; }
+      // One is held, no more. The same press again is a double click, not a second wish.
+      if (held || (pending.type === 'command' && JSON.stringify(pending.action) === JSON.stringify(action))) return false;
+      held = { action, on: view };
       return true;
     },
     /** A camp command: sent at once and again until the host acknowledges it. */

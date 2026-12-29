@@ -244,7 +244,8 @@ test('at a table a player with no character is only watching: they see the board
     assert.deepEqual(w.controls, []);
     assert.ok(w.heroes.every(h => h.hand === null), 'no hand is shown');
     assert.equal(mira.handle.submit({ type: 'note', text: 'hi' }), true, 'a note is allowed');
-    assert.equal(mira.handle.submit({ type: 'long-rest', lose: 0 } as Action), false, 'one command at a time while the first is open');
+    assert.equal(mira.handle.submit({ type: 'long-rest', lose: 0 } as Action), true, 'a second is held until the first is answered');
+    assert.equal(mira.handle.submit({ type: 'end-turn' }), false, 'and no third');
     await until(() => (t.current()?.history.length ?? 0) > 1);
     await sleep(40);
     // Their play is refused with the reason.
