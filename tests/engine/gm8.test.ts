@@ -7,13 +7,14 @@ import { attachStage, overlayPending, pauseGate, paused, stageEdit, staged, view
 import { heartbeat, hostTable, joinTable, PING_GAP_MS, seatInvite, signals, tableCode, transport, useTransport, type PingNote } from '../../src/play/net';
 import type { Action, PlayState, PlayView } from '../../src/play/rules';
 import { cardId, onMonsterTurn, table } from './helpers';
+import { sleep, until, useFakeClock } from './clock';
+
+useFakeClock();
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_k: string, _o: unknown, fn: (l: unknown) => Promise<void>) => fn({}) } } });
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const until = async (check: () => boolean, ms = 3000) => { const end = Date.now() + ms; while (!check()) { if (Date.now() > end) throw Error('timed out'); await sleep(10); } };
 
 // ---- the rules: shield, bless and curse, and the draws the host may name -------------------------------------------------
 

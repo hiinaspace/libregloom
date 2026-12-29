@@ -13,13 +13,14 @@ import { heartbeat, hostSession, hostTable, joinSession, joinTable, playKey, sea
 import type { Action, PlayState, PlayView } from '../../src/play/rules';
 import { replayCampaign } from '../../src/campaign/state';
 import type { CampaignRules } from '../../src/campaign/data';
+import { until, useFakeClock } from './clock';
+
+useFakeClock();
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_k: string, _o: unknown, fn: (l: unknown) => Promise<void>) => fn({}) } } });
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const until = async (check: () => boolean, ms = 3000) => { const end = Date.now() + ms; while (!check()) { if (Date.now() > end) throw Error('timed out'); await sleep(10); } };
 
 const ctx = { members: ['brute', 'scoundrel', 'tinker', 'hatchet'], names: { brute: 'Brute', scoundrel: 'Scoundrel' } };
 const withPlayers = (): CampSession => { let s = newSession('Hiral'); for (const [seat, name] of [[1, 'Vessa'], [2, 'Orrin']] as const) s = applySession(s, seat, { type: 'join', name }, ctx).session; return s; };

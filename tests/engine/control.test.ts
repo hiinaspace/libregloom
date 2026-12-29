@@ -12,13 +12,14 @@ import type { CampView } from '../../src/camp/view';
 import { codeParts, heartbeat, hostSession, isOnline, joinSession, parseInvite, playerInvite, roomInvite, rosterKey, seatInvite, tableCode, transport, useTransport, type PlayerInfo, type SessionInfo } from '../../src/play/net';
 import type { Action, PlayState, PlayView } from '../../src/play/rules';
 import { table } from './helpers';
+import { sleep, until, useFakeClock } from './clock';
+
+useFakeClock();
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_k: string, _o: unknown, fn: (l: unknown) => Promise<void>) => fn({}) } } });
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const until = async (check: () => boolean, ms = 3000) => { const end = Date.now() + ms; while (!check()) { if (Date.now() > end) throw Error('timed out: ' + check.toString()); await sleep(10); } };
 
 const VESSA = 'lantern-vessa-thornwick', ORRIN = 'grave-orrin-ashgrove', MIRELLE = 'tide-mirelle-dunmore';
 

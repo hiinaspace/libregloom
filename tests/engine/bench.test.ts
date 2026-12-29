@@ -2,7 +2,7 @@
 // the same table, the fake network behaves as each mode promises, and flights record and merge cleanly.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { bundledFixture, zooDeck } from '../../src/content/zoo';
 import { fixtureTable } from '../../src/engine/table';
 import { FAKE_HOST_ID, fakeNet } from '../../src/bench/fake-net';
@@ -14,6 +14,7 @@ import { SESSION_GROUPS, TABLE_GROUPS, benchStates } from '../../src/bench/state
 import { ago } from '../../src/play/clock';
 import type { Connect } from '../../src/link';
 import type { PlayState } from '../../src/play/rules';
+import { sleep as wait, useFakeClock } from './clock';
 
 const tables = benchStates.filter((s): s is BenchTable => s.kind === 'table');
 const digest = (history: PlayState[]) => createHash('sha256').update(JSON.stringify(history)).digest('hex').slice(0, 16);
@@ -150,7 +151,9 @@ function wire(mode: Parameters<typeof fakeNet>[0], random = () => 0.9) {
   const stopGuest = net.remote({ ...options, hostId: FAKE_HOST_ID }, guestConnect);
   return { net, log, stop: () => { stopHost(); stopGuest(); net.close(); } };
 }
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+describe('the fake network, on a hand-turned clock', () => {
+useFakeClock();
 
 test('fake network, normal: packets arrive both ways almost at once', async () => {
   const w = wire('normal');
@@ -226,6 +229,7 @@ test('fake network: the mode can be switched live and listeners hear it; the hos
   net.setMode('drop'); net.setMode('drop'); net.setMode('normal'); off(); net.setMode('vanish');
   assert.deepEqual(heard, ['drop', 'normal']);
   net.close();
+});
 });
 
 // ---- flights ----------------------------------------------------------------------------------------------------------

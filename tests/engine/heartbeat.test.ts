@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeNet } from '../../src/bench/fake-net';
 import { heartbeat, hostTable, joinTable, seatInvite, tableCode, useTransport, transport } from '../../src/play/net';
+import { sleep, useFakeClock } from './clock';
+
+useFakeClock();
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_k: string, _o: unknown, fn: (l: unknown) => Promise<void>) => fn({}) } } });
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const game = { seats: 2, apply: (h: readonly number[]) => h.length, view: (h: readonly number[]) => ({ revision: h.length - 1 }) };
 
 test('a vanished host is reported by the seat, and the seat recovers when the host returns', async () => {
