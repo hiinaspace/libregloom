@@ -189,7 +189,7 @@ test('chat is outside the journal: it reaches everyone, is kept, and changes nei
   } finally { guest.close(); host.close(); net.close(); useTransport(wire); }
 });
 
-test('camp to table and back: assignments seat the table, results land in the party, the camp journal continues', async () => {
+for (const result of ['won', 'lost'] as const) test(`camp to table and back, scenario ${result} by the host's ruling: assignments seat the table, results land in the party, the camp journal continues`, async () => {
   const saved = { ...heartbeat }, wire = { ...transport };
   Object.assign(heartbeat, { pingMs: 30, lostMs: 200 });
   const net = fakeNet('normal', { random: () => 0.5 });
@@ -235,22 +235,26 @@ test('camp to table and back: assignments seat the table, results land in the pa
     assert.equal(Object.values(seats).filter(s => s === 1).length, 1, 'the guest plays one');
     assert.equal(views.at(-1)!.controls.length, 1, 'and the guest controls exactly that one');
     assert.equal(camp.session.phase, 'table');
-    // Win the scenario by ruling, then go back.
-    assert.equal(host.submit({ type: 'result', result: 'won', reason: 'test' }), true);
-    await until(() => views.at(-1)?.result === 'won');
+    // The table's host ends the scenario by ruling (#19), then everyone goes back.
+    assert.equal(host.submit({ type: 'result', result, reason: 'test' }), true);
+    await until(() => views.at(-1)?.result === result);
     const before = camp.campaign.members.find(m => m.id === vessa)!;
     const out = outcomeOf(table.game.view(table.history, 0))!;
-    assert.equal(out.success, true);
+    assert.equal(out.success, result === 'won');
     // A guest may ask to return; the host's table decides what was won.
     guest.submitCamp({ type: 'return' });
     await until(() => infos.at(-1)?.phase === 'camp' && infos.at(-1)?.camp?.session.phase === 'camp');
     const after = camp.campaign.members.find(m => m.id === vessa)!;
     assert.equal(camp.session.phase, 'camp');
-    assert.ok(after.xp > before.xp, 'experience, including the success bonus, is in the party');
-    assert.equal(camp.session.last?.success, true);
+    const rose = (a: number, b: number) => a - b;
+    const gained = camp.session.last!.members.map(m => m.xp).sort(rose), atTable = out.heroes.map(h => h.xp).sort(rose);
+    if (result === 'won') assert.ok(gained.every((xp, i) => xp > atTable[i]), 'the table\'s experience and the success bonus');
+    else assert.deepEqual(gained, atTable, 'the table\'s experience and no success bonus');
+    assert.equal(after.xp - before.xp, camp.session.last!.members.find(m => m.id === vessa)!.xp, 'and that is what went into the party');
+    assert.equal(camp.session.last?.success, result === 'won');
     assert.equal(camp.session.last?.members.length, 3);
-    assert.match(camp.session.last?.campaignEvent ?? '', /^Won /, 'the result keeps the campaign’s scenario rewards and changes for disclosure');
-    assert.equal(camp.campaign.scenarios['salt-vault'], 'completed');
+    assert.match(camp.session.last?.campaignEvent ?? '', result === 'won' ? /^Won / : /^Lost /, 'the result keeps the campaign’s scenario rewards and changes for disclosure');
+    assert.equal(camp.campaign.scenarios['salt-vault'] === 'completed', result === 'won');
     assert.equal(camp.session.assign[vessa], 1, 'who plays whom carries over');
     assert.deepEqual(camp.session.ready, {}, 'ready marks do not');
     assert.equal(host.phase(), 'camp');
