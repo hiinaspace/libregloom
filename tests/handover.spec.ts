@@ -189,7 +189,8 @@ test('clicking a trap offers nothing to do in play; in GM mode the host may spri
     await clickHex(page, v.figures.find(f => f.id === 'h1')!.hex); // the character it could be sprung on
     await clickHex(page, trap.hex);
     if (process.env.HANDOVER_SHOT) await page.screenshot({ path: join(process.env.HANDOVER_SHOT, `trap-${page === host ? 'host' : 'guest'}.png`) });
-    await expect(page.getByText('Springs when a figure stops on it')).toBeVisible();
+    // In the panel: the hover tip says the same, when it has had time to open.
+    await expect(page.getByRole('complementary', { name: 'Selected prop' }).getByText('Springs when a figure stops on it')).toBeVisible();
     await expect(spring(page)).toHaveCount(0);
   }
   await gm(host);
