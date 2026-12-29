@@ -1,10 +1,11 @@
 #!/bin/bash
 # Run the Playwright suite on the cluster with cc-job (needs nix on this host: natto or sayu).
-#   tools/cluster-test [--shards N] [--cpu N] [--workers N] [--visual-workers N] [--gpu intel] [--net none|world] [--private DIR] [--env K=V ...] [-- playwright args or spec files]
+#   tools/cluster-test [--shards N] [--cpu N] [--workers N] [--visual-workers N] [--gpu intel] [--net none|world] [--slow] [--private DIR] [--env K=V ...] [-- playwright args or spec files]
 # Private game imports (never committed) come from --private, $LIBREGLOOM_CACHE or ~/.cache/libregloom and are
 # sent to the job with cc-job --extra; if none are found, the specs that need them skip.
 # The functional suite does not draw (see src/gl.ts), so it takes CPU/2 workers by default (4, 8 and 12 on 8 CPU all took about 4 minutes); the @visual tier uses software WebGL,
 # which uses every core it gets, so it runs after it with --visual-workers (default 2).
+# --slow also runs the specs tagged @slow (two whole games): use it for the merge gate.
 # Results land in .cc-job/<job>/out/ (report/index.html, junit.xml, run.log); exit code is nonzero if any shard failed.
 set -u
 envs=()
@@ -20,6 +21,7 @@ while [ $# -gt 0 ]; do
     --visual-workers) vworkers=$2; shift 2 ;;
     --net) net=$2; shift 2 ;;
     --env) envs+=(--env "$2"); shift 2 ;;
+    --slow) envs+=(--env LIBREGLOOM_SLOW=1); shift ;;
     --) shift; break ;;
     *) break ;;
   esac

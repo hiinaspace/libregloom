@@ -8,7 +8,7 @@ import { besideOf, key, ready, chooseCards, clickHex, dragFigure, commitGm, gm, 
 const cache = process.env.LIBREGLOOM_DIGITAL_CACHE ?? join(homedir(), '.cache/libregloom/digital');
 test.skip(!existsSync(join(cache, 'manifest.json')), 'no private Digital import on this machine');
 
-test('Hidden Tumor plays two rounds with a door reveal, a conditioned attack and an undo', async ({ page, context }) => {
+test('Hidden Tumor plays two rounds with a door reveal, a conditioned attack and an undo @slow', async ({ page, context }) => {
   test.setTimeout(240_000);
   const seats = await openTable(context, page, 'Scenario_JOTL_008_HiddenTumor');
   let v = await chooseCards(seats, 'tumor-select-seat3');

@@ -8,7 +8,7 @@ import { openTable, playRound, settled, shots } from './play-helpers';
 const cache = process.env.LIBREGLOOM_DIGITAL_CACHE ?? join(homedir(), '.cache/libregloom/digital');
 test.skip(!existsSync(join(cache, 'manifest.json')), 'no private Digital import on this machine');
 
-test('Black Barrow plays to victory through the table', async ({ page, context }) => {
+test('Black Barrow plays to victory through the table @slow', async ({ page, context }) => {
   test.setTimeout(600_000);
   const seats = await openTable(context, page, 'Scenario_Campaign_001');
   let v = await settled(seats);

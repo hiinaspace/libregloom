@@ -16,6 +16,8 @@ const gpu = !!process.env.LIBREGLOOM_TEST_GPU;
 // LIBREGLOOM_TEST_GPU=egl uses ANGLE over EGL (Mesa iris) instead of Vulkan.
 const glArgs = gpu ? ['--use-gl=angle', `--use-angle=${process.env.LIBREGLOOM_TEST_GPU === 'egl' ? 'gl-egl' : 'vulkan'}`, '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const url = `http://127.0.0.1:${port}`;
+// Tests tagged @slow (two whole games, several minutes between them) are for the merge gate: LIBREGLOOM_SLOW=1 (npm run verify:slow, cluster-test --slow).
+const skipped = [...(process.env.LIBREGLOOM_SLOW ? [] : [/@slow/])];
 // The functional suite never draws: its pages get a stand-in renderer (VITE_TEST_DRAW=0, src/gl.ts), so there is no WebGL
 // context and no software rasterizing at all. Tests tagged @visual (pixels, motion, recordings) run in the `visual` project
 // against a second dev server that really draws. LIBREGLOOM_TEST_DRAW=1 makes every test draw, and so does setting any
@@ -54,9 +56,9 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'functional', grepInvert: drawAll ? undefined : /@visual/, use: { baseURL: url, launchOptions: launchOptions(drawAll) } },
+    { name: 'functional', grepInvert: drawAll ? skipped : [...skipped, /@visual/], use: { baseURL: url, launchOptions: launchOptions(drawAll) } },
     // Software drawing is slow: the slowest cluster node takes about twice as long as the others, and two drawn tests share it. These limits only bound a hang.
-    ...(drawAll ? [] : [{ name: 'visual', grep: /@visual/, timeout: 90_000, expect: { timeout: 15_000 }, use: { baseURL: `http://127.0.0.1:${drawPort}`, launchOptions: launchOptions(true) } }]),
+    ...(drawAll ? [] : [{ name: 'visual', grep: /@visual/, grepInvert: skipped, timeout: 90_000, expect: { timeout: 15_000 }, use: { baseURL: `http://127.0.0.1:${drawPort}`, launchOptions: launchOptions(true) } }]),
   ],
   webServer: [server(Number(port), drawAll), ...(drawAll ? [] : [server(drawPort, true)])],
 });
