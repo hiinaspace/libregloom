@@ -6,6 +6,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { step } from '../../src/campaign/state';
+import { checkRoute, drawTo, endProblem } from '../../src/engine/draw-path';
+import { boardOf, reachable, revealed } from '../../src/engine/geometry';
+import { hexKey } from '../../src/hex';
 import { newCampaignKind, newCampaignState, recruitDefaults, withUnlocks } from '../../src/camp/new-campaign';
 import { outcomeResult } from '../../src/camp/result';
 import type { Hex } from '../../src/hex';
@@ -140,5 +143,33 @@ for (const n of [2, 3]) {
     assert.equal(out.stuck, null);
     assert.ok(out.result === 'won' || out.result === 'lost', 'the table reached a result');
     assert.ok(out.commands > 20);
+  });
+}
+
+/** The alpha's report was on scenario 1's map, from a position since lost (#7), so every position is tried. */
+for (const id of ['1', '2']) {
+  test(`scenario ${id}: from every hex, every jump landing offered can also be drawn, with the doors open and shut`, { skip }, async () => {
+    const t = await openTable(id, STARTERS);
+    const whole = boardOf(t.content, t.now());
+    let landings = 0;
+    for (const open of [false, true]) {
+      const board = { ...whole, revealed: open ? t.content.scenario.rooms.map(r => r.id) : whole.revealed, tiles: whole.tiles.map(x => (open && x.door ? { ...x, door: 'open' as const } : x)) };
+      const others = board.figures.filter(f => f.kind !== 'hero');
+      for (const from of board.tiles.filter(x => revealed(board, x) && x.terrain !== 'obstacle' && !x.door && !others.some(f => hexKey(f.hex) === hexKey(x)))) {
+        const me = { id: 'me', name: 'me', kind: 'hero', hex: { q: from.q, r: from.r }, conditions: [], hp: 10 };
+        const here = { ...board, figures: [...others, me] };
+        for (const budget of [2, 3, 4, 5]) {
+          const rules = { mode: 'jump' as const, budget };
+          for (const { path } of reachable(here, 'me', budget, 'jump').values()) {
+            const to = path.at(-1)!;
+            if (path.length < 2 || here.figures.some(f => hexKey(f.hex) === hexKey(to)) || here.tiles.find(x => hexKey(x) === hexKey(to))!.terrain === 'obstacle') continue;
+            const drawn = drawTo(here, 'me', rules, [me.hex], to);
+            assert.equal(drawn.why ?? endProblem(here, 'me', rules, checkRoute(here, 'me', rules, drawn.route)), null, `${key(from)} to ${key(to)}, move ${budget}, doors ${open ? 'open' : 'shut'}`);
+            landings++;
+          }
+        }
+      }
+    }
+    assert.ok(landings > 1000, `${landings} landings`);
   });
 }

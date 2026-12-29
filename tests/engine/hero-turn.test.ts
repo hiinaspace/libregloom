@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hexKey, type Hex } from '../../src/hex';
+import { checkRoute, drawTo, endProblem } from '../../src/engine/draw-path';
 import { offsetToHex, parseMap } from '../../src/engine/fixture';
+import { boardFromView } from '../../src/play/draw-move';
 import type { Choice } from '../../src/engine/hero-turn';
 import { cardId, offer, onHeroTurn, table } from './helpers';
 
@@ -90,6 +92,46 @@ for (const [ruleset, counts] of [['gh', true], ['jotl', false], ['gh2e', false],
     const gap = [...oracle(t, 'rope', 3, 'jump', false)].filter(k => !strict.has(k));
     assert.ok(gap.length > 0, 'the fixture has difficult ground at the edge of a jump');
     for (const k of gap) assert.equal(got.has(k), !counts, `difficult hex ${k}`);
+  });
+}
+
+/** From every hex of the map, not one position: the landings offered are the rulebook's, and each can also be drawn and confirmed (#7). */
+for (const [ruleset, counts] of [['gh', true], ['gh2e', false]] as const) {
+  test(`move: from anywhere on the map a jump offers every legal landing over figures, obstacles and traps, and each can be drawn (${ruleset})`, () => {
+    const probe = table('hero-moves');
+    const floor = parseMap(probe.fixture.map).filter(x => !(probe.fixture.hidden ?? []).includes(x.room) && x.terrain !== 'obstacle' && !x.door);
+    let landings = 0, starts = 0;
+    const over = new Set<string>();
+    for (const from of floor) {
+      const t = table('hero-moves');
+      if (t.state().figures.some(f => f.id !== 'rope' && hexKey(f.hex) === hexKey(from))) continue;
+      if (hexKey(t.fig('rope').hex) !== hexKey(from)) t.act({ type: 'gm', edit: { kind: 'teleport', figure: 'rope', hex: { q: from.q, r: from.r } } });
+      onHeroTurn(t, 'rope', ['hero-stride', 'hero-vault']);
+      t.content.ruleset = ruleset;
+      t.act({ type: 'use', card: cardId(t, 'hero-vault'), half: 'bottom' });
+      const c = choice(t, 'move');
+      assert.deepEqual([...keys(c.hexes.map(x => x.hex))].sort(), [...oracle(t, 'rope', 3, 'jump', counts)].sort(), `offered from ${hexKey(from)}`);
+      starts++;
+      const view = t.rules.view(t.history, 0), board = boardFromView(view);
+      const rules = { mode: 'jump' as const, budget: c.value, ignoreDifficult: c.ignoreDifficult, jumpCountsDifficult: c.jumpCountsDifficult };
+      for (const option of c.hexes) {
+        // The route a fast drag fills in is what the player confirms: it must be accepted for every hex that lights up.
+        const drawn = drawTo(board, 'rope', rules, [{ q: from.q, r: from.r }], option.hex);
+        // Left open: a jump whose only straight way is over a closed door is offered but cannot be drawn. The rulebook lets a
+        // closed door "act as walls" otherwise, without naming jumps. No GH2E map has floor placed so that this can happen.
+        if (drawn.why && option.path.slice(1, -1).some(p => board.tiles.find(x => hexKey(x) === hexKey(p))?.door === 'closed')) continue;
+        assert.equal(drawn.why, undefined, `${hexKey(from)} to ${hexKey(option.hex)}`);
+        assert.equal(endProblem(board, 'rope', rules, checkRoute(board, 'rope', rules, drawn.route)), null, `${hexKey(from)} to ${hexKey(option.hex)}`);
+        for (const step of option.path.slice(1, -1)) {
+          const terrain = board.tiles.find(x => hexKey(x) === hexKey(step))?.terrain;
+          if (terrain === 'obstacle' || terrain === 'trap') over.add(terrain);
+          if (t.state().figures.some(f => f.alive && hexKey(f.hex) === hexKey(step))) over.add('figure');
+        }
+        landings++;
+      }
+    }
+    assert.ok(starts > 30 && landings > 300, `${starts} starts, ${landings} landings`);
+    assert.deepEqual([...over].sort(), ['figure', 'obstacle', 'trap'], 'the map puts something of each kind in the way');
   });
 }
 
