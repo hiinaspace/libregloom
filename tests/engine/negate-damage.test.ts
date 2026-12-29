@@ -114,3 +114,11 @@ test('the character may change hands while the question is open, and the new pla
   t.act({ type: 'defend' }, 2);
   assert.equal(t.fig('rope').hp, hp - 4); assert.equal(t.state().pendingDefence, undefined);
 });
+
+test('the host can answer for another player, whose question it is', () => {
+  const { t, hp } = asked();
+  t.act({ type: 'release', hero: 'rope' }); t.act({ type: 'claim', hero: 'rope', seat: 2, keep: true });
+  t.act(hit);
+  t.act({ type: 'defend' }, 0);
+  assert.equal(t.fig('rope').hp, hp - 4); assert.equal(t.state().pendingDefence, undefined);
+});
