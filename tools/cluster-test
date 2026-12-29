@@ -8,7 +8,7 @@
 # Results land in .cc-job/<job>/out/ (report/index.html, junit.xml, run.log); exit code is nonzero if any shard failed.
 set -u
 envs=()
-shards=1 cpu=8 priv="${LIBREGLOOM_CACHE:-$HOME/.cache/libregloom}" timeout=40m gpu= workers=0 vworkers=2 net=none
+shards=1 cpu=5 priv="${LIBREGLOOM_CACHE:-$HOME/.cache/libregloom}" timeout=40m gpu= workers=0 vworkers=2 net=none
 while [ $# -gt 0 ]; do
   case $1 in
     --shards) shards=$2; shift 2 ;;
