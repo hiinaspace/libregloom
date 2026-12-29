@@ -38,7 +38,8 @@ export async function joinRoom(page: Page, url: string, name: string) {
 
 /** GM mode belongs to the host, so a seat that plays a GM move acts through the host page of the table opened last. */
 let hostPage: Page | null = null;
-const hostFor = (page: Page) => hostPage ?? page;
+// A worker runs several tests: a host page left over from an earlier one is closed, and is not this table's host.
+const hostFor = (page: Page) => (hostPage && !hostPage.isClosed() ? hostPage : page);
 export async function openTable(context: BrowserContext, page: Page, scenario: string) {
   hostPage = page;
   await page.goto(`/play.html?scenario=${scenario}&monsters=off&heroes=off`);
