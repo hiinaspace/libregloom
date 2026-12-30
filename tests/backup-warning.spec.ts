@@ -30,6 +30,7 @@ test('at the table: a failed backup is said once, stays through more failures, a
   await note(page, 'First failure.');
   await expect(warning).toContainText('not being backed up');
   await expect(warning).not.toContainText('disk space');
+  expect((await warning.boundingBox())!.y).toBeLessThan(200); // the gap above the board
   const before = await failures(page);
   await note(page, 'Second failure.');
   await expect.poll(() => failures(page)).toBeGreaterThan(before);
@@ -57,6 +58,8 @@ test('in camp: a failed backup is said, and clears on the next write that works'
   await breakBackup(page);
   await say('No backup.');
   await expect(warning).toContainText('not being backed up');
+  const box = (await warning.boundingBox())!; // at the bottom of the page, not over the characters
+  expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 20);
   if (process.env.BACKUP_SHOT) await page.screenshot({ path: `${process.env.BACKUP_SHOT}-camp.png` });
   await mend(page);
   await say('Backup again.');

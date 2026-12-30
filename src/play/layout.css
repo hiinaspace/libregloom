@@ -614,5 +614,6 @@ body.drawing-path #hud-hero-cluster { opacity: .08; pointer-events: none; }
 
 /* The cards to lose instead of suffering damage. */
 
-/* At the table: the gap above the board, clear of the hand, the decision bar and the drawers (which hold Save scenario). */
-body.play .save-warning { left: 510px; bottom: auto; top: 142px; transform: none; max-width: min(360px, calc(100vw - 920px)); min-width: 240px; }
+/* At the table: the gap above the board, clear of the hand, the decision bar and the drawers (which hold Save scenario).
+   The camp is on this page too, over the table: there the notice keeps its place at the bottom (src/style.css). */
+body.play:not(:has(.camp:not([hidden]))) .save-warning { left: 510px; bottom: auto; top: 142px; transform: none; max-width: min(360px, calc(100vw - 920px)); min-width: 240px; }
