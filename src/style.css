@@ -279,7 +279,7 @@ main.home { display: block; padding: 24px clamp(16px, 3vw, 40px); }
 main.home h1 { margin: 0 0 12px; }
 main.home .home-links { padding-left: 1.2em; line-height: 1.8; }
 
-/* The browser has no room left for this game (src/save.ts). Click-through, so it never covers a control. */
+/* This game, or the second copy of it, could not be saved (src/save.ts). Click-through, so it never covers a control. */
 .save-warning {
   position: fixed; z-index: 60; left: 50%; bottom: 8px; transform: translateX(-50%); pointer-events: none;
   width: max-content; max-width: min(620px, calc(100vw - 32px)); padding: 9px 14px; border-radius: 8px;

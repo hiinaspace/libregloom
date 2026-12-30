@@ -2,7 +2,7 @@
 // local storage). It is what "Continue" on the camp page opens after a closed tab or a crash: the host's own address, which is
 // otherwise only in that tab. Every scenario played is kept as well, also after the party went back to camp, to save to a file later.
 import { hostAddress } from './play/host-address';
-import { onGameSaved, savedGame, unsavedKeys } from './save';
+import { backupIs, onGameSaved, savedGame, unsavedKeys } from './save';
 import type { Mark, MarkImage } from './feedback/store';
 
 /** A room this browser hosts, and everything it saved, by storage key. */
@@ -61,7 +61,8 @@ const stamp = (room: string, at: number) => { try { localStorage.setItem(stampKe
 /** Keeps a hosted room from now on: once at the start and after every save. Returns what stops it. */
 export function keepSession(room: string, now: () => Keeping): () => void {
   // Only a page that is the host's own address can be opened again (the bench hosts tables on pages of its own).
-  if (typeof indexedDB === 'undefined' || !hostAddress(room)) return () => {};
+  if (!hostAddress(room)) return () => {};
+  if (typeof indexedDB === 'undefined') { backupIs('none'); return () => backupIs('ok'); }
   const mine = (key: string) => key.startsWith('libregloom') && key.endsWith(`:${room}`);
   let busy = false, again = false, stopped = false;
   const save = async () => {
@@ -81,12 +82,16 @@ export function keepSession(room: string, now: () => Keeping): () => void {
           sessions: { room, href: hostAddress(room) ?? '', at, ...about, data, unsaved } satisfies KeptSession,
           ...(game && game.revision > 0 ? { games: { id: gameId(room, game.seed), room, at, title: game.title, revision: game.revision, journal: game.journal } satisfies KeptGame } : {}),
         });
+        if (!stopped) backupIs('ok');
       } while (again && !stopped);
-    } catch (error) { console.warn('The second copy of this game could not be written.', error); } finally { busy = false; }
+    } catch (error) {
+      console.warn('The second copy of this game could not be written.', error);
+      if (!stopped) backupIs((error as Error | null)?.name === 'QuotaExceededError' ? 'full' : 'failed');
+    } finally { busy = false; }
   };
   const off = onGameSaved(key => { if (mine(key)) void save(); });
   void save();
-  return () => { stopped = true; off(); };
+  return () => { stopped = true; off(); backupIs('ok'); };
 }
 
 const newest = <T extends { at: number }>(rows: T[]) => rows.sort((a, b) => b.at - a.at);

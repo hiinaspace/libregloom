@@ -57,6 +57,7 @@ test('moves made while local storage is full are in the second copy', async ({ p
   await host(page); await note(page, 'There was room.'); await kept(page, 'There was room.');
   await page.evaluate(() => { let n = 1 << 20; for (let i = 0; n > 0; i++) { try { localStorage.setItem(`filler${i}`, 'x'.repeat(n)); } catch { n = n >> 1; } } });
   await note(page, 'There was none.'); await expect(page.getByTestId('save-warning')).toBeVisible(); await kept(page, 'There was none.');
+  await expect(page.getByTestId('save-warning')).not.toContainText('backed up'); // nothing is lost from the second copy
   await page.close();
   const back = await context.newPage(); await back.goto('/camp.html');
   await back.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('filler')) localStorage.removeItem(k); });
