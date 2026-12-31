@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { defineConfig } from '@playwright/test';
 
@@ -11,10 +12,13 @@ const checkoutPort = () => {
   return 4300 + (h % 200) * 20;
 };
 const port = process.env.LIBREGLOOM_TEST_PORT ?? String(checkoutPort());
-// LIBREGLOOM_TEST_GPU=1 renders WebGL on the GPU (ANGLE over Vulkan) instead of in software; run it through the host's GPU wrapper.
-const gpu = !!process.env.LIBREGLOOM_TEST_GPU;
-// LIBREGLOOM_TEST_GPU=egl uses ANGLE over EGL (Mesa iris) instead of Vulkan.
-const glArgs = gpu ? ['--use-gl=angle', `--use-angle=${process.env.LIBREGLOOM_TEST_GPU === 'egl' ? 'gl-egl' : 'vulkan'}`, '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+// Tests that draw use the integrated GPU when this machine has one (a Linux render device): on the cluster the visual tier took about
+// 1200 CPU-seconds in software and 130 on the GPU (two runs each, 2026-12-30). LIBREGLOOM_TEST_GPU overrides: egl (ANGLE over Mesa's EGL, the default),
+// vulkan or 1 (ANGLE over Vulkan), 0 (software). The visual tier checks which renderer it really got.
+const wantGpu = process.env.LIBREGLOOM_TEST_GPU || (process.platform === 'linux' && existsSync('/dev/dri/renderD128') ? 'egl' : '0');
+process.env.LIBREGLOOM_TEST_GPU = wantGpu;
+const gpu = wantGpu !== '0';
+const glArgs = gpu ? ['--use-gl=angle', `--use-angle=${wantGpu === 'egl' ? 'gl-egl' : 'vulkan'}`, ...(wantGpu === 'egl' ? [] : ['--enable-features=Vulkan']), '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const url = `http://127.0.0.1:${port}`;
 // Two Firefox profiles on one machine, with no network besides loopback, have to be allowed to reach each other over it.
 const firefoxUserPrefs = { 'media.peerconnection.ice.loopback': true, 'media.peerconnection.ice.obfuscate_host_addresses': false };

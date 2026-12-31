@@ -21,7 +21,7 @@ test('the table really draws, and turning the camera changes the picture', { tag
   expect(errors).toEqual([]);
 });
 
-// With LIBREGLOOM_TEST_GPU set the visual tier is meant to render on a GPU: say which renderer the page really got.
+// Chrome falls back to software without saying so: check that the page got the renderer playwright.config.ts asked for.
 test('the visual tier renders on the renderer it was asked for', { tag: '@visual' }, async ({ page }) => {
   await page.goto('/zoo.html');
   const renderer = await page.evaluate(() => {
@@ -31,6 +31,6 @@ test('the visual tier renders on the renderer it was asked for', { tag: '@visual
   });
   test.info().annotations.push({ type: 'renderer', description: renderer });
   console.log(`webgl renderer: ${renderer}`);
-  if (process.env.LIBREGLOOM_TEST_GPU) expect(renderer).not.toMatch(/swiftshader|llvmpipe/i);
+  if (process.env.LIBREGLOOM_TEST_GPU !== '0') expect(renderer).not.toMatch(/swiftshader|llvmpipe/i);
   else expect(renderer).toMatch(/swiftshader|llvmpipe|software/i);
 });
